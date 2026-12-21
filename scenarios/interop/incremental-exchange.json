@@ -20,12 +20,12 @@
     {"op": "check", "doc": "b", "as": "received", "same": "base"},
     {"op": "edit", "doc": "a", "do": [["insert", ["l", 1], {"int": "2"}]]},
     {"op": "check", "doc": "a", "as": "next"},
-    {"op": "changes", "doc": "a", "as": "suffix", "since": "base"},
+    {"op": "changes", "doc": "a", "as": "suffix", "since": "base", "count": 1},
     {"op": "apply", "doc": "b", "data": "suffix"},
     {"op": "check", "doc": "b", "as": "extended", "same": "next"},
     {"op": "edit", "doc": "b", "do": [["insert", ["l", 2], {"int": "3"}]]},
     {"op": "check", "doc": "b", "as": "remote", "expect": {"state": {"l": {"list": [{"int": "1"}, {"int": "2"}, {"int": "3"}]}}}},
-    {"op": "changes", "doc": "b", "as": "delta", "since": "next"},
+    {"op": "changes", "doc": "b", "as": "delta", "since": "next", "count": 1},
     {"op": "apply", "doc": "a", "data": "delta"},
     {"op": "check", "doc": "a", "as": "end", "same": "remote"}
   ]

@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "reject-unknown-chunk",
+  "description": "Refuse a checksummed type 255 chunk with empty payload and preserve the open document.",
+  "category": "persistence",
+  "source": "automerge 0.13.0 and @automerge/automerge 3.6.0 load behavior. Header checksum is the first four SHA-256 bytes of ff00.",
+  "basis": "reference",
+  "requires": ["core@1", "binary@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"bool": true}]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"x": {"bool": true}}}},
+    {"op": "rejectLoad", "doc": "bad", "actor": "bb", "hex": "856f4a83ea5dbf95ff00"},
+    {"op": "check", "doc": "a", "as": "after", "same": "before"}
+  ]
+}

@@ -1,7 +1,7 @@
-use automerge::ReadDoc;
 use automerge::{
     transaction::{CommitOptions, Transactable},
-    ActorId, AutoCommit, Change, ChangeHash, ObjId, ObjType, Prop, ScalarValue as S, Value, ROOT,
+    ActorId, AutoCommit, Change, ChangeHash, ObjId, ObjType, Prop, ReadDoc, ScalarValue as S,
+    Value, ROOT,
 };
 use serde_json::{json, Value as J};
 use std::{
@@ -69,7 +69,7 @@ fn mutate(d: &mut AutoCommit, m: &J) -> Result<()> {
                 } else {
                     d.put_object(obj, p, t)?
                 };
-                if t == ObjType::Text && string(v)? != "" {
+                if t == ObjType::Text && !string(v)?.is_empty() {
                     d.splice_text(id, 0, 0, string(v)?)?;
                 }
             } else if op == "insert" {
@@ -182,9 +182,14 @@ fn inspect(d: &mut AutoCommit) -> Result<J> {
 fn request(docs: &mut HashMap<String, AutoCommit>, r: J) -> Result<J> {
     let op = string(&r["op"])?;
     if op == "hello" {
-        return Ok(
-            json!({"protocol":1,"version":"0.13.0","capabilities":["core@1","list@1","text@1","counter@1","binary@1","changes@1","history@1","conflicts@1","queue@1","numeric64@1"]}),
-        );
+        return Ok(json!({
+            "protocol": 1,
+            "version": "0.13.0",
+            "capabilities": [
+                "core@1", "list@1", "text@1", "counter@1", "binary@1", "changes@1",
+                "history@1", "conflicts@1", "queue@1", "numeric64@1", "list-text@1"
+            ]
+        }));
     }
     if op == "reset" {
         docs.clear();

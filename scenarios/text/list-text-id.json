@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "list-text-id",
+  "description": "A collaborative text object at index zero has its own identity, distinct from its list.",
+  "category": "text",
+  "basis": "reference",
+  "source": "automerge 0.13.0 ReadDoc::get, with fixed actor and two object creation operations",
+  "requires": ["core@1", "list@1", "text@1", "list-text@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["lines"], {"list": []}], ["insert", ["lines", 0], {"text": "old"}]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["lines", 0], 0, 3, "new"]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"lines": {"list": [{"text": "new"}]}}, "objects": {"/lines": "1@aa", "/lines/0": "2@aa"}}}
+  ]
+}

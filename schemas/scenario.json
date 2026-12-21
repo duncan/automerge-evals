@@ -22,7 +22,7 @@
       "minLength": 1
     },
     "basis": {
-      "$ref": "#/$defs/basis"
+      "$ref": "#/definitions/basis"
     },
     "requires": {
       "type": "array",
@@ -74,47 +74,19 @@
     "steps": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/step"
+        "$ref": "#/definitions/step"
       },
       "minItems": 1,
       "contains": {
         "type": "object",
-        "additionalProperties": false,
+        "required": [
+          "op"
+        ],
         "properties": {
           "op": {
             "const": "check"
-          },
-          "doc": {
-            "$ref": "#/$defs/name"
-          },
-          "same": {
-            "type": "string",
-            "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-          },
-          "at": {
-            "type": "string",
-            "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-          },
-          "expect": {
-            "$ref": "#/$defs/expect"
-          },
-          "basis": {
-            "$ref": "#/$defs/basis"
-          },
-          "source": {
-            "type": "string",
-            "minLength": 1
-          },
-          "as": {
-            "type": "string",
-            "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
           }
-        },
-        "required": [
-          "op",
-          "doc",
-          "as"
-        ]
+        }
       }
     }
   },
@@ -129,7 +101,7 @@
     "steps"
   ],
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$defs": {
+  "definitions": {
     "name": {
       "type": "string",
       "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
@@ -275,7 +247,7 @@
     "value": {
       "oneOf": [
         {
-          "$ref": "#/$defs/scalar"
+          "$ref": "#/definitions/scalar"
         },
         {
           "type": "object",
@@ -284,7 +256,7 @@
             "map": {
               "type": "object",
               "additionalProperties": {
-                "$ref": "#/$defs/value"
+                "$ref": "#/definitions/value"
               }
             }
           },
@@ -299,7 +271,7 @@
             "list": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/value"
+                "$ref": "#/definitions/value"
               },
               "minItems": 0
             }
@@ -313,7 +285,7 @@
     "input": {
       "oneOf": [
         {
-          "$ref": "#/$defs/scalar"
+          "$ref": "#/definitions/scalar"
         },
         {
           "type": "object",
@@ -379,10 +351,10 @@
               ]
             },
             {
-              "$ref": "#/$defs/path"
+              "$ref": "#/definitions/path"
             },
             {
-              "$ref": "#/$defs/input"
+              "$ref": "#/definitions/input"
             }
           ],
           "minItems": 3,
@@ -395,7 +367,7 @@
               "const": "del"
             },
             {
-              "$ref": "#/$defs/path"
+              "$ref": "#/definitions/path"
             }
           ],
           "minItems": 2,
@@ -408,7 +380,7 @@
               "const": "inc"
             },
             {
-              "$ref": "#/$defs/path"
+              "$ref": "#/definitions/path"
             },
             {
               "type": "string",
@@ -425,7 +397,7 @@
               "const": "splice"
             },
             {
-              "$ref": "#/$defs/path"
+              "$ref": "#/definitions/path"
             },
             {
               "type": "integer",
@@ -453,7 +425,7 @@
         "state": {
           "type": "object",
           "additionalProperties": {
-            "$ref": "#/$defs/value"
+            "$ref": "#/definitions/value"
           }
         },
         "objects": {
@@ -472,7 +444,7 @@
           "additionalProperties": {
             "type": "object",
             "additionalProperties": {
-              "$ref": "#/$defs/value"
+              "$ref": "#/definitions/value"
             },
             "propertyNames": {
               "type": "string",
@@ -486,12 +458,12 @@
           }
         },
         "heads": {
-          "$ref": "#/$defs/heads"
+          "$ref": "#/definitions/heads"
         },
         "graph": {
           "type": "object",
           "additionalProperties": {
-            "$ref": "#/$defs/heads"
+            "$ref": "#/definitions/heads"
           },
           "propertyNames": {
             "type": "string",
@@ -514,7 +486,7 @@
         "state": {
           "type": "object",
           "additionalProperties": {
-            "$ref": "#/$defs/value"
+            "$ref": "#/definitions/value"
           }
         },
         "objects": {
@@ -533,7 +505,7 @@
           "additionalProperties": {
             "type": "object",
             "additionalProperties": {
-              "$ref": "#/$defs/value"
+              "$ref": "#/definitions/value"
             },
             "propertyNames": {
               "type": "string",
@@ -547,12 +519,12 @@
           }
         },
         "heads": {
-          "$ref": "#/$defs/heads"
+          "$ref": "#/definitions/heads"
         },
         "graph": {
           "type": "object",
           "additionalProperties": {
-            "$ref": "#/$defs/heads"
+            "$ref": "#/definitions/heads"
           },
           "propertyNames": {
             "type": "string",
@@ -590,10 +562,10 @@
               "const": "create"
             },
             "doc": {
-              "$ref": "#/$defs/name"
+              "$ref": "#/definitions/name"
             },
             "actor": {
-              "$ref": "#/$defs/actor"
+              "$ref": "#/definitions/actor"
             },
             "side": {
               "const": "reader"
@@ -613,10 +585,10 @@
               "const": "fork"
             },
             "doc": {
-              "$ref": "#/$defs/name"
+              "$ref": "#/definitions/name"
             },
             "actor": {
-              "$ref": "#/$defs/actor"
+              "$ref": "#/definitions/actor"
             },
             "from": {
               "type": "string",
@@ -638,7 +610,7 @@
               "const": "merge"
             },
             "doc": {
-              "$ref": "#/$defs/name"
+              "$ref": "#/definitions/name"
             },
             "from": {
               "type": "string",
@@ -659,12 +631,12 @@
               "const": "edit"
             },
             "doc": {
-              "$ref": "#/$defs/name"
+              "$ref": "#/definitions/name"
             },
             "do": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/mutation"
+                "$ref": "#/definitions/mutation"
               },
               "minItems": 1
             }
@@ -683,10 +655,10 @@
               "const": "load"
             },
             "doc": {
-              "$ref": "#/$defs/name"
+              "$ref": "#/definitions/name"
             },
             "actor": {
-              "$ref": "#/$defs/actor"
+              "$ref": "#/definitions/actor"
             },
             "data": {
               "type": "string",
@@ -711,7 +683,7 @@
               "const": "save"
             },
             "doc": {
-              "$ref": "#/$defs/name"
+              "$ref": "#/definitions/name"
             },
             "as": {
               "type": "string",
@@ -732,7 +704,7 @@
               "const": "changes"
             },
             "doc": {
-              "$ref": "#/$defs/name"
+              "$ref": "#/definitions/name"
             },
             "since": {
               "type": "string",
@@ -741,6 +713,10 @@
             "as": {
               "type": "string",
               "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 0
             }
           },
           "required": [
@@ -757,7 +733,7 @@
               "const": "apply"
             },
             "doc": {
-              "$ref": "#/$defs/name"
+              "$ref": "#/definitions/name"
             },
             "data": {
               "type": "string",
@@ -787,7 +763,7 @@
               "const": "check"
             },
             "doc": {
-              "$ref": "#/$defs/name"
+              "$ref": "#/definitions/name"
             },
             "same": {
               "type": "string",
@@ -798,10 +774,10 @@
               "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
             },
             "expect": {
-              "$ref": "#/$defs/expect"
+              "$ref": "#/definitions/expect"
             },
             "basis": {
-              "$ref": "#/$defs/basis"
+              "$ref": "#/definitions/basis"
             },
             "source": {
               "type": "string",
@@ -817,6 +793,30 @@
             "doc",
             "as"
           ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "actor",
+            "doc",
+            "hex"
+          ],
+          "properties": {
+            "op": {
+              "const": "rejectLoad"
+            },
+            "doc": {
+              "$ref": "#/definitions/name"
+            },
+            "actor": {
+              "$ref": "#/definitions/actor"
+            },
+            "hex": {
+              "$ref": "#/definitions/hex"
+            }
+          }
         }
       ]
     },
@@ -830,10 +830,10 @@
               "const": "create"
             },
             "doc": {
-              "$ref": "#/$defs/name"
+              "$ref": "#/definitions/name"
             },
             "actor": {
-              "$ref": "#/$defs/actor"
+              "$ref": "#/definitions/actor"
             }
           },
           "required": [
@@ -850,10 +850,10 @@
               "const": "fork"
             },
             "doc": {
-              "$ref": "#/$defs/name"
+              "$ref": "#/definitions/name"
             },
             "actor": {
-              "$ref": "#/$defs/actor"
+              "$ref": "#/definitions/actor"
             },
             "from": {
               "type": "string",
@@ -875,7 +875,7 @@
               "const": "merge"
             },
             "doc": {
-              "$ref": "#/$defs/name"
+              "$ref": "#/definitions/name"
             },
             "from": {
               "type": "string",
@@ -896,12 +896,12 @@
               "const": "edit"
             },
             "doc": {
-              "$ref": "#/$defs/name"
+              "$ref": "#/definitions/name"
             },
             "do": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/mutation"
+                "$ref": "#/definitions/mutation"
               },
               "minItems": 1
             }
@@ -935,13 +935,13 @@
               "const": "load"
             },
             "doc": {
-              "$ref": "#/$defs/name"
+              "$ref": "#/definitions/name"
             },
             "actor": {
-              "$ref": "#/$defs/actor"
+              "$ref": "#/definitions/actor"
             },
             "data": {
-              "$ref": "#/$defs/hex"
+              "$ref": "#/definitions/hex"
             }
           },
           "required": [
@@ -959,7 +959,7 @@
               "const": "save"
             },
             "doc": {
-              "$ref": "#/$defs/name"
+              "$ref": "#/definitions/name"
             }
           },
           "required": [
@@ -975,10 +975,10 @@
               "const": "changes"
             },
             "doc": {
-              "$ref": "#/$defs/name"
+              "$ref": "#/definitions/name"
             },
             "since": {
-              "$ref": "#/$defs/heads"
+              "$ref": "#/definitions/heads"
             }
           },
           "required": [
@@ -995,12 +995,12 @@
               "const": "apply"
             },
             "doc": {
-              "$ref": "#/$defs/name"
+              "$ref": "#/definitions/name"
             },
             "data": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/hex"
+                "$ref": "#/definitions/hex"
               },
               "minItems": 0
             }
@@ -1019,10 +1019,10 @@
               "const": "inspect"
             },
             "doc": {
-              "$ref": "#/$defs/name"
+              "$ref": "#/definitions/name"
             },
             "at": {
-              "$ref": "#/$defs/heads"
+              "$ref": "#/definitions/heads"
             }
           },
           "required": [
@@ -1084,18 +1084,18 @@
                   "const": null
                 },
                 {
-                  "$ref": "#/$defs/hello"
+                  "$ref": "#/definitions/hello"
                 },
                 {
-                  "$ref": "#/$defs/observation"
+                  "$ref": "#/definitions/observation"
                 },
                 {
-                  "$ref": "#/$defs/hex"
+                  "$ref": "#/definitions/hex"
                 },
                 {
                   "type": "array",
                   "items": {
-                    "$ref": "#/$defs/hex"
+                    "$ref": "#/definitions/hex"
                   },
                   "minItems": 0
                 }

@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "causal-chain",
+  "description": "A writes again after B has observed A. Permit either encoding of the transitively reachable previous A change.",
+  "category": "history",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/javascript/CHANGELOG.md#360",
+  "basis": "invariant",
+  "requires": ["core@1", "changes@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "1"}]]},
+    {"op": "fork", "doc": "b", "from": "a", "actor": "bb"},
+    {"op": "edit", "doc": "b", "do": [["put", ["x"], {"int": "2"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "3"}]]},
+    {"op": "check", "doc": "a", "as": "chain", "expect": {"state": {"x": {"int": "3"}}, "headCount": 1, "changeCount": 3}},
+    {"op": "changes", "doc": "a", "as": "all", "count": 3},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "apply", "doc": "c", "data": "all"},
+    {"op": "check", "doc": "c", "as": "received", "same": "chain"}
+  ]
+}

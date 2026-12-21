@@ -1,0 +1,42 @@
+name: Evaluate
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  references:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --prefix adapters/javascript
+      - run: ./automerge-eval validate
+      - run: npm test
+      - run: rustup toolchain install 1.91.1 --profile minimal
+      - run: npm run build
+        env:
+          RUSTUP_TOOLCHAIN: '1.91.1'
+      - run: ./automerge-eval run --all --json > behavior.json
+      - run: ./automerge-eval interop --all --json > interop.json
+      - run: ./automerge-eval fixtures verify
+      - run: ./automerge-eval fixtures run --all --json > reference.json
+      - run: ./automerge-eval generate --seed 42 --count 10 --json > random.json
+      - run: node tests/check-coverage.js behavior.json interop.json reference.json random.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: observations
+          path: |
+            behavior.json
+            interop.json
+            reference.json
+            random.json
+            failures/
