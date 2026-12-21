@@ -1,0 +1,61 @@
+{
+  "conflict-reload" : {
+    "changes" : {
+      "atConflict" : [
+        456,
+        789
+      ],
+      "current" : [
+        456,
+        789
+      ]
+    },
+    "document" : {
+      "atConflict" : [
+        456,
+        789
+      ],
+      "current" : [
+        456,
+        789
+      ]
+    }
+  },
+  "equalAssignments" : {
+    "heads" : 2,
+    "values" : [
+      7
+    ]
+  },
+  "historical-conflict" : {
+    "changes" : {
+      "atConflict" : [
+        456,
+        789
+      ],
+      "current" : [
+        7
+      ]
+    },
+    "document" : {
+      "atConflict" : [
+        456,
+        789
+      ],
+      "current" : [
+        7
+      ]
+    }
+  },
+  "loadedTextEncoding" : "unicodeScalar",
+  "objectAfterMerge" : {
+    "after" : "ObjId(1001ff0101)",
+    "before" : "ObjId(1001ff0001)",
+    "equal" : false,
+    "originalHandleText" : "💡"
+  },
+  "rawDate" : {
+    "inputMs" : -905182979877,
+    "returnedMs" : -905182979876
+  }
+}

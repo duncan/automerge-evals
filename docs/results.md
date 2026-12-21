@@ -1,23 +1,37 @@
 # Local validation · 2026-12-21
 
-macOS arm64, Node 26.14.0, npm 11.21.3, rustc 1.91.1. Locked npm installs in both directories and a locked debug Cargo build. Tested implementation revision `6724fdd`. CI is configured separately and was not run on GitHub.
+macOS arm64, Node 26.14.0, npm 11.21.3, rustc 1.91.1 for native Rust, Apple Swift 6.4.4 with the upstream 0.7.2 SwiftPM package. Locked npm installs in both directories and a locked debug Cargo build. Tested implementation revision `1826356`. CI is configured separately and was not run on GitHub.
 
 | Check | Passed | Unsupported | Failed or infrastructure errors |
 | --- | ---: | ---: | ---: |
-| Runner tests, including wrong responses | 11 | 0 | 0 |
-| Scenario validation | 41 | 0 | 0 |
-| Rust behavioral | 37 | 0 | 0 |
-| JavaScript behavioral | 35 | 2 | 0 |
-| Four interop scenarios × four ordered pairs | 16 | 0 | 0 |
+| Runner tests, including wrong responses | 14 | 0 | 0 |
+| Scenario validation | 43 | 0 | 0 |
+| Rust behavioral | 38 | 0 | 0 |
+| JavaScript behavioral | 36 | 2 | 0 |
+| Swift behavioral | 27 | 11 | 0 |
+| Five interop scenarios × nine ordered pairs | 40 | 5 | 0 |
 | Pinned Rust fixture verification | 4 | 0 | 0 |
-| Fixture imports on both adapters | 7 | 1 | 0 |
-| Seeds 42–141 × four ordered pairs | 400 | 0 | 0 |
+| Fixture imports on all three adapters | 9 | 3 | 0 |
+| Shared scalar keys, seeds 42–141 × nine pairs | 400 | 500 | 0 |
+| Disjoint scalar keys, seeds 42–141 × nine pairs | 900 | 0 | 0 |
 
-No skips or expected failures. Each fixture import tests both full document and individual changes. JS lacks numeric64@1 for wide-numbers and list-text@1 for list-text-id. Only wide-numbers is also a fixture. The coverage guard accepted these results. Rust formatting and Clippy with warnings denied passed. Seed 42 and its saved replay compared equal. Use the README commands with `--count 100` for the larger generated run.
+No skips or expected failures. Each fixture import tests both full document and individual changes. JS lacks numeric64@1 for wide-numbers and list-text@1 for list-text-id. Only wide-numbers is also a fixture. The coverage guard accepted these results. Rust formatting and Clippy with warnings denied passed. The disjoint seed 42 report and saved replay compared equal. Use the README commands with `--count 100` for the larger generated run.
+
+## Official Swift package
+
+See the [Swift coverage report](swift-coverage.md) for individual cases and direct API observations. The package built from a clean SwiftPM directory with the committed lockfile. No custom Swift or Rust code was added to the dependency.
+
+Swift passed 27 behavioral cases, two fixture imports and 20 interoperability runs. The public API does not expose scalar conflict operation IDs, so 11 behavioral cases, two fixture imports and five interoperability runs requiring `conflicts@1` were unsupported.
+
+The original generator requires `conflicts@1` for every seed, so none of its 500 Swift pairings executed. We added a separate schedule with disjoint scalar keys. All 500 Swift pairings passed that schedule. All hand-authored scenarios, original generator expectations and reference fixtures were retained.
+
+Direct Swift probes loaded both conflict fixtures as documents and as individual changes. They recovered distinct values 456 and 789 at the conflicting frontier. Concurrent equal writes returned a single set member despite two heads. Two further observations matter when interpreting the pass counts. Swift object equality changed across an actor table reorder even though the old handle still worked, and a raw pre-epoch Date round trip lost one millisecond. The [adapter notes](../adapters/swift/README.md) explain the conversions used for portable checks.
+
+The [raw Swift 0.7.2 probe results](swift-probes/0.7.2.json) capture these observations before adapter conversions. Run `adapters/swift/.build/debug/automerge-eval-swift --probe` from the repository root to reproduce them.
 
 ## Release comparison
 
-Ran the same JS adapter against a temporary exact install of [3.5.0](https://github.com/automerge/automerge/tree/4d2a8f6bfecfb7f1e4fca126e6d2122ac526f903) and the committed 3.6.0 pin. Both produced 35 passes and 2 unsupported cases. The only report difference was [causal-chain](../scenarios/history/causal-chain.json). After A1 → B1 → A2, A2 depended directly on A1 and B1 in 3.5.0, only B1 in 3.6.0. Both yielded integer 3 and retained all three changes on import. The new head hash changed from `127b5c9e…` to `cd067bc6…`. This matches the upstream changelog and illustrates why freshly generated hash equality would be misleading.
+Ran the same JS adapter against a temporary exact install of [3.5.0](https://github.com/automerge/automerge/tree/4d2a8f6bfecfb7f1e4fca126e6d2122ac526f903) and the committed 3.6.0 pin. Both produced 36 passes and 2 unsupported cases. The only report difference was [causal-chain](../scenarios/history/causal-chain.json). After A1 → B1 → A2, A2 depended directly on A1 and B1 in 3.5.0, only B1 in 3.6.0. Both yielded integer 3 and retained all three changes on import. The new head hash changed from `127b5c9e…` to `cd067bc6…`. This matches the upstream changelog and illustrates why freshly generated hash equality would be misleading.
 
 To repeat without changing the pins, run these commands from the repository root.
 
