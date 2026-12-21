@@ -1,0 +1,70 @@
+import Ajv from "ajv"
+import {readFileSync} from "node:fs"
+import {fileURLToPath} from "node:url"
+
+export const root = fileURLToPath(new URL("../", import.meta.url))
+export const read = path => JSON.parse(readFileSync(path,"utf8"))
+const schema = read(root+"schemas/scenario.json")
+const ajv = new Ajv({strict:true})
+ajv.addSchema(schema,"scenario")
+export function validate(type,data) {
+  const check = ajv.getSchema(type === "scenario" ? type : "scenario#/$defs/"+type)
+  if (!check(data)) {
+    const errors = check.errors.filter(e => e.keyword !== "const" && e.keyword !== "oneOf")
+    throw Error(type+" invalid: "+ajv.errorsText(errors.slice(0,6)))
+  }
+}
+
+export function validateScenario(s) {
+  validate("scenario",s)
+  const docs = new Map(), actors = new Set(), names = new Map()
+  const need = new Set(["core@1"])
+  function requireName(key,kind) {
+    if (names.get(key)!==kind) throw Error("missing "+kind+" "+key)
+  }
+  function numeric(tag,x) {
+    const n=BigInt(x)
+    if (n < -(2n**63n) || n >= (tag==="uint"?2n**64n:2n**63n)) throw Error("out of range "+tag)
+    if (!Number.isSafeInteger(Number(n)) || (tag==="time" && Math.abs(Number(n))>8.64e15))
+      need.add("numeric64@1")
+  }
+  for (const step of s.steps) {
+    const {op,doc,actor,from,side} = step
+    if (side && s.category!=="interop") throw Error("reader role requires interop category")
+    if (from && !docs.has(from)) throw Error("unknown source "+from)
+    if (actor) {
+      if (docs.has(doc)||actors.has(actor)) throw Error("duplicate document or actor")
+      docs.set(doc,side || docs.get(from) || "writer")
+      actors.add(actor)
+    }
+    if (!docs.has(doc)) throw Error("unknown document "+doc)
+    if (from && (from===doc || docs.get(from)!==docs.get(doc))) throw Error("invalid local fork/merge")
+    if (step.at || step.since) requireName(step.at || step.since,"check")
+    if (step.at) need.add("history@1")
+    if (step.same) requireName(step.same,"check")
+    if (step.expect?.conflicts) need.add("conflicts@1")
+    if (["save","load"].includes(op)) need.add("binary@1")
+    if (["changes","apply"].includes(op)) need.add("changes@1")
+    if (op==="load") requireName(step.data,"save")
+    if (op==="apply") requireName(step.data,"changes")
+    if (step.as) {
+      if (names.has(step.as)) throw Error("duplicate binding "+step.as)
+      names.set(step.as,op)
+    }
+    for (const [action,path,v] of step.do||[]) {
+      const [tag,x] = Object.entries(v??{})[0]||[]
+      if (action==="insert" && typeof path.at(-1)!=="number") throw Error("insert needs an index")
+      if (action==="inc") numeric("counter",v)
+      if (["int","uint","time","counter"].includes(tag)) numeric(tag,x)
+      if (["uint","f64"].includes(tag)) need.add("numeric64@1")
+      if (["list","text","counter"].includes(tag)) need.add(tag+"@1")
+      if (action==="splice") need.add("text@1")
+      if (action==="inc") need.add("counter@1")
+      if (path.some(x=>typeof x==="number")) need.add("list@1")
+    }
+  }
+  if (s.fixture && !docs.has(s.fixture)) throw Error("missing fixture document")
+  if (!s.steps.some(x=>x.expect||x.same)) throw Error("missing assertion")
+  for (const cap of need) if (!s.requires.includes(cap)) throw Error("missing requirement "+cap)
+  return s
+}

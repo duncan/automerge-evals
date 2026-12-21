@@ -49,6 +49,7 @@ function mutate(root, [op, path, a, b, text]) {
 
 function inspect(doc) {
   const objects = {}, conflicts = {}, graph = {}
+  const textIds = new Set()
   function pack(v, path, visible, parent, key) {
     if (v === null) return {null:null}
     if (typeof v === "boolean") return {bool:v}
@@ -66,14 +67,20 @@ function inspect(doc) {
       const ptr = path + "/" + String(k).replaceAll("~","~0").replaceAll("/","~1")
       const all = visible && A.getConflicts(v,k)
       if (all) conflicts[ptr] = Object.fromEntries(
-        Object.entries(all).map(([id,x]) => [id,pack(x,ptr,false)]))
+        Object.entries(all).map(([id,x]) => [
+          id, typeof x === "string" && !textIds.has(id) ? {str:x} : pack(x,ptr,false)
+        ]))
       return pack(v[k],ptr,visible,v,k)
     }
     if (Array.isArray(v)) return {list:v.map((_,i) => child(i))}
     return {map:Object.fromEntries(Object.keys(v).map(k => [k,child(k)]))}
   }
   for (const change of A.getAllChanges(doc)) {
-    const {hash,deps} = A.decodeChange(change)
+    // getConflicts erases the distinction between scalar strings and text.
+    const {hash,deps,actor,startOp,ops} = A.decodeChange(change)
+    ops.forEach((op,i) => {
+      if (op.action === "makeText") textIds.add((startOp+i)+"@"+actor)
+    })
     graph[hash] = deps.sort()
   }
   return {state:pack(doc,"",true).map, objects, conflicts, heads:A.getHeads(doc).sort(), graph}
