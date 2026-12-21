@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "id": "list-counter-conflict",
+  "category": "conflicts",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge-wasm/test/test.mts local inc increments all visible counters in a sequence",
+  "description": "Concurrent independent counters at the same list index both receive a shared increment and survive save/load identically.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "list@1",
+    "counter@1",
+    "binary@1",
+    "conflicts@1"
+  ],
+  "xfail": {
+    "javascript": {
+      "path": "after/state/l/list/0/counter",
+      "reason": "@automerge/automerge 3.6.0 returns visible list counter 5 before reload and 8 after save/load with unchanged heads and conflict candidates"
+    }
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"int": "1"}]]},
+    {"op": "fork", "doc": "b", "from": "a", "actor": "bb"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l", 0], {"counter": "0"}], ["inc", ["l", 0], "2"]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["l", 0], {"counter": "0"}], ["inc", ["l", 0], "5"]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "both", "expect": {"conflicts": {"/l/0": {"3@aa": {"counter": "2"}, "3@bb": {"counter": "5"}}}}},
+    {"op": "edit", "doc": "a", "do": [["inc", ["l", 0], "3"]]},
+    {"op": "check", "doc": "a", "as": "inc", "expect": {"conflicts": {"/l/0": {"3@aa": {"counter": "5"}, "3@bb": {"counter": "8"}}}}},
+    {"op": "save", "doc": "a", "as": "bytes"},
+    {"op": "load", "doc": "c", "actor": "cc", "data": "bytes"},
+    {"op": "check", "doc": "c", "as": "after", "same": "inc"}
+  ]
+}

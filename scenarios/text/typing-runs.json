@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "id": "typing-runs",
+  "category": "text",
+  "source": "Original automerge-evals scenario, v1 (RGA non-interleaving of concurrent sequential typing runs)",
+  "description": "Two actors typing multi-commit character runs at the same gap do not interleave and converge identically.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "text@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": ""}]]},
+    {"op": "fork", "doc": "b", "from": "a", "actor": "bb"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 0, 0, "h"]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 1, 0, "e"]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 2, 0, "l"]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 3, 0, "l"]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 4, 0, "o"]]},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 0, 0, "w"]]},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 1, 0, "o"]]},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 2, 0, "r"]]},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 3, 0, "l"]]},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 4, 0, "d"]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "ab", "basis": "reference", "source": "automerge 0.13.0 RGA descending OpId tie-break", "expect": {"state": {"t": {"text": "worldhello"}}, "headCount": 2, "changeCount": 11}},
+    {"op": "merge", "doc": "b", "from": "a"},
+    {"op": "check", "doc": "b", "as": "ba", "same": "ab"}
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "id": "actor-id-lengths",
+  "category": "conflicts",
+  "source": "Original automerge-evals scenario, v1 (16-byte UUID actors and variable-length bytewise actor ordering)",
+  "description": "16-byte UUID actor IDs and variable-length prefix actor IDs preserve bytewise tie-breaking and conflict identities across reload.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "conflicts@1",
+    "binary@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "u1", "actor": "0102030405060708090a0b0c0d0e0f10"},
+    {"op": "fork", "doc": "u2", "from": "u1", "actor": "0102030405060708090a0b0c0d0e0f11"},
+    {"op": "fork", "doc": "p1", "from": "u1", "actor": "aa"},
+    {"op": "fork", "doc": "p2", "from": "u1", "actor": "aa00"},
+    {"op": "edit", "doc": "u1", "do": [["put", ["uuid"], {"str": "lo"}]]},
+    {"op": "edit", "doc": "u2", "do": [["put", ["uuid"], {"str": "hi"}]]},
+    {"op": "edit", "doc": "p1", "do": [["put", ["prefix"], {"str": "short"}]]},
+    {"op": "edit", "doc": "p2", "do": [["put", ["prefix"], {"str": "long"}]]},
+    {"op": "merge", "doc": "u1", "from": "u2"},
+    {"op": "merge", "doc": "u1", "from": "p1"},
+    {"op": "merge", "doc": "u1", "from": "p2"},
+    {"op": "check", "doc": "u1", "as": "merged", "basis": "reference", "source": "automerge 0.13.0 bytewise ActorId ordering", "expect": {"state": {"uuid": {"str": "hi"}, "prefix": {"str": "long"}}, "conflicts": {"/uuid": {"1@0102030405060708090a0b0c0d0e0f10": {"str": "lo"}, "1@0102030405060708090a0b0c0d0e0f11": {"str": "hi"}}, "/prefix": {"1@aa": {"str": "short"}, "1@aa00": {"str": "long"}}}, "headCount": 4}},
+    {"op": "save", "doc": "u1", "as": "bytes"},
+    {"op": "load", "doc": "r", "actor": "ffeeddccbbaa99887766554433221100", "data": "bytes"},
+    {"op": "check", "doc": "r", "as": "reloaded", "same": "merged"}
+  ]
+}

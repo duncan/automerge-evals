@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "id": "empty-containers",
+  "category": "persistence",
+  "source": "Original automerge-evals scenario, v1 (empty document and empty container persistence)",
+  "description": "An empty document and every empty typed value survive save/load and change export, then accept subsequent writes.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "list@1",
+    "text@1",
+    "binary@1",
+    "changes@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "check", "doc": "a", "as": "empty", "expect": {"state": {}, "objects": {}, "heads": [], "graph": {}}},
+    {"op": "save", "doc": "a", "as": "emptyDoc"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "emptyDoc"},
+    {"op": "check", "doc": "b", "as": "reloadedEmpty", "same": "empty"},
+    {"op": "changes", "doc": "a", "as": "noChanges", "count": 0},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "apply", "doc": "c", "data": "noChanges"},
+    {"op": "check", "doc": "c", "as": "appliedEmpty", "same": "empty"},
+    {"op": "edit", "doc": "b", "do": [["put", ["s"], {"str": ""}], ["put", ["t"], {"text": ""}], ["put", ["bin"], {"bytes": ""}], ["put", ["l"], {"list": []}], ["put", ["m"], {"map": {}}]]},
+    {"op": "check", "doc": "b", "as": "populated", "expect": {"state": {"s": {"str": ""}, "t": {"text": ""}, "bin": {"bytes": ""}, "l": {"list": []}, "m": {"map": {}}}, "objects": {"/t": "2@bb", "/l": "4@bb", "/m": "5@bb"}}},
+    {"op": "save", "doc": "b", "as": "popDoc"},
+    {"op": "load", "doc": "d", "actor": "dd", "data": "popDoc"},
+    {"op": "check", "doc": "d", "as": "reloadedPop", "same": "populated"},
+    {"op": "edit", "doc": "d", "do": [["splice", ["t"], 0, 0, "ok"], ["insert", ["l", 0], {"bool": true}], ["put", ["m", "k"], {"int": "1"}]]},
+    {"op": "check", "doc": "d", "as": "afterDocEdit", "expect": {"state": {"s": {"str": ""}, "t": {"text": "ok"}, "bin": {"bytes": ""}, "l": {"list": [{"bool": true}]}, "m": {"map": {"k": {"int": "1"}}}}, "objects": {"/t": "2@bb", "/l": "4@bb", "/m": "5@bb"}}},
+    {"op": "changes", "doc": "b", "as": "popChanges", "count": 1},
+    {"op": "create", "doc": "e", "actor": "ee"},
+    {"op": "apply", "doc": "e", "data": "popChanges"},
+    {"op": "check", "doc": "e", "as": "appliedPop", "same": "populated"},
+    {"op": "edit", "doc": "e", "do": [["splice", ["t"], 0, 0, "ok"], ["insert", ["l", 0], {"bool": true}], ["put", ["m", "k"], {"int": "1"}]]},
+    {"op": "check", "doc": "e", "as": "afterEdit", "expect": {"state": {"s": {"str": ""}, "t": {"text": "ok"}, "bin": {"bytes": ""}, "l": {"list": [{"bool": true}]}, "m": {"map": {"k": {"int": "1"}}}}, "objects": {"/t": "2@bb", "/l": "4@bb", "/m": "5@bb"}}}
+  ]
+}

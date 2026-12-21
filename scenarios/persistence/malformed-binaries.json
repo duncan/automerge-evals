@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "malformed-binaries",
+  "category": "persistence",
+  "source": "https://automerge.org/automerge-binary-format-spec/ (chunk framing, SHA-256 checksum, deflate stream validation)",
+  "description": "Reject truncated headers, a 1-bit-corrupted SHA-256 checksum on an otherwise valid change, and a checksummed corrupt deflate payload without affecting open documents.",
+  "basis": "specified",
+  "requires": [
+    "core@1",
+    "binary@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["ok"], {"bool": true}]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"ok": {"bool": true}}}},
+    {"op": "rejectLoad", "doc": "truncated", "actor": "b1", "hex": "856f4a"},
+    {"op": "rejectLoad", "doc": "badChecksum", "actor": "b2", "hex": "856f4a8393988172011e0001aa010100000005150434014202560270027f026f6b017f017f027f00"},
+    {"op": "rejectLoad", "doc": "badDeflate", "actor": "b3", "hex": "856f4a831505b4cb0204ffffffff"},
+    {"op": "check", "doc": "a", "as": "after", "same": "before"}
+  ]
+}

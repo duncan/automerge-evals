@@ -5,26 +5,31 @@ import { read } from "../runner/schema.js"
 // The stock Swift API omits scalar operation IDs. Limit this exception to the
 // reviewed cases and the original generator. Disjoint schedules must still pass.
 const swiftConflictCases = new Set([
+  "actor-id-lengths",
   "assignment-beats-delete",
   "concurrent-map",
   "counter-candidates",
   "counter-sum",
   "equal-candidates",
   "independent-subkeys",
+  "list-counter-conflict",
   "list-resolve",
   "mixed-increment",
   "mixed-string-conflict",
+  "nested-conflict-containers",
   "parallel-objects",
   "historical-conflict",
   "conflict-reload",
   "noop-merge",
   "repeat-initial",
   "conflict-changes",
+  "winner-delete-reveals-loser",
 ])
 const knownXfails = new Set([
   "javascript:concurrent-list",
   "javascript:deleted-anchor",
   "javascript:counter-candidates",
+  "javascript:list-counter-conflict",
   "javascript:mixed-increment",
   "swift:interleaved-actors",
   "swift:conflict-values-unicode",
@@ -39,7 +44,8 @@ function knownGap({ adapters, id, reason, status }) {
     return swiftConflictCases.has(id) || /^generated-\d+$/.test(id)
   if (adapters.join() !== "javascript") return false
   return (
-    ((id === "wide-numbers" || id === "upstream-exemplar") && reason === "numeric64@1") ||
+    ((id === "wide-numbers" || id === "upstream-exemplar" || id === "numeric64-extrema") &&
+      reason === "numeric64@1") ||
     (id === "list-text-id" && reason === "list-text@1")
   )
 }

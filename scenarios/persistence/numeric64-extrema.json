@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "id": "numeric64-extrema",
+  "category": "persistence",
+  "source": "Original automerge-evals scenario, v1 (IEEE 754 binary64 special values and wide Int64 timestamps)",
+  "description": "IEEE 754 infinities, smallest positive subnormal, maximum finite binary64, maximum int64 and timestamps outside the JS Date range survive persistence.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "numeric64@1",
+    "binary@1",
+    "changes@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["posInf"], {"f64": "7ff0000000000000"}], ["put", ["negInf"], {"f64": "fff0000000000000"}], ["put", ["subnormal"], {"f64": "0000000000000001"}], ["put", ["maxF64"], {"f64": "7fefffffffffffff"}], ["put", ["maxInt"], {"int": "9223372036854775807"}], ["put", ["wideTime"], {"time": "9000000000000000"}]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"posInf": {"f64": "7ff0000000000000"}, "negInf": {"f64": "fff0000000000000"}, "subnormal": {"f64": "0000000000000001"}, "maxF64": {"f64": "7fefffffffffffff"}, "maxInt": {"int": "9223372036854775807"}, "wideTime": {"time": "9000000000000000"}}}},
+    {"op": "save", "doc": "a", "as": "docBytes"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "docBytes"},
+    {"op": "check", "doc": "b", "as": "loadedDoc", "same": "before"},
+    {"op": "changes", "doc": "a", "as": "batch", "count": 1},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "apply", "doc": "c", "data": "batch"},
+    {"op": "check", "doc": "c", "as": "loadedChanges", "same": "before"}
+  ]
+}

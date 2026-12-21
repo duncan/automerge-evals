@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "id": "nested-conflict-containers",
+  "category": "interop",
+  "source": "Original automerge-evals scenario, v1 (nested maps and lists containing text, scalar strings and counters inside conflicts)",
+  "description": "Conflicting nested lists and maps preserve collaborative text vs scalar string types and counter values across save/load and change transfer.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "list@1",
+    "text@1",
+    "counter@1",
+    "binary@1",
+    "changes@1",
+    "conflicts@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "fork", "doc": "b", "from": "a", "actor": "bb"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"list": []}], ["insert", ["x", 0], {"counter": "1"}], ["inc", ["x", 0], "2"], ["insert", ["x", 1], {"map": {}}], ["put", ["x", 1, "t"], {"text": "hello"}], ["put", ["x", 1, "s"], {"str": "world"}], ["put", ["y"], {"map": {}}], ["put", ["y", "inner"], {"map": {}}], ["put", ["y", "inner", "t"], {"text": "alpha"}], ["put", ["y", "inner", "s"], {"str": "beta"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["x"], {"list": []}], ["insert", ["x", 0], {"map": {}}], ["put", ["x", 0, "t"], {"text": "bye"}], ["put", ["y"], {"map": {}}], ["put", ["y", "inner"], {"map": {}}], ["put", ["y", "inner", "t"], {"text": "gamma"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "merged", "expect": {"conflicts": {"/x": {"1@aa": {"list": [{"counter": "3"}, {"map": {"s": {"str": "world"}, "t": {"text": "hello"}}}]}, "1@bb": {"list": [{"map": {"t": {"text": "bye"}}}]}}, "/y": {"12@aa": {"map": {"inner": {"map": {"s": {"str": "beta"}, "t": {"text": "alpha"}}}}}, "7@bb": {"map": {"inner": {"map": {"t": {"text": "gamma"}}}}}}}}},
+    {"op": "save", "doc": "a", "as": "docBytes"},
+    {"op": "load", "doc": "r1", "actor": "cc", "data": "docBytes", "side": "reader"},
+    {"op": "check", "doc": "r1", "as": "loaded", "same": "merged"},
+    {"op": "changes", "doc": "a", "as": "batch", "count": 2},
+    {"op": "create", "doc": "r2", "actor": "dd", "side": "reader"},
+    {"op": "apply", "doc": "r2", "data": "batch"},
+    {"op": "check", "doc": "r2", "as": "applied", "same": "merged"},
+    {"op": "edit", "doc": "r2", "do": [["put", ["done"], {"bool": true}]]},
+    {"op": "check", "doc": "r2", "as": "edited", "expect": {"headCount": 1, "changeCount": 3}},
+    {"op": "save", "doc": "r2", "as": "retBytes"},
+    {"op": "load", "doc": "back", "actor": "ee", "data": "retBytes"},
+    {"op": "check", "doc": "back", "as": "returned", "same": "edited"}
+  ]
+}
