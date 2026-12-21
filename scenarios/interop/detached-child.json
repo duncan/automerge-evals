@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "id": "detached-child",
+  "category": "interop",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs concurrent_updates_of_concurrently_deleted_objects",
+  "description": "Deleting a map while a peer edits it must not resurrect it or leak edits into its replacement.",
+  "basis": "reference",
+  "requires": [
+    "core@1",
+    "binary@1",
+    "history@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["m"], {"map": {}}], ["put", ["m", "old"], {"int": "1"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["del", ["m"]]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["m", "late"], {"int": "2"}]]},
+    {"op": "check", "doc": "b", "as": "branch", "expect": {"state": {"m": {"map": {"old": {"int": "1"}, "late": {"int": "2"}}}}, "objects": {"/m": "1@aa"}}},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "joined", "expect": {"state": {}, "objects": {}, "headCount": 2}},
+    {"op": "save", "doc": "a", "as": "bytes"},
+    {"op": "load", "doc": "c", "actor": "cc", "data": "bytes", "side": "reader"},
+    {"op": "check", "doc": "c", "same": "joined", "as": "import"},
+    {"op": "edit", "doc": "c", "do": [["put", ["m"], {"map": {}}], ["put", ["m", "fresh"], {"int": "3"}]]},
+    {"op": "check", "doc": "c", "as": "replacement", "expect": {"state": {"m": {"map": {"fresh": {"int": "3"}}}}, "objects": {"/m": "4@cc"}, "headCount": 1}},
+    {"op": "check", "doc": "c", "same": "branch", "as": "historical", "at": "branch"},
+    {"op": "save", "doc": "c", "as": "back"},
+    {"op": "load", "doc": "d", "actor": "dd", "data": "back"},
+    {"op": "check", "doc": "d", "same": "replacement", "as": "returned"}
+  ]
+}

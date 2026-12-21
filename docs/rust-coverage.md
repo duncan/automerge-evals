@@ -6,17 +6,17 @@ Only runs involving Rust are counted. Interoperability covers 5 ordered pairs, c
 
 | Suite | Passed | Unsupported | Failed | Infrastructure errors | Skipped or expected failures |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Behavior | 38 | 0 | 0 | 0 | 0 |
+| Behavior | 40 | 0 | 0 | 0 | 0 |
 | Fixture imports | 4 | 0 | 0 | 0 | 0 |
-| Interoperability | 23 | 2 | 0 | 0 | 0 |
+| Interoperability | 43 | 2 | 0 | 0 | 0 |
 | Shared scalar keys (100 seeds) | 300 | 200 | 0 | 0 | 0 |
 | Disjoint scalar keys (100 seeds) | 500 | 0 | 0 | 0 | 0 |
 
 ## Hand-authored cases passing in every applicable run
 
-- **Behavior** · assignment-beats-delete, concurrent-list, concurrent-map, counter-sum, deleted-anchor, equal-candidates, independent-subkeys, mixed-string-conflict, parallel-objects, counter-list, list-middle, list-objects, map-lifecycle, nested-replacement, null-is-present, scalar-or-text, causal-chain, duplicate-delivery, fork-isolation, historical-conflict, historical-delete, merge-idempotence, conflict-reload, portable-values, reject-unknown-chunk, wide-numbers, delete-only-actor, noop-merge, queued-tail, repeat-initial, combining, concurrent-text, joiner, list-text-id, modifier, overlap, regional, utf-widths
+- **Behavior** · assignment-beats-delete, concurrent-list, concurrent-map, counter-sum, deleted-anchor, equal-candidates, independent-subkeys, mixed-string-conflict, parallel-objects, counter-list, list-middle, list-objects, map-lifecycle, nested-replacement, null-is-present, scalar-or-text, causal-chain, duplicate-delivery, fork-isolation, historical-conflict, historical-delete, merge-idempotence, conflict-reload, portable-values, reject-unknown-chunk, wide-numbers, delete-only-actor, escaped-keys, list-resolve, noop-merge, queued-tail, repeat-initial, combining, concurrent-text, joiner, list-text-id, modifier, overlap, regional, utf-widths
 - **Fixture imports** · historical-conflict, conflict-reload, portable-values, wide-numbers
-- **Interoperability** · document-return, incremental-exchange, offline-markdown, timestamp-roundtrip
+- **Interoperability** · detached-child, document-return, incremental-exchange, list-put-delete-positive, offline-markdown, orphan-restart, shifted-history, timestamp-roundtrip
 
 ## Missing capabilities
 

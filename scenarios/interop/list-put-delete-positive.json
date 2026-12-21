@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "id": "list-put-delete-positive",
+  "category": "interop",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs concurrent_assignment_and_deletion_of_list_entry",
+  "description": "An assignment survives a concurrent deletion of the list slot.",
+  "basis": "reference",
+  "requires": [
+    "core@1",
+    "binary@1",
+    "list@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"int": "9"}], ["insert", ["l", 1], {"int": "1"}], ["insert", ["l", 2], {"int": "2"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l", 1], {"int": "7"}]]},
+    {"op": "edit", "doc": "b", "do": [["del", ["l", 1]]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "joined", "expect": {"state": {"l": {"list": [{"int": "9"}, {"int": "7"}, {"int": "2"}]}}, "headCount": 2, "objects": {"/l": "1@aa"}}},
+    {"op": "save", "doc": "a", "as": "bytes"},
+    {"op": "load", "doc": "c", "actor": "cc", "data": "bytes", "side": "reader"},
+    {"op": "check", "doc": "c", "same": "joined", "as": "import"},
+    {"op": "edit", "doc": "c", "do": [["del", ["l", 1]]]},
+    {"op": "check", "doc": "c", "as": "edited", "expect": {"state": {"l": {"list": [{"int": "9"}, {"int": "2"}]}}, "objects": {"/l": "1@aa"}, "headCount": 1}},
+    {"op": "save", "doc": "c", "as": "back"},
+    {"op": "load", "doc": "d", "actor": "dd", "data": "back"},
+    {"op": "check", "doc": "d", "same": "edited", "as": "returned"}
+  ]
+}

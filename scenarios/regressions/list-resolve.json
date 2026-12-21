@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "id": "list-resolve",
+  "category": "regressions",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/javascript/test/legacy_tests.ts should not ignore list element updates that resolve a conflict",
+  "description": "Reassigning the visible list value resolves the conflict while earlier heads retain both candidates.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "list@1",
+    "binary@1",
+    "conflicts@1",
+    "history@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"int": "1"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l", 0], {"int": "2"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["l", 0], {"int": "3"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "both", "expect": {"conflicts": {"/l/0": {"3@aa": {"int": "2"}, "3@bb": {"int": "3"}}}, "state": {"l": {"list": [{"int": "3"}]}}, "headCount": 2}, "basis": "reference", "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/javascript/test/legacy_tests.ts should not ignore list element updates that resolve a conflict (actor bb wins the equal-clock tie)"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l", 0], {"int": "3"}]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"conflicts": {}, "state": {"l": {"list": [{"int": "3"}]}}, "headCount": 1, "changeCount": 4}},
+    {"op": "save", "doc": "a", "as": "snap"},
+    {"op": "load", "doc": "c", "actor": "cc", "data": "snap"},
+    {"op": "check", "doc": "c", "same": "end", "as": "latest"},
+    {"op": "check", "doc": "c", "same": "both", "as": "then", "at": "both"}
+  ]
+}

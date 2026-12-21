@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "id": "orphan-restart",
+  "category": "interop",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test_save_load_orphans.rs save_orphaned_changes",
+  "description": "A queued change survives a restart and applies when only its missing parent arrives.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "changes@1",
+    "queue@1",
+    "binary@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "1"}]]},
+    {"op": "check", "doc": "a", "as": "base", "expect": {"state": {"x": {"int": "1"}}, "changeCount": 1, "headCount": 1}},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "2"}]]},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "3"}]]},
+    {"op": "check", "doc": "a", "as": "full", "expect": {"state": {"x": {"int": "3"}}, "changeCount": 3}},
+    {"op": "changes", "doc": "a", "as": "all", "count": 3},
+    {"op": "create", "doc": "b", "actor": "bb", "side": "reader"},
+    {"op": "apply", "doc": "b", "data": "all", "indices": [0, 2]},
+    {"op": "check", "doc": "b", "same": "base", "as": "waiting"},
+    {"op": "save", "doc": "b", "as": "bytes"},
+    {"op": "load", "doc": "c", "actor": "cc", "data": "bytes", "side": "reader"},
+    {"op": "check", "doc": "c", "same": "base", "as": "restarted"},
+    {"op": "apply", "doc": "c", "data": "all", "indices": [1]},
+    {"op": "check", "doc": "c", "same": "full", "as": "recovered"},
+    {"op": "edit", "doc": "c", "do": [["put", ["done"], {"bool": true}]]},
+    {"op": "check", "doc": "c", "as": "updated", "expect": {"state": {"x": {"int": "3"}, "done": {"bool": true}}, "changeCount": 4, "headCount": 1}},
+    {"op": "save", "doc": "c", "as": "back"},
+    {"op": "load", "doc": "d", "actor": "dd", "data": "back"},
+    {"op": "check", "doc": "d", "same": "updated", "as": "returned"}
+  ]
+}

@@ -10,6 +10,7 @@ const swiftConflictCases = new Set([
   "counter-sum",
   "equal-candidates",
   "independent-subkeys",
+  "list-resolve",
   "mixed-string-conflict",
   "parallel-objects",
   "historical-conflict",

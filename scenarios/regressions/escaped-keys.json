@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "escaped-keys",
+  "category": "regressions",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/javascript/test/legacy_tests.ts should save and load maps with @ symbols in the keys",
+  "description": "Map keys resembling IDs and JSON pointer escapes keep distinct object identities.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "binary@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["123@4567"], {"map": {}}], ["put", ["a/b"], {"map": {}}], ["put", ["a~1b"], {"map": {}}]]},
+    {"op": "check", "doc": "a", "as": "ids", "expect": {"objects": {"/123@4567": "1@aa", "/a~1b": "2@aa", "/a~01b": "3@aa"}}},
+    {"op": "save", "doc": "a", "as": "bytes"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "bytes"},
+    {"op": "check", "doc": "b", "same": "ids", "as": "import"},
+    {"op": "edit", "doc": "b", "do": [["put", ["a/b", "n"], {"int": "4"}]]},
+    {"op": "check", "doc": "b", "as": "after", "expect": {"state": {"a/b": {"map": {"n": {"int": "4"}}}, "a~1b": {"map": {}}, "123@4567": {"map": {}}}, "objects": {"/123@4567": "1@aa", "/a~1b": "2@aa", "/a~01b": "3@aa"}}}
+  ]
+}

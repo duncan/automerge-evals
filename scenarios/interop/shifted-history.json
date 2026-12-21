@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "id": "shifted-history",
+  "category": "interop",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/historical_seek_parity.rs historical_seeks_match_fork (state projection)",
+  "description": "A list insertion moves an edited text object. After reload, each branch still shows the original paths and IDs for its heads.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "list@1",
+    "history@1",
+    "text@1",
+    "binary@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"map": {}}], ["put", ["l", 0, "t"], {"text": "a💡b"}]]},
+    {"op": "check", "doc": "a", "as": "base", "expect": {"objects": {"/l": "1@aa", "/l/0": "2@aa", "/l/0/t": "3@aa"}}},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "b", "do": [["insert", ["l", 0], {"map": {}}]]},
+    {"op": "check", "doc": "b", "as": "shift", "expect": {"objects": {"/l": "1@aa", "/l/1": "2@aa", "/l/1/t": "3@aa", "/l/0": "7@bb"}}},
+    {"op": "edit", "doc": "a", "do": [["splice", ["l", 0, "t"], 1, 1, "ñ"]]},
+    {"op": "check", "doc": "a", "as": "branch", "expect": {"state": {"l": {"list": [{"map": {"t": {"text": "añb"}}}]}}}},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "both", "expect": {"state": {"l": {"list": [{"map": {}}, {"map": {"t": {"text": "añb"}}}]}}, "objects": {"/l": "1@aa", "/l/1": "2@aa", "/l/1/t": "3@aa", "/l/0": "7@bb"}, "headCount": 2}},
+    {"op": "save", "doc": "a", "as": "snap"},
+    {"op": "load", "doc": "c", "actor": "cc", "data": "snap", "side": "reader"},
+    {"op": "check", "doc": "c", "same": "both", "as": "now"},
+    {"op": "check", "doc": "c", "same": "base", "as": "base-then", "at": "base"},
+    {"op": "check", "doc": "c", "same": "shift", "as": "shift-then", "at": "shift"},
+    {"op": "check", "doc": "c", "same": "branch", "as": "branch-then", "at": "branch"},
+    {"op": "edit", "doc": "c", "do": [["splice", ["l", 1, "t"], 3, 0, "!"]]},
+    {"op": "check", "doc": "c", "as": "edited", "expect": {"state": {"l": {"list": [{"map": {}}, {"map": {"t": {"text": "añb!"}}}]}}, "objects": {"/l": "1@aa", "/l/1": "2@aa", "/l/1/t": "3@aa", "/l/0": "7@bb"}}},
+    {"op": "save", "doc": "c", "as": "back"},
+    {"op": "load", "doc": "d", "actor": "dd", "data": "back"},
+    {"op": "check", "doc": "d", "as": "returned", "same": "edited"}
+  ]
+}
