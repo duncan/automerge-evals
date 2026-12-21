@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "id": "document-return",
+  "description": "Load and extend a document on another peer, return it and merge a divergent replica.",
+  "category": "interop",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": [
+    "core@1",
+    "text@1",
+    "binary@1",
+    "counter@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "doc"}], ["put", ["n"], {"counter": "0"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "save", "doc": "a", "as": "snap"},
+    {"op": "check", "doc": "a", "as": "base"},
+    {"op": "load", "doc": "c", "data": "snap", "actor": "cc", "side": "reader"},
+    {"op": "check", "doc": "c", "as": "imported", "same": "base"},
+    {"op": "edit", "doc": "c", "do": [["splice", ["t"], 3, 0, "!"], ["inc", ["n"], "2"]]},
+    {"op": "check", "doc": "c", "as": "remote"},
+    {"op": "save", "doc": "c", "as": "return"},
+    {"op": "load", "doc": "d", "data": "return", "actor": "dd"},
+    {"op": "check", "doc": "d", "as": "back", "same": "remote"},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 0, 0, "# "], ["inc", ["n"], "5"]]},
+    {"op": "merge", "doc": "d", "from": "b"},
+    {"op": "check", "doc": "d", "as": "end", "expect": {"state": {"t": {"text": "# doc!"}, "n": {"counter": "7"}}, "headCount": 2}}
+  ]
+}

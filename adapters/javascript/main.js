@@ -19,7 +19,7 @@ function unpack(v) {
     case "bytes": return bytes(x)
     case "time": return new Date(integer(x))
     case "counter": return new A.Counter(integer(x))
-    case "int": return new A.Int(integer(x))
+    case "int": return integer(x) // insertAt treats an A.Int wrapper as a map
     case "list": return []
     case "map": return {}
     default: throw Error("unsupported value " + tag)

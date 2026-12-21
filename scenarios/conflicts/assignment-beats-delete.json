@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "assignment-beats-delete",
+  "description": "A concurrent delete removes only the value it observed.",
+  "category": "conflicts",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": [
+    "core@1",
+    "conflicts@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "1"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["del", ["x"]]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["x"], {"int": "2"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"x": {"int": "2"}}, "conflicts": {}}}
+  ]
+}

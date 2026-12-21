@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "mixed-string-conflict",
+  "description": "A scalar and a text object with equal content are different candidates.",
+  "category": "conflicts",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": [
+    "core@1",
+    "text@1",
+    "conflicts@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"str": "same"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["x"], {"text": "same"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"conflicts": {"/x": {"1@aa": {"str": "same"}, "1@bb": {"text": "same"}}}}}
+  ]
+}

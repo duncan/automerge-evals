@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "fork-isolation",
+  "description": "A fork can read and diverge while the source stays unchanged.",
+  "category": "history",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": [
+    "core@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "1"}]]},
+    {"op": "check", "doc": "a", "as": "old"},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "b", "do": [["put", ["x"], {"int": "2"}]]},
+    {"op": "check", "doc": "a", "as": "isolated", "same": "old"},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"x": {"int": "2"}}, "headCount": 1, "changeCount": 2}}
+  ]
+}

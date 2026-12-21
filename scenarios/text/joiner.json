@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "joiner",
+  "description": "Remove the ZWJ without deleting either adjacent emoji.",
+  "category": "text",
+  "basis": "specified",
+  "source": "docs/protocol.md — scalar-index splice contract",
+  "requires": [
+    "core@1",
+    "text@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "a👩‍💻z"}]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 2, 1, ""]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"t": {"text": "a👩💻z"}}}}
+  ]
+}

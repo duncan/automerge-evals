@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "concurrent-map",
+  "description": "Both writes survive under operation IDs. The higher actor wins this equal-clock example.",
+  "category": "conflicts",
+  "basis": "reference",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs concurrent_updates_of_same_field",
+  "requires": [
+    "core@1",
+    "conflicts@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "123"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "789"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["x"], {"int": "456"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"x": {"int": "456"}}, "conflicts": {"/x": {"2@aa": {"int": "789"}, "2@bb": {"int": "456"}}}, "headCount": 2}}
+  ]
+}

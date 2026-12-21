@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "deleted-anchor",
+  "description": "An insertion following a concurrently deleted element remains reachable.",
+  "category": "conflicts",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": [
+    "core@1",
+    "list@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"int": "0"}], ["insert", ["l", 1], {"int": "1"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["del", ["l", 0]]]},
+    {"op": "edit", "doc": "b", "do": [["insert", ["l", 1], {"int": "7"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"l": {"list": [{"int": "7"}, {"int": "1"}]}}}}
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "id": "conflict-reload",
+  "reference": {
+    "command": [
+      "adapters/rust/target/debug/automerge-eval-rust"
+    ],
+    "package": "automerge",
+    "version": "0.13.0",
+    "tag": "rust/automerge-0.13.0",
+    "revision": "5d528e77734afda035495be74805fbf32004ee8f",
+    "source": "https://crates.io/crates/automerge/0.13.0"
+  },
+  "sourceHash": "d4c21a94266f8d7ef309f2f62106388489e40acdae6ba62ff65d8f1ab8893292",
+  "payloadHash": "6834af8671104cde3e8dd2026885ee83f065341705f36ce53e46ae1f5bd853a9",
+  "payload": {
+    "document": "856f4a83b3bbbe7c00a5010201aa01bb0277c8bd40fbe41f929ef65d25bd0deba488d37b1278ef2f422a44ffa48ccaaf30df29619a92e27cce49e5fd9be76a96f34c7eba71d5f087e513c200b388510fd80701040304130423024004430256020a150321042304340142025602570680010481010383010302007f0102017f7f02017f0003007f0002010200030703017802007f0102017f000303010324fb009506c8037f0202007e00017e02000201",
+    "changes": [
+      "856f4a83fdf5a5f201210001aa0101000000061503340142025602570270027f0178017f017f24fb007f00",
+      "856f4a83df29619a014901fdf5a5f25065842e156182f49710ea349c1fedfe693de35d37372de28a2cced401aa020200000008150334014202560257027002710273027f0178017f017f2495067f017f007f01",
+      "856f4a8377c8bd40014b01fdf5a5f25065842e156182f49710ea349c1fedfe693de35d37372de28a2cced401bb010200000101aa08150334014202560257027002710273027f0178017f017f24c8037f017f017f01"
+    ]
+  },
+  "observation": {
+    "conflicts": {
+      "/x": {
+        "2@aa": {
+          "int": "789"
+        },
+        "2@bb": {
+          "int": "456"
+        }
+      }
+    },
+    "graph": {
+      "77c8bd40fbe41f929ef65d25bd0deba488d37b1278ef2f422a44ffa48ccaaf30": [
+        "fdf5a5f25065842e156182f49710ea349c1fedfe693de35d37372de28a2cced4"
+      ],
+      "df29619a92e27cce49e5fd9be76a96f34c7eba71d5f087e513c200b388510fd8": [
+        "fdf5a5f25065842e156182f49710ea349c1fedfe693de35d37372de28a2cced4"
+      ],
+      "fdf5a5f25065842e156182f49710ea349c1fedfe693de35d37372de28a2cced4": []
+    },
+    "heads": [
+      "77c8bd40fbe41f929ef65d25bd0deba488d37b1278ef2f422a44ffa48ccaaf30",
+      "df29619a92e27cce49e5fd9be76a96f34c7eba71d5f087e513c200b388510fd8"
+    ],
+    "objects": {},
+    "state": {
+      "x": {
+        "int": "456"
+      }
+    }
+  }
+}

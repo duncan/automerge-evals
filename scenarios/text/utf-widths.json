@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "utf-widths",
+  "description": "Skip one two-byte, one three-byte and one supplementary scalar.",
+  "category": "text",
+  "basis": "specified",
+  "source": "docs/protocol.md — scalar-index splice contract",
+  "requires": [
+    "core@1",
+    "text@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "é漢💡x"}]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 3, 1, "!"]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"t": {"text": "é漢💡!"}}}}
+  ]
+}

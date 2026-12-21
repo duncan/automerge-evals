@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "delete-only-actor",
+  "description": "The only operation from the second actor is a delete represented via successors.",
+  "category": "regressions",
+  "basis": "reference",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs save_with_ops_which_reference_actors_only_via_delete",
+  "requires": [
+    "core@1",
+    "binary@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["a"], {"int": "1"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "b", "do": [["del", ["a"]]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {}, "changeCount": 2}},
+    {"op": "save", "doc": "a", "as": "snap"},
+    {"op": "load", "doc": "c", "data": "snap", "actor": "cc"},
+    {"op": "check", "doc": "c", "as": "end", "same": "before"}
+  ]
+}

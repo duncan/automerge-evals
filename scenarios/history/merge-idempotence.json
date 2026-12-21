@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "merge-idempotence",
+  "description": "Repeated merges preserve every head, dependency and object ID.",
+  "category": "history",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": [
+    "core@1",
+    "text@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "b", "do": [["put", ["t"], {"text": "abc"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "first", "expect": {"state": {"t": {"text": "abc"}}}},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "end", "same": "first"}
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "scalar-or-text",
+  "description": "Equal spellings retain different types. Editing text leaves the scalar unchanged.",
+  "category": "core",
+  "basis": "specified",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/transaction/transactable.rs",
+  "requires": [
+    "core@1",
+    "text@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["s"], {"str": "cat"}], ["put", ["t"], {"text": "cat"}]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 0, 1, "b"]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"s": {"str": "cat"}, "t": {"text": "bat"}}}}
+  ]
+}

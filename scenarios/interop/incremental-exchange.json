@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "id": "incremental-exchange",
+  "description": "Send only the suffix since the shared heads, then return new changes.",
+  "category": "interop",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": [
+    "core@1",
+    "changes@1",
+    "list@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"int": "1"}]]},
+    {"op": "check", "doc": "a", "as": "base"},
+    {"op": "changes", "doc": "a", "as": "batch"},
+    {"op": "create", "doc": "b", "actor": "bb", "side": "reader"},
+    {"op": "apply", "doc": "b", "data": "batch"},
+    {"op": "check", "doc": "b", "as": "received", "same": "base"},
+    {"op": "edit", "doc": "a", "do": [["insert", ["l", 1], {"int": "2"}]]},
+    {"op": "check", "doc": "a", "as": "next"},
+    {"op": "changes", "doc": "a", "as": "suffix", "since": "base"},
+    {"op": "apply", "doc": "b", "data": "suffix"},
+    {"op": "check", "doc": "b", "as": "extended", "same": "next"},
+    {"op": "edit", "doc": "b", "do": [["insert", ["l", 2], {"int": "3"}]]},
+    {"op": "check", "doc": "b", "as": "remote", "expect": {"state": {"l": {"list": [{"int": "1"}, {"int": "2"}, {"int": "3"}]}}}},
+    {"op": "changes", "doc": "b", "as": "delta", "since": "next"},
+    {"op": "apply", "doc": "a", "data": "delta"},
+    {"op": "check", "doc": "a", "as": "end", "same": "remote"}
+  ]
+}

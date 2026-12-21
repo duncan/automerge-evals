@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "id": "counter-sum",
+  "description": "Positive and negative increments compose exactly once across three writers.",
+  "category": "conflicts",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": [
+    "core@1",
+    "counter@1",
+    "conflicts@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["n"], {"counter": "7"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "fork", "doc": "c", "actor": "cc", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["inc", ["n"], "10"]]},
+    {"op": "edit", "doc": "b", "do": [["inc", ["n"], "-6"]]},
+    {"op": "edit", "doc": "c", "do": [["inc", ["n"], "2"]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "merge", "doc": "a", "from": "c"},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"n": {"counter": "13"}}, "conflicts": {}, "headCount": 3}}
+  ]
+}

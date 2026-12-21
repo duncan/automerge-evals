@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "concurrent-text",
+  "description": "An offline prefix and suffix both survive.",
+  "category": "text",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": [
+    "core@1",
+    "text@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "core"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 0, 0, "["]]},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 4, 0, "]"]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"t": {"text": "[core]"}}}}
+  ]
+}

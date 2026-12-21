@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "duplicate-delivery",
+  "description": "Reapply the same counter changes without doubling increments.",
+  "category": "history",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": [
+    "core@1",
+    "counter@1",
+    "changes@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["n"], {"counter": "1"}]]},
+    {"op": "edit", "doc": "a", "do": [["inc", ["n"], "8"]]},
+    {"op": "check", "doc": "a", "as": "first", "expect": {"state": {"n": {"counter": "9"}}}},
+    {"op": "changes", "doc": "a", "as": "batch"},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "apply", "doc": "c", "data": "batch"},
+    {"op": "apply", "doc": "c", "data": "batch"},
+    {"op": "check", "doc": "c", "as": "end", "same": "first"}
+  ]
+}

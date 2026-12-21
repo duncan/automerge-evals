@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "wide-numbers",
+  "description": "Full-width integer extrema and signed zero survive storage.",
+  "category": "persistence",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": [
+    "core@1",
+    "numeric64@1",
+    "binary@1",
+    "changes@1"
+  ],
+  "fixture": "a",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["min"], {"int": "-9223372036854775808"}], ["put", ["max"], {"uint": "18446744073709551615"}], ["put", ["pi"], {"f64": "400921fb54442d18"}], ["put", ["negativeZero"], {"f64": "8000000000000000"}]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"min": {"int": "-9223372036854775808"}, "max": {"uint": "18446744073709551615"}, "pi": {"f64": "400921fb54442d18"}, "negativeZero": {"f64": "8000000000000000"}}}},
+    {"op": "save", "doc": "a", "as": "snap"},
+    {"op": "load", "doc": "c", "data": "snap", "actor": "cc"},
+    {"op": "check", "doc": "c", "as": "end", "same": "before"}
+  ]
+}

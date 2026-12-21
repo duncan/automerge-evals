@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "list-middle",
+  "description": "Insertion at a live index shifts the original element before deletion.",
+  "category": "core",
+  "basis": "specified",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/transaction/transactable.rs",
+  "requires": [
+    "core@1",
+    "list@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"int": "1"}], ["insert", ["l", 1], {"int": "3"}], ["insert", ["l", 1], {"int": "2"}]]},
+    {"op": "edit", "doc": "a", "do": [["del", ["l", 0]]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"l": {"list": [{"int": "2"}, {"int": "3"}]}}}}
+  ]
+}

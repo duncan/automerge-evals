@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "historical-delete",
+  "description": "Recover a removed list and its old object identity at prior heads.",
+  "category": "history",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": [
+    "core@1",
+    "list@1",
+    "history@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"int": "1"}]]},
+    {"op": "check", "doc": "a", "as": "old", "expect": {"state": {"l": {"list": [{"int": "1"}]}}}},
+    {"op": "edit", "doc": "a", "do": [["del", ["l"]]]},
+    {"op": "check", "doc": "a", "as": "now", "expect": {"state": {}}},
+    {"op": "check", "doc": "a", "as": "end", "same": "old", "at": "old"}
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "id": "offline-markdown",
+  "description": "Three offline authors update a title, finish a task and add another, then reload and edit the synchronized notes.",
+  "category": "interop",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": [
+    "core@1",
+    "text@1",
+    "changes@1",
+    "binary@1",
+    "history@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "# Release notes\n\n- [ ] Ship v1\n"}]]},
+    {"op": "check", "doc": "a", "as": "initial"},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "fork", "doc": "c", "actor": "cc", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 15, 0, " 🚀"]]},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 20, 1, "x"]]},
+    {"op": "edit", "doc": "c", "do": [["splice", ["t"], 31, 0, "- [ ] Update docs\n"]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "merge", "doc": "a", "from": "c"},
+    {"op": "check", "doc": "a", "as": "synced", "expect": {"state": {"t": {"text": "# Release notes 🚀\n\n- [x] Ship v1\n- [ ] Update docs\n"}}, "headCount": 3}},
+    {"op": "changes", "doc": "a", "as": "batch"},
+    {"op": "create", "doc": "d", "actor": "dd", "side": "reader"},
+    {"op": "apply", "doc": "d", "data": "batch"},
+    {"op": "check", "doc": "d", "as": "received", "same": "synced"},
+    {"op": "save", "doc": "d", "as": "snap"},
+    {"op": "load", "doc": "e", "data": "snap", "actor": "ee", "side": "reader"},
+    {"op": "check", "doc": "e", "as": "loaded", "same": "synced"},
+    {"op": "edit", "doc": "e", "do": [["splice", ["t"], 51, 0, "\n[Changelog](CHANGELOG.md)\n"]]},
+    {"op": "check", "doc": "e", "as": "edited", "expect": {"state": {"t": {"text": "# Release notes 🚀\n\n- [x] Ship v1\n- [ ] Update docs\n\n[Changelog](CHANGELOG.md)\n"}}}},
+    {"op": "check", "doc": "e", "as": "end", "same": "initial", "at": "initial"}
+  ]
+}

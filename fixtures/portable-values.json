@@ -1,0 +1,60 @@
+{
+  "format": 1,
+  "id": "portable-values",
+  "reference": {
+    "command": [
+      "adapters/rust/target/debug/automerge-eval-rust"
+    ],
+    "package": "automerge",
+    "version": "0.13.0",
+    "tag": "rust/automerge-0.13.0",
+    "revision": "5d528e77734afda035495be74805fbf32004ee8f",
+    "source": "https://crates.io/crates/automerge/0.13.0"
+  },
+  "sourceHash": "290fb6e7727b73890a8ac7c5981902c8d1f863c13a67946b1be600013e80eabd",
+  "payloadHash": "bc47166fdf5779b150874535fe0d8d602a57fbff0962a66fb2983f93bbd1a36a",
+  "payload": {
+    "document": "856f4a83b5d4b41f0095020101aa01da1055d717a7e475765707de847e8636daf647d4fd60182a5f8d299bcc63abe2060102030213022302400256020c010402041104130715202102230c340242065614575e8001027f007f017f127f007f007f0700080a0000080a050009090000087e000608017804626f6f6c0562797465730169016e046e6f6e65017301740474696d65000a1200771171010d0272017c050901080a06017f040b01780267141800b605006903467b36463646360246856f4a8300ff7c0548656c6c6f20f09f87acf09f87a7f09f91a8e2808df09f91a8e2808df09f91a7e2808df09f91a6f09f9880dbb18ff7d365f09f87acf09f87a7f09f91a8e2808df09f91a8e2808df09f91a7e2808df09f91a6f09f9880120000",
+    "changes": [
+      "856f4a83da1055d701d7010001aa01010000000a01060206110613091521340342065615575e700200050a00000300050a05000300060900000300057e0006080100037b0474696d65056279746573016901730174000a7d016e04626f6f6c046e6f6e65050a0304017f040d017b696714b6050003467b364636463602467d180200dbb18ff7d365856f4a8300ff7c48656c6c6f20f09f87acf09f87a7f09f91a8e2808df09f91a8e2808df09f91a7e2808df09f91a6f09f9880f09f87acf09f87a7f09f91a8e2808df09f91a8e2808df09f91a7e2808df09f91a6f09f9880051200"
+    ]
+  },
+  "observation": {
+    "conflicts": {},
+    "graph": {
+      "da1055d717a7e475765707de847e8636daf647d4fd60182a5f8d299bcc63abe2": []
+    },
+    "heads": [
+      "da1055d717a7e475765707de847e8636daf647d4fd60182a5f8d299bcc63abe2"
+    ],
+    "objects": {
+      "/t": "5@aa"
+    },
+    "state": {
+      "bool": {
+        "bool": true
+      },
+      "bytes": {
+        "bytes": "856f4a8300ff"
+      },
+      "i": {
+        "int": "-4"
+      },
+      "n": {
+        "counter": "5"
+      },
+      "none": {
+        "null": null
+      },
+      "s": {
+        "str": "Hello 🇬🇧👨‍👨‍👧‍👦😀"
+      },
+      "t": {
+        "text": "🇬🇧👨‍👨‍👧‍👦😀"
+      },
+      "time": {
+        "time": "-905182979877"
+      }
+    }
+  }
+}

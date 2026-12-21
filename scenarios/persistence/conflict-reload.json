@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "conflict-reload",
+  "description": "Saving two heads retains hidden values and both parent edges after resolution.",
+  "category": "persistence",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": [
+    "core@1",
+    "conflicts@1",
+    "binary@1",
+    "changes@1"
+  ],
+  "fixture": "a",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "123"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "789"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["x"], {"int": "456"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "both", "expect": {"conflicts": {"/x": {"2@aa": {"int": "789"}, "2@bb": {"int": "456"}}}}},
+    {"op": "save", "doc": "a", "as": "snap"},
+    {"op": "load", "doc": "c", "data": "snap", "actor": "cc"},
+    {"op": "check", "doc": "c", "as": "loaded", "same": "both"},
+    {"op": "edit", "doc": "c", "do": [["put", ["x"], {"int": "99"}]]},
+    {"op": "check", "doc": "c", "as": "end", "expect": {"state": {"x": {"int": "99"}}, "conflicts": {}, "changeCount": 4, "headCount": 1}}
+  ]
+}

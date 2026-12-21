@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "id": "historical-conflict",
+  "description": "Read both candidates at the frontier before resolution after reloading.",
+  "category": "history",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": [
+    "core@1",
+    "conflicts@1",
+    "history@1",
+    "binary@1",
+    "changes@1"
+  ],
+  "fixture": "a",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "123"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "789"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["x"], {"int": "456"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "both", "expect": {"conflicts": {"/x": {"2@aa": {"int": "789"}, "2@bb": {"int": "456"}}}}},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "7"}]]},
+    {"op": "check", "doc": "a", "as": "resolved", "expect": {"conflicts": {}, "headCount": 1}},
+    {"op": "save", "doc": "a", "as": "snap"},
+    {"op": "load", "doc": "c", "data": "snap", "actor": "cc"},
+    {"op": "check", "doc": "c", "as": "end", "same": "both", "at": "both"}
+  ]
+}

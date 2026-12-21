@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "portable-values",
+  "description": "Shared subset inspired by the cross-platform exemplar, including negative epoch milliseconds.",
+  "category": "persistence",
+  "basis": "invariant",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/interop/README.md",
+  "requires": [
+    "core@1",
+    "binary@1",
+    "text@1",
+    "counter@1",
+    "changes@1"
+  ],
+  "fixture": "a",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["time"], {"time": "-905182979877"}], ["put", ["bytes"], {"bytes": "856f4a8300ff"}], ["put", ["i"], {"int": "-4"}], ["put", ["s"], {"str": "Hello 🇬🇧👨‍👨‍👧‍👦😀"}], ["put", ["t"], {"text": "🇬🇧👨‍👨‍👧‍👦😀"}], ["put", ["n"], {"counter": "5"}], ["put", ["bool"], {"bool": true}], ["put", ["none"], {"null": null}]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"time": {"time": "-905182979877"}, "bytes": {"bytes": "856f4a8300ff"}, "i": {"int": "-4"}, "s": {"str": "Hello 🇬🇧👨‍👨‍👧‍👦😀"}, "t": {"text": "🇬🇧👨‍👨‍👧‍👦😀"}, "n": {"counter": "5"}, "bool": {"bool": true}, "none": {"null": null}}}},
+    {"op": "save", "doc": "a", "as": "snap"},
+    {"op": "load", "doc": "c", "data": "snap", "actor": "cc"},
+    {"op": "check", "doc": "c", "as": "end", "same": "before"}
+  ]
+}

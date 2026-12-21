@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "noop-merge",
+  "description": "Merge a real write after speculative equal assignment on the other fork.",
+  "category": "regressions",
+  "basis": "reference",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs merge_panic_after_putting_value_equal_to_initial_value",
+  "requires": [
+    "core@1",
+    "conflicts@1"
+  ],
+  "issue": "https://github.com/automerge/automerge/issues/1390",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["a"], {"int": "1"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "fork", "doc": "c", "actor": "cc", "from": "a"},
+    {"op": "edit", "doc": "b", "do": [["put", ["a"], {"int": "1"}]]},
+    {"op": "edit", "doc": "c", "do": [["put", ["a"], {"int": "0"}]]},
+    {"op": "merge", "doc": "b", "from": "c"},
+    {"op": "check", "doc": "b", "as": "end", "expect": {"state": {"a": {"int": "0"}}, "conflicts": {}}}
+  ]
+}

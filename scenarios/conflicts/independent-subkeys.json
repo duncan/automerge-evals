@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "independent-subkeys",
+  "description": "Concurrent writes inside the same map commute.",
+  "category": "conflicts",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": [
+    "core@1",
+    "conflicts@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["m"], {"map": {}}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["m", "title"], {"str": "draft"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["m", "done"], {"bool": false}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"m": {"map": {"title": {"str": "draft"}, "done": {"bool": false}}}}, "conflicts": {}, "objects": {"/m": "1@aa"}}}
+  ]
+}

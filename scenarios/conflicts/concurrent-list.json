@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "concurrent-list",
+  "description": "Concurrent runs at the same gap preserve local order and converge.",
+  "category": "conflicts",
+  "basis": "reference",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs concurrent_insertions_at_same_list_position",
+  "requires": [
+    "core@1",
+    "list@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"int": "0"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["insert", ["l", 1], {"int": "1"}], ["insert", ["l", 2], {"int": "2"}]]},
+    {"op": "edit", "doc": "b", "do": [["insert", ["l", 1], {"int": "3"}], ["insert", ["l", 2], {"int": "4"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "joined", "expect": {"state": {"l": {"list": [{"int": "0"}, {"int": "3"}, {"int": "4"}, {"int": "1"}, {"int": "2"}]}}}},
+    {"op": "merge", "doc": "b", "from": "a"},
+    {"op": "check", "doc": "b", "as": "end", "same": "joined"}
+  ]
+}

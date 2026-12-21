@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "null-is-present",
+  "description": "A present null and an absent key remain distinguishable.",
+  "category": "core",
+  "basis": "specified",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/transaction/transactable.rs",
+  "requires": [
+    "core@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["value"], {"null": null}]]},
+    {"op": "check", "doc": "a", "as": "present", "expect": {"state": {"value": {"null": null}}}},
+    {"op": "edit", "doc": "a", "do": [["del", ["value"]]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {}}}
+  ]
+}

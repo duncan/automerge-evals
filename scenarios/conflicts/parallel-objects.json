@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "parallel-objects",
+  "description": "Concurrent creation of maps at one key preserves two separate subtrees.",
+  "category": "conflicts",
+  "basis": "reference",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs concurrently_assigned_nested_maps_should_not_merge",
+  "requires": [
+    "core@1",
+    "conflicts@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["m"], {"map": {}}], ["put", ["m", "a"], {"int": "1"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["m"], {"map": {}}], ["put", ["m", "b"], {"int": "2"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"conflicts": {"/m": {"1@aa": {"map": {"a": {"int": "1"}}}, "1@bb": {"map": {"b": {"int": "2"}}}}}, "objects": {"/m": "1@bb"}}}
+  ]
+}

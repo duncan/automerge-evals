@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "nested-replacement",
+  "description": "Replacing a map detaches its original descendants.",
+  "category": "core",
+  "basis": "specified",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/transaction/transactable.rs",
+  "requires": [
+    "core@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["m"], {"map": {}}], ["put", ["m", "old"], {"map": {}}], ["put", ["m", "old", "x"], {"int": "1"}]]},
+    {"op": "edit", "doc": "a", "do": [["put", ["m"], {"map": {}}], ["put", ["m", "new"], {"str": "yes"}]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"m": {"map": {"new": {"str": "yes"}}}}}}
+  ]
+}

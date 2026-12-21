@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "queued-tail",
+  "description": "Deliver the dependent tail twice, then the whole history.",
+  "category": "regressions",
+  "basis": "reference",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs handle_repeated_out_of_order_changes",
+  "requires": [
+    "core@1",
+    "changes@1",
+    "queue@1",
+    "list@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"str": "a"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["insert", ["l", 1], {"str": "b"}]]},
+    {"op": "edit", "doc": "a", "do": [["insert", ["l", 2], {"str": "c"}]]},
+    {"op": "edit", "doc": "a", "do": [["insert", ["l", 3], {"str": "d"}]]},
+    {"op": "check", "doc": "a", "as": "complete", "expect": {"state": {"l": {"list": [{"str": "a"}, {"str": "b"}, {"str": "c"}, {"str": "d"}]}}}},
+    {"op": "changes", "doc": "a", "as": "batch"},
+    {"op": "apply", "doc": "b", "data": "batch", "indices": [2, 3]},
+    {"op": "apply", "doc": "b", "data": "batch", "indices": [2, 3]},
+    {"op": "check", "doc": "b", "as": "waiting", "expect": {"state": {"l": {"list": [{"str": "a"}]}}}},
+    {"op": "apply", "doc": "b", "data": "batch"},
+    {"op": "check", "doc": "b", "as": "end", "same": "complete"}
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "id": "conflict-changes",
+  "description": "Import both conflicting branches as changes and send a resolution back as a document.",
+  "category": "interop",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": [
+    "core@1",
+    "binary@1",
+    "changes@1",
+    "conflicts@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "123"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "789"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["x"], {"int": "456"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "both", "expect": {"conflicts": {"/x": {"2@aa": {"int": "789"}, "2@bb": {"int": "456"}}}}},
+    {"op": "changes", "doc": "a", "as": "batch"},
+    {"op": "create", "doc": "c", "actor": "cc", "side": "reader"},
+    {"op": "apply", "doc": "c", "data": "batch"},
+    {"op": "check", "doc": "c", "as": "imported", "same": "both"},
+    {"op": "edit", "doc": "c", "do": [["put", ["x"], {"int": "10"}]]},
+    {"op": "check", "doc": "c", "as": "resolved", "expect": {"state": {"x": {"int": "10"}}, "conflicts": {}}},
+    {"op": "save", "doc": "c", "as": "snap"},
+    {"op": "load", "doc": "d", "data": "snap", "actor": "dd"},
+    {"op": "check", "doc": "d", "as": "end", "same": "resolved"}
+  ]
+}

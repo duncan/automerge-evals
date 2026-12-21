@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "map-lifecycle",
+  "description": "Create, replace, and remove a sibling without disturbing the survivor.",
+  "category": "core",
+  "basis": "specified",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/transaction/transactable.rs",
+  "requires": [
+    "core@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["a"], {"int": "1"}], ["put", ["b"], {"bool": false}]]},
+    {"op": "edit", "doc": "a", "do": [["put", ["a"], {"int": "-4"}], ["del", ["b"]]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"a": {"int": "-4"}}, "changeCount": 2}}
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "list-objects",
+  "description": "A map inside a list keeps its fields when shifted.",
+  "category": "core",
+  "basis": "specified",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/transaction/transactable.rs",
+  "requires": [
+    "core@1",
+    "list@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"map": {}}], ["put", ["l", 0, "done"], {"bool": false}]]},
+    {"op": "edit", "doc": "a", "do": [["insert", ["l", 0], {"str": "header"}], ["put", ["l", 1, "done"], {"bool": true}]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"l": {"list": [{"str": "header"}, {"map": {"done": {"bool": true}}}]}}}}
+  ]
+}
