@@ -38,9 +38,21 @@ npm test
 
 The executable is also available as `node automerge-eval`. No global installation is needed. The runner never builds an adapter or refreshes an expectation on your behalf.
 
-## Swift coverage
+## Adapter coverage
 
-[Read the Swift report](docs/swift-coverage.md) or run `npm run --silent report:swift` on macOS after building all three adapters. The report lists passing cases, missing capabilities and direct API observations. The standard generator requires conflict operation IDs. The separate `--disjoint` schedule gives each writer its own scalar key so adapters without those IDs can exercise concurrent text, lists, counters and round trips.
+The [Evaluate workflow](.github/workflows/evaluate.yml) publishes Rust and JavaScript reports on Ubuntu and macOS, plus Swift on macOS. Each job shows the reports in its summary and saves the Markdown alongside the raw JSON in its `observations-*` artifact.
+
+Read the 100-seed macOS reports for [Rust](docs/rust-coverage.md), [JavaScript](docs/javascript-coverage.md) and [Swift](docs/swift-coverage.md). Each report counts runs involving that adapter. A Rust → JavaScript run appears in both reports, so their totals overlap. The reports separate missing capabilities from cases blocked only when paired with another adapter. The Swift report also includes direct public API observations.
+
+To render a downloaded artifact at the matching revision, pass its extracted directory to the corresponding command.
+
+```sh
+npm run --silent report:rust -- PATH_TO_ARTIFACT
+npm run --silent report:javascript -- PATH_TO_ARTIFACT
+npm run --silent report:swift -- PATH_TO_MACOS_ARTIFACT
+```
+
+Omit the directory to run the full matrix for your platform after building the adapters. Each local report runs 100 seeds per schedule. CI uses ten and reuses the same results for every report.
 
 ## Investigate a difference
 

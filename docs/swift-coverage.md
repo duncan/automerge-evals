@@ -2,7 +2,7 @@
 
 SwiftPM resolved [automerge/automerge-swift](https://github.com/automerge/automerge-swift/tree/aa45d17ac92cef2b8ded63b47e65a28dc85e3418) at `aa45d17ac92cef2b8ded63b47e65a28dc85e3418`. The release Cargo.lock pins the Automerge Rust crate at 0.7.2.
 
-Only runs involving Swift are counted. The five ordered pairs include Swift with itself and both directions with Rust and JavaScript. Each fixture case checks a document and individual changes.
+Only runs involving Swift are counted. Interoperability covers 5 ordered pairs, counting the self-pair once. Each fixture case checks a document and individual changes.
 
 | Suite | Passed | Unsupported | Failed | Infrastructure errors | Skipped or expected failures |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -12,7 +12,7 @@ Only runs involving Swift are counted. The five ordered pairs include Swift with
 | Shared scalar keys (100 seeds) | 0 | 500 | 0 | 0 | 0 |
 | Disjoint scalar keys (100 seeds) | 500 | 0 | 0 | 0 | 0 |
 
-## Passing hand-authored cases
+## Hand-authored cases passing in every applicable run
 
 - **Behavior** · concurrent-list, deleted-anchor, counter-list, list-middle, list-objects, map-lifecycle, nested-replacement, null-is-present, scalar-or-text, causal-chain, duplicate-delivery, fork-isolation, historical-delete, merge-idempotence, portable-values, reject-unknown-chunk, wide-numbers, delete-only-actor, queued-tail, combining, concurrent-text, joiner, list-text-id, modifier, overlap, regional, utf-widths
 - **Fixture imports** · portable-values, wide-numbers
@@ -22,21 +22,7 @@ Only runs involving Swift are counted. The five ordered pairs include Swift with
 
 Swift getAll returns a set of values. It cannot attach operation IDs to scalar candidates or distinguish equal assignments. Even an assertion that no hidden candidates remain requires this capability. The separate disjoint schedule keeps concurrent text, list and counter edits while giving each writer its own scalar key.
 
-The following cases require `conflicts@1` and did not run.
-
-- Shared scalar keys (generated)
-- assignment-beats-delete
-- concurrent-map
-- conflict-changes
-- conflict-reload
-- counter-sum
-- equal-candidates
-- historical-conflict
-- independent-subkeys
-- mixed-string-conflict
-- noop-merge
-- parallel-objects
-- repeat-initial
+- `conflicts@1` · Shared scalar keys (generated), assignment-beats-delete, concurrent-map, conflict-changes, conflict-reload, counter-sum, equal-candidates, historical-conflict, independent-subkeys, mixed-string-conflict, noop-merge, parallel-objects, repeat-initial
 
 ## Direct public API observations
 

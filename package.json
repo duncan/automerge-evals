@@ -8,6 +8,8 @@
   "scripts": {
     "build": "cargo build --locked --manifest-path adapters/rust/Cargo.toml",
     "build:swift": "swift build --package-path adapters/swift --disable-automatic-resolution",
+    "report:rust": "node adapters/rust/report.js",
+    "report:javascript": "node adapters/javascript/report.js",
     "report:swift": "node adapters/swift/report.js",
     "test": "node --test tests/*.test.js"
   },

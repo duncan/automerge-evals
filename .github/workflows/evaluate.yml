@@ -41,8 +41,15 @@ jobs:
       - run: ./automerge-eval generate --seed 42 --count 10 --json > random.json
       - run: ./automerge-eval generate --disjoint --seed 42 --count 10 --json > disjoint.json
       - run: node tests/check-coverage.js behavior.json interop.json reference.json random.json disjoint.json
+      - name: Summarize Rust coverage
+        shell: bash
+        run: node adapters/rust/report.js . | tee rust-coverage.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Summarize JavaScript coverage
+        shell: bash
+        run: node adapters/javascript/report.js . | tee javascript-coverage.md >> "$GITHUB_STEP_SUMMARY"
       - name: Summarize Swift coverage
         if: runner.os == 'macOS'
+        shell: bash
         run: node adapters/swift/report.js . | tee swift-coverage.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -54,6 +61,8 @@ jobs:
             reference.json
             random.json
             disjoint.json
+            rust-coverage.md
+            javascript-coverage.md
             swift-api.json
             swift-coverage.md
             failures/
