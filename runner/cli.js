@@ -9,7 +9,7 @@ import { generate } from "../generators/random.js"
 const str = { type: "string" },
   bool = { type: "boolean" }
 const help = `automerge-eval list | validate | run | interop | replay FILE
-               generate --seed 42 --count 10 [--out DIR]
+               generate --seed 42 --count 10 [--out DIR] [--disjoint]
                fixtures generate|verify|run
                compare BEFORE.json AFTER.json
 Options: --adapter NAME | --all (default), --pair WRITER,READER,
@@ -64,12 +64,14 @@ async function main() {
       pair: str,
       seed: str,
       count: str,
+      disjoint: bool,
       out: str,
       manifest: str,
       help: bool,
     },
   })
   if (!cmd || o.help) return console.log(help)
+  if (o.disjoint && cmd !== "generate") throw Error("--disjoint requires generate")
   if (cmd === "compare") {
     const differences = diffReports(arg, other)
     console.log(JSON.stringify(differences, null, 2))
@@ -104,7 +106,9 @@ async function main() {
       seed + count > 2147483648
     )
       throw Error("expected nonnegative 31-bit seed and positive count within range")
-    cases = Array.from({ length: count }, (_, i) => validateScenario(generate(seed + i)))
+    cases = Array.from({ length: count }, (_, i) =>
+      validateScenario(generate(seed + i, { disjoint: o.disjoint })),
+    )
   } else {
     const dir = root + "scenarios/"
     cases = readdirSync(dir, { recursive: true })
@@ -140,7 +144,10 @@ async function main() {
   const matrix = cases[0].category === "interop"
   if (o.pair && (!matrix || o.pair.split(",").length !== 2))
     throw Error("--pair requires interop and two names")
-  const names = o.adapter ? [o.adapter] : Object.keys(refs)
+  const names = o.adapter
+    ? [o.adapter]
+    : Object.keys(refs).filter((k) => !refs[k].platforms || refs[k].platforms.includes(process.platform))
+  if (!o.pair && !names.length) throw Error("no adapters configured for " + process.platform)
   let pairs = o.pair
     ? [o.pair.split(",")]
     : matrix
@@ -179,7 +186,7 @@ async function main() {
         const r = await evaluate(s, pair, pool, work)
         const command =
           cmd === "generate"
-            ? "generate --seed " + s.seed
+            ? "generate --seed " + s.seed + (o.disjoint ? " --disjoint" : "")
             : cmd === "replay"
               ? "replay " + JSON.stringify(arg)
               : (cmd === "fixtures" ? "fixtures " + arg : cmd) + " --id " + s.id

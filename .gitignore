@@ -3,3 +3,5 @@ target/
 failures/
 generated/
 .DS_Store
+adapters/swift/.build/
+adapters/swift/.swiftpm/

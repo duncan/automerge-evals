@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "timestamp-roundtrip",
+  "description": "Exchange millisecond timestamps on both sides of the Unix epoch without truncating fractional seconds.",
+  "category": "interop",
+  "basis": "invariant",
+  "source": "Millisecond round-trip invariant from portable-values, reproduced with automerge/automerge-swift 0.7.2 at aa45d17ac92cef2b8ded63b47e65a28dc85e3418, ScalarValue.toFfi",
+  "requires": ["core@1", "binary@1", "changes@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["early"], {"time": "-905182979877"}], ["put", ["before"], {"time": "-1"}], ["put", ["after"], {"time": "1"}]]},
+    {"op": "check", "doc": "a", "as": "original", "expect": {"state": {"early": {"time": "-905182979877"}, "before": {"time": "-1"}, "after": {"time": "1"}}}},
+    {"op": "changes", "doc": "a", "as": "batch", "count": 1},
+    {"op": "create", "doc": "b", "actor": "bb", "side": "reader"},
+    {"op": "apply", "doc": "b", "data": "batch"},
+    {"op": "check", "doc": "b", "as": "received", "same": "original"},
+    {"op": "edit", "doc": "b", "do": [["put", ["after"], {"time": "1001"}]]},
+    {"op": "check", "doc": "b", "as": "edited", "expect": {"state": {"early": {"time": "-905182979877"}, "before": {"time": "-1"}, "after": {"time": "1001"}}}},
+    {"op": "save", "doc": "b", "as": "file"},
+    {"op": "load", "doc": "c", "actor": "cc", "data": "file"},
+    {"op": "check", "doc": "c", "as": "returned", "same": "edited"}
+  ]
+}

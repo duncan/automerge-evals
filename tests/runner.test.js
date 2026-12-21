@@ -153,3 +153,55 @@ test("report comparison ignores version labels and catches different graphs", ()
   assert.equal(diff().status, 1)
   assert.match(diff().stdout, /graph/)
 })
+
+test("all selects platform-compatible adapters and explicit selection stays explicit", () => {
+  const dir = mkdtempSync(tmpdir() + "/automerge-platform-")
+  const manifest = dir + "/manifest.json"
+  const scenario = dir + "/case.json"
+  const entry = { command: [process.execPath, "-e", ""], version: "test" }
+  const adapters = {
+    common: entry,
+    local: { ...entry, platforms: [process.platform] },
+    other: { ...entry, platforms: ["other"] },
+  }
+  writeFileSync(manifest, JSON.stringify({ protocol: 1, adapters }))
+  writeFileSync(scenario, JSON.stringify({ ...example(), skip: "test selection only" }))
+  const names = (...args) => {
+    const run = spawnSync(process.execPath, [
+      root + "automerge-eval", "replay", scenario, "--manifest", manifest, "--json", ...args,
+    ], { encoding: "utf8" })
+    assert.equal(run.status, 0, run.stderr)
+    return JSON.parse(run.stdout).results.flatMap(r => r.adapters)
+  }
+  assert.deepEqual(names("--all"), ["common", "local"])
+  assert.deepEqual(names("--adapter", "other"), ["other"])
+})
+
+test("SwiftPM lock matches the upstream release in the adapter manifest", () => {
+  const swift = read(root + "versions.json").adapters.swift
+  const { pins } = read(root + "adapters/swift/Package.resolved")
+  const pin = pins.find(p => p.identity === "automerge-swift")
+  assert.equal(pin.location, "https://github.com/automerge/automerge-swift.git")
+  assert.equal(pin.state.revision, swift.revision)
+  assert.equal(pin.state.version, swift.version)
+})
+
+test("disjoint schedules isolate scalar writes and retain the original invariant checks", () => {
+  for (let seed = 42; seed < 142; seed++) {
+    const original = generate(seed)
+    const separate = validateScenario(generate(seed, { disjoint: true }))
+    assert.equal(separate.id, "disjoint-" + seed)
+    assert.ok(original.requires.includes("conflicts@1"))
+    assert.ok(!separate.requires.includes("conflicts@1"))
+    const owners = new Map()
+    for (const step of separate.steps) {
+      for (const [op, [key]] of step.do ?? []) {
+        if (op !== "put" || !key.startsWith("k")) continue
+        if (!owners.has(key)) owners.set(key, step.doc)
+        assert.equal(owners.get(key), step.doc)
+      }
+    }
+    const checks = s => s.steps.filter(step => step.op === "check")
+    assert.deepEqual(checks(separate), checks(original))
+  }
+})

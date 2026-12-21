@@ -18,6 +18,18 @@
       "revision": "bc2d09ef52672fc7b1453d249c2995e9345ea381",
       "rustCore": "rust/automerge 0.13.0 (workspace path, wasm + utf16-indexing)",
       "source": "https://registry.npmjs.org/-/npm/v1/attestations/@automerge%2fautomerge@3.6.0"
+    },
+    "swift": {
+      "command": ["adapters/swift/.build/debug/automerge-eval-swift"],
+      "package": "automerge/automerge-swift",
+      "version": "0.7.2",
+      "revision": "aa45d17ac92cef2b8ded63b47e65a28dc85e3418",
+      "source": "https://github.com/automerge/automerge-swift",
+      "rustCore": "0.7.2",
+      "xcframeworkSHA256": "10245378e74229b026f689b039d7df3cf17aeed353706d5f420dfd164f283a86",
+      "platforms": [
+        "darwin"
+      ]
     }
   }
 }

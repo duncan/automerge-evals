@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "equal-candidates",
+  "description": "Concurrent assignments of the same scalar have two distinct operation IDs, even when a value set would collapse them.",
+  "category": "conflicts",
+  "basis": "reference",
+  "source": "automerge 0.13.0 ReadDoc::get_all with two independent first writes",
+  "requires": ["core@1", "conflicts@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "7"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["x"], {"int": "7"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "both", "expect": {"headCount": 2, "state": {"x": {"int": "7"}}, "conflicts": {"/x": {"1@aa": {"int": "7"}, "1@bb": {"int": "7"}}}}}
+  ]
+}

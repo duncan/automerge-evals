@@ -18,10 +18,14 @@ npm ci --ignore-scripts --prefix adapters/javascript
 ./automerge-eval fixtures run --adapter javascript
 ```
 
-For both adapters, install Rust with Cargo (tested with 1.91.1) and run the following.
+For the full local suite, install Rust with Cargo (native adapter tested with 1.91.1). On macOS, also install Xcode with Swift 6. SwiftPM fetches the [official Swift package](adapters/swift/README.md) and its checksummed XCFramework.
 
 ```sh
 npm run build
+# On macOS only
+if [ "$(uname)" = Darwin ]; then
+  npm run build:swift
+fi
 npm test
 ./automerge-eval validate
 ./automerge-eval run --all
@@ -29,9 +33,14 @@ npm test
 ./automerge-eval fixtures verify
 ./automerge-eval fixtures run --all
 ./automerge-eval generate --seed 42 --count 10
+./automerge-eval generate --disjoint --seed 42 --count 10
 ```
 
 The executable is also available as `node automerge-eval`. No global installation is needed. The runner never builds an adapter or refreshes an expectation on your behalf.
+
+## Swift coverage
+
+[Read the Swift report](docs/swift-coverage.md) or run `npm run --silent report:swift` on macOS after building all three adapters. The report lists passing cases, missing capabilities and direct API observations. The standard generator requires conflict operation IDs. The separate `--disjoint` schedule gives each writer its own scalar key so adapters without those IDs can exercise concurrent text, lists, counters and round trips.
 
 ## Investigate a difference
 
@@ -46,13 +55,13 @@ The executable is also available as `node automerge-eval`. No global installatio
 ./automerge-eval compare before.json after.json
 ```
 
-`run` selects single-adapter cases. `interop` and `generate` exercise ordered pairs including self-pairs. The default is all configured adapters. Generated failures go to `failures/`. Use `--json` for full observations and reproduction commands. Exit 1 indicates a failure, infrastructure error or report difference. Usage and input errors exit 2. Unsupported, skipped and expected failures have distinct counts and never contribute to passes. CI checks the known unsupported set separately.
+`run` selects single-adapter cases. `interop` and `generate` exercise ordered pairs including self-pairs. The default is all configured adapters for this OS. macOS includes Swift. Other platforms run Rust and JavaScript. Generated failures go to `failures/`. Use `--json` for full observations and reproduction commands. Exit 1 indicates a failure, infrastructure error or report difference. Usage and input errors exit 2. Unsupported, skipped and expected failures have distinct counts and never contribute to passes. CI checks the known unsupported set separately.
 
 ## Current scope
 
-[41 hand-authored scenarios](scenarios) include four upstream regression ports, scalar-index Unicode edits, offline Markdown collaboration, duplicate and reordered delivery, a rejected unknown chunk and a release-sensitive dependency chain. [Local results](docs/results.md) cover all four pairings, four committed fixtures, 100 seeds and a previous JS release.
+[43 hand-authored scenarios](scenarios) include four upstream regression ports, scalar-index Unicode edits, offline Markdown collaboration, duplicate and reordered delivery, a rejected unknown chunk and a release-sensitive dependency chain. [Local results](docs/results.md) cover all nine pairings, four committed fixtures, 100 seeds and a previous JS release.
 
-[The pins](versions.json) are native Rust 0.13.0 and JavaScript 3.6.0 via its public API. Both use the same Rust core source. JavaScript lacks two capabilities in this harness, full numeric fidelity and text object identity directly inside a list. No Swift code is required or included. Cursors, rich text, patches, streaming incremental files, network sync, experimental extensions and performance measurement are [future work](docs/roadmap.md).
+[The pins](versions.json) include native Rust 0.13.0 and JavaScript 3.6.0 via its public API. These two use the same Rust core source. JavaScript lacks two capabilities in this harness, full numeric fidelity and text object identity directly inside a list. The macOS [Swift adapter](adapters/swift/README.md) uses unmodified upstream Automerge Swift 0.7.2. Its public API exposes conflict values without the scalar operation IDs required by `conflicts@1`. Cursors, rich text, patches, streaming incremental files, network sync, experimental extensions and performance measurement are [future work](docs/roadmap.md).
 
 ## Contribute
 

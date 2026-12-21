@@ -9,7 +9,11 @@ permissions:
 
 jobs:
   references:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -24,19 +28,32 @@ jobs:
       - run: npm run build
         env:
           RUSTUP_TOOLCHAIN: '1.91.1'
+      - name: Build Swift adapter with SwiftPM
+        if: runner.os == 'macOS'
+        run: npm run build:swift
+      - name: Record direct Swift API observations
+        if: runner.os == 'macOS'
+        run: adapters/swift/.build/debug/automerge-eval-swift --probe > swift-api.json
       - run: ./automerge-eval run --all --json > behavior.json
       - run: ./automerge-eval interop --all --json > interop.json
       - run: ./automerge-eval fixtures verify
       - run: ./automerge-eval fixtures run --all --json > reference.json
       - run: ./automerge-eval generate --seed 42 --count 10 --json > random.json
-      - run: node tests/check-coverage.js behavior.json interop.json reference.json random.json
+      - run: ./automerge-eval generate --disjoint --seed 42 --count 10 --json > disjoint.json
+      - run: node tests/check-coverage.js behavior.json interop.json reference.json random.json disjoint.json
+      - name: Summarize Swift coverage
+        if: runner.os == 'macOS'
+        run: node adapters/swift/report.js . | tee swift-coverage.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: observations
+          name: observations-${{ matrix.os }}
           path: |
             behavior.json
             interop.json
             reference.json
             random.json
+            disjoint.json
+            swift-api.json
+            swift-coverage.md
             failures/

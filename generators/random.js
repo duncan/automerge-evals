@@ -1,5 +1,5 @@
 // Fixed 32-bit LCG. Every edit addresses a container from the common ancestor.
-export function generate(seed) {
+export function generate(seed, { disjoint = false } = {}) {
   let state = seed
   function pick(items) {
     state = (Math.imul(1664525, state) + 1013904223) >>> 0
@@ -23,8 +23,11 @@ export function generate(seed) {
     for (let i = 0; i < n; i++) {
       const delta = pick([-3, -1, 1, 2, 7])
       const token = doc + pick(["🍉", "é", "a", "👩‍💻", "é", "🇬🇧"])
+      // Draw the same random numbers in both schedules. Disjoint writers
+      // share the list, text and counter, but each owns one scalar key.
+      const key = pick([0, 1, 2])
       const edit = pick([
-        ["put", ["k" + pick([0, 1, 2])], { str: token }],
+        ["put", ["k" + (disjoint ? "abc".indexOf(doc) : key)], { str: token }],
         ["splice", ["line"], 0, 0, token],
         ["insert", ["items", 0], { str: token }],
       ])
@@ -55,17 +58,19 @@ export function generate(seed) {
   add("save", "fresh", { as: "return" })
   add("load", "back", { actor: "abcd", data: "return" })
   add("check", "back", { as: "returned", same: "total" })
+  const capabilities = ["core", "text", "list", "counter", "history", "binary", "changes"]
+  if (!disjoint) capabilities.push("conflicts")
   return {
     format: 1,
-    id: "generated-" + seed,
+    id: (disjoint ? "disjoint-" : "generated-") + seed,
     category: "interop",
     seed,
-    description: "Three offline writers, opposite merge orders and a mixed round trip",
+    description: disjoint
+      ? "Disjoint scalar keys, concurrent list, counter and text edits and mixed round trips"
+      : "Three offline writers, opposite merge orders and a mixed round trip",
     source: "generators/random.js v1",
     basis: "invariant",
-    requires: ["core", "text", "list", "counter", "history", "binary", "changes", "conflicts"].map(
-      (x) => x + "@1",
-    ),
+    requires: capabilities.map((x) => x + "@1"),
     steps,
   }
 }
