@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "id": "mixed-increment",
+  "category": "regressions",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge-wasm/test/test.mts local inc increments all visible counters in a map",
+  "description": "A single increment affects both visible counters and removes a competing integer.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "binary@1",
+    "counter@1",
+    "conflicts@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["init"], {"int": "1"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "fork", "doc": "c", "actor": "cc", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["n"], {"int": "20"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["n"], {"counter": "0"}]]},
+    {"op": "edit", "doc": "c", "do": [["put", ["n"], {"counter": "10"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "merge", "doc": "a", "from": "c"},
+    {"op": "check", "doc": "a", "as": "mixed", "expect": {"conflicts": {"/n": {"2@aa": {"int": "20"}, "2@bb": {"counter": "0"}, "2@cc": {"counter": "10"}}}}},
+    {"op": "edit", "doc": "a", "do": [["inc", ["n"], "5"]]},
+    {"op": "check", "doc": "a", "as": "both", "expect": {"conflicts": {"/n": {"2@bb": {"counter": "5"}, "2@cc": {"counter": "15"}}}}},
+    {"op": "save", "doc": "a", "as": "bytes"},
+    {"op": "load", "doc": "d", "actor": "dd", "data": "bytes"},
+    {"op": "check", "doc": "d", "same": "both", "as": "after"}
+  ]
+}

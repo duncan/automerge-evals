@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "list-integer-types",
+  "category": "interop",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge-wasm/test/test.mts lists have insert, set, splice, and push ops (derived numeric control)",
+  "description": "List and map integer encodings must both survive import.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "list@1",
+    "binary@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"int": "0"}], ["insert", ["l", 1], {"int": "-1"}], ["insert", ["l", 2], {"int": "1"}], ["put", ["z"], {"int": "0"}], ["put", ["neg"], {"int": "-1"}]]},
+    {"op": "check", "doc": "a", "as": "sent", "expect": {"state": {"l": {"list": [{"int": "0"}, {"int": "-1"}, {"int": "1"}]}, "z": {"int": "0"}, "neg": {"int": "-1"}}}},
+    {"op": "save", "doc": "a", "as": "bytes"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "bytes", "side": "reader"},
+    {"op": "check", "doc": "b", "same": "sent", "as": "received"}
+  ]
+}

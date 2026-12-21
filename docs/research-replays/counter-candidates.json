@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "id": "counter-candidates",
+  "category": "regressions",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs add_increments_only_to_preceeded_values and rust/automerge-wasm/test/test.mts local inc increments all visible counters in a map",
+  "description": "Concurrent independent counters retain their own increments before a shared increment.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "binary@1",
+    "counter@1",
+    "conflicts@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["n"], {"counter": "0"}], ["inc", ["n"], "1"]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["n"], {"counter": "0"}], ["inc", ["n"], "3"]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "both", "expect": {"conflicts": {"/n": {"1@aa": {"counter": "1"}, "1@bb": {"counter": "3"}}}}},
+    {"op": "edit", "doc": "a", "do": [["inc", ["n"], "5"]]},
+    {"op": "check", "doc": "a", "as": "more", "expect": {"conflicts": {"/n": {"1@aa": {"counter": "6"}, "1@bb": {"counter": "8"}}}}},
+    {"op": "save", "doc": "a", "as": "bytes"},
+    {"op": "load", "doc": "c", "actor": "cc", "data": "bytes"},
+    {"op": "check", "doc": "c", "same": "more", "as": "after"}
+  ]
+}
