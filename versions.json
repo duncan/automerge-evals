@@ -1,0 +1,23 @@
+{
+  "protocol": 1,
+  "repository": "https://github.com/automerge/automerge",
+  "adapters": {
+    "rust": {
+      "command": ["adapters/rust/target/debug/automerge-eval-rust"],
+      "package": "automerge",
+      "version": "0.13.0",
+      "tag": "rust/automerge-0.13.0",
+      "revision": "5d528e77734afda035495be74805fbf32004ee8f",
+      "source": "https://crates.io/crates/automerge/0.13.0"
+    },
+    "javascript": {
+      "command": ["node", "adapters/javascript/main.js"],
+      "package": "@automerge/automerge",
+      "version": "3.6.0",
+      "tag": "js/automerge-3.6.0",
+      "revision": "bc2d09ef52672fc7b1453d249c2995e9345ea381",
+      "rustCore": "rust/automerge 0.13.0 (workspace path, wasm + utf16-indexing)",
+      "source": "https://registry.npmjs.org/-/npm/v1/attestations/@automerge%2fautomerge@3.6.0"
+    }
+  }
+}

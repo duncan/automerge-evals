@@ -1,0 +1,13 @@
+{
+  "name": "automerge-evals",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {"node": ">=22"},
+  "bin": {"automerge-eval": "./automerge-eval"},
+  "scripts": {
+    "build": "cargo build --locked --manifest-path adapters/rust/Cargo.toml",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {"ajv": "8.20.0"}
+}
