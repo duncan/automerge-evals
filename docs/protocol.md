@@ -69,11 +69,12 @@ Paths are nonempty arrays of nonempty map keys and zero-based list indices. Trav
 * `state` contains all visible entries. A missing key differs from `{"null":null}`.
 * `objects` maps RFC 6901 pointers to visible map, list and text IDs, excluding the root. Escape tilde as ~0 and slash as ~1.
 * `conflicts` maps pointers with multiple candidates to objects keyed by operation ID. Include winner and losers. The value of each candidate is tagged, including recursively materialized containers.
+* Optional `conflictValues` maps pointers with two or more distinct candidate values to a sorted array of unique tagged values. Adapters advertising `conflicts@1` may omit it (the runner derives it from `conflicts`). Bindings whose public API exposes candidate value sets without scalar operation IDs (such as `automerge-swift` 0.7.2) may advertise `conflict-values@1` and emit `conflictValues` while leaving `conflicts` empty.
 * `heads` is the sorted list of tips. `graph` maps each reachable hash to its sorted immediate dependencies, including empty arrays. Pending changes with missing dependencies are outside the visible history.
 
 ## Capability gates
 
-Both participants must declare all requirements of a case. `core@1` includes the lifecycle, map edits, null, booleans, safe signed integers, millisecond dates within the JS Date range, bytes, scalar strings and the complete observation shape. `list@1`, `counter@1`, `text@1` extend mutations and reads. `list-text@1` adds collaborative text directly in lists. `numeric64@1` adds wide integers, unsigned and binary64 values and wider timestamps. Keep counter arithmetic within the declared range. `history@1` enables at, `conflicts@1` requires all conflict candidates, `binary@1` covers save/load, `changes@1` covers export/apply and `queue@1` adds out-of-order buffering. Without conflict inspection only cases not requiring it can run, with an empty conflicts map.
+Both participants must declare all requirements of a case. `core@1` includes the lifecycle, map edits, null, booleans, safe signed integers, millisecond dates within the JS Date range, bytes, scalar strings and the complete observation shape. `list@1`, `counter@1`, `text@1` extend mutations and reads. `list-text@1` adds collaborative text directly in lists. `numeric64@1` adds wide integers, unsigned and binary64 values and wider timestamps. Keep counter arithmetic within the declared range. `history@1` enables at, `conflicts@1` requires all conflict candidates keyed by operation ID, `conflict-values@1` requires distinct candidate values (without operation IDs or equal-value multiplicity), `binary@1` covers save/load, `changes@1` covers export/apply and `queue@1` adds out-of-order buffering. Without `conflicts@1`, only cases not requiring it can run, with an empty `conflicts` map.
 
 ## Scenario-only notation
 
@@ -81,5 +82,5 @@ Both participants must declare all requirements of a case. `core@1` includes the
 
 * `check` becomes inspect. Bind the observation with `as`. Optional `at` names a prior checkpoint whose heads to read. `same` names a checkpoint for full equality. `expect` selects exact fields and can include headCount and changeCount.
 * `save` and `changes` bind results with `as`. Optional `since` names a checkpoint, defaulting to empty heads. Optional `count` asserts batch length.
-* Load and apply take a binding name as `data`. Optional apply `indices` selects zero-based entries in the given order, permitting repeats. `rejectLoad` supplies literal `hex` and a fresh name and actor. It requires a load error. A crash or malformed response fails the run.
+* Load and apply take a binding name as `data`. Load may alternatively supply `file` (relative to `fixtures/upstream/`) and `sha256` to import a static upstream binary without regenerating it. Optional apply `indices` selects zero-based entries in the given order, permitting repeats. `rejectLoad` supplies literal `hex` (or `file` and `sha256`) and a fresh name and actor. It requires a load error. A crash or malformed response fails the run.
 * Names are resolved by the runner before sending requests. No adapter needs a scenario parser.

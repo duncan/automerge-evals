@@ -1,12 +1,21 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { Adapter } from "../runner/adapter.js"
-import { compare, checkHistory, evaluate, Difference } from "../runner/evaluate.js"
+import {
+  compare,
+  compareWithOracle,
+  checkHistory,
+  dagsIsomorphic,
+  evaluate,
+  evaluateWithOracle,
+  Difference,
+  InconclusiveError,
+} from "../runner/evaluate.js"
 import { read, root, validate, validateScenario } from "../runner/schema.js"
-import { generate } from "../generators/random.js"
+import { generate, PROFILES } from "../generators/random.js"
 
 const example = () => read(root + "scenarios/core/map-lifecycle.json")
 const obs = {
@@ -203,5 +212,562 @@ test("disjoint schedules isolate scalar writes and retain the original invariant
     }
     const checks = s => s.steps.filter(step => step.op === "check")
     assert.deepEqual(checks(separate), checks(original))
+  }
+})
+
+test("expected failure rejects match exact step and substring, never crashes", async () => {
+  const script = `
+    const rl=require("node:readline").createInterface({input:process.stdin})
+    rl.on("line",line=>{
+      const {op}=JSON.parse(line)
+      if(op==="hello") console.log(JSON.stringify({ok:{version:"test",protocol:1,capabilities:["core@1"]}}))
+      else if(op==="inspect") console.log(JSON.stringify({error:"boom: missing ops"}))
+      else console.log(JSON.stringify({ok:null}))
+    })`
+  const run = async (xfail) => {
+    const a = new Adapter({
+      version: "test",
+      command: [process.execPath, "--input-type=commonjs", "-e", script],
+    })
+    try {
+      const s = { ...example(), xfail: { wrong: xfail } }
+      return await evaluate(validateScenario(s), ["wrong"], new Map([["wrong", a]]))
+    } finally {
+      a.stop()
+    }
+  }
+  assert.equal((await run({ step: 4, reject: "missing ops", reason: "known" })).status, "expected-failure")
+  assert.equal((await run({ step: 3, reject: "missing ops", reason: "wrong step" })).status, "failed")
+  assert.equal((await run({ step: 4, reject: "other", reason: "wrong text" })).status, "failed")
+  // Never masks infrastructure errors (e.g. malformed observation)
+  const bad = { ...example(), xfail: { wrong: { step: 4, reject: "invalid", reason: "no crash mask" } } }
+  assert.equal((await probe(bad, { state: {} })).status, "infrastructure-error")
+})
+
+test("JavaScript adapter fails closed on float64 list encodings", async () => {
+  const manifest = read(root + "versions.json")
+  const js = new Adapter(manifest.adapters.javascript)
+  try {
+    await js.hello()
+    await js.send({ op: "reset" })
+    await js.send({ op: "create", doc: "a", actor: "aa" })
+    await js.send({ op: "edit", doc: "a", do: [["put", ["l"], { list: [] }], ["insert", ["l", 0], { int: "0" }]] })
+    await assert.rejects(() => js.send({ op: "inspect", doc: "a" }), /requires numeric64@1/)
+  } finally {
+    js.stop()
+  }
+})
+
+test(
+  "Rust adapter preserves document handles and rolls back on rejected edits",
+  { skip: !existsSync(root + read(root + "versions.json").adapters.rust.command[0]) },
+  async () => {
+  const manifest = read(root + "versions.json")
+  const rust = new Adapter(manifest.adapters.rust)
+  try {
+    await rust.hello()
+    await rust.send({ op: "reset" })
+    await rust.send({ op: "create", doc: "a", actor: "aa" })
+    await rust.send({ op: "edit", doc: "a", do: [["put", ["x"], { int: "1" }]] })
+    // Second mutation fails (missing path); first mutation must roll back and handle "a" must survive.
+    await assert.rejects(
+      () =>
+        rust.send({
+          op: "edit",
+          doc: "a",
+          do: [
+            ["put", ["x"], { int: "99" }],
+            ["put", ["missing", "y"], { int: "2" }],
+          ],
+        }),
+      /missing path/,
+    )
+    const after = await rust.send({ op: "inspect", doc: "a" })
+    assert.deepEqual(after.state, { x: { int: "1" } })
+  } finally {
+    rust.stop()
+  }
+})
+
+test("oracle comparison ignores hash labels and redundant transitive edges, catches semantic drift", () => {
+  const h1 = "1".repeat(64),
+    h2 = "2".repeat(64),
+    h3 = "3".repeat(64)
+  const k1 = "a".repeat(64),
+    k2 = "b".repeat(64),
+    k3 = "c".repeat(64)
+  // Linear chain h3 -> h2 -> h1 vs k3 -> [k2, k1], k2 -> [k1] (redundant transitive edge)
+  const gA = { [h1]: [], [h2]: [h1], [h3]: [h2] }
+  const gB = { [k1]: [], [k2]: [k1], [k3]: [k1, k2] }
+  assert.equal(dagsIsomorphic(gA, gB), true)
+  // Forked DAG k3 -> [k1], k2 -> [k1] is NOT isomorphic to a 3-chain
+  const gFork = { [k1]: [], [k2]: [k1], [k3]: [k1] }
+  assert.equal(dagsIsomorphic(gA, gFork), false)
+
+  const oA = { end: { state: { x: { int: "3" } }, objects: { "/m": "1@aa" }, conflicts: {}, heads: [h3], graph: gA } }
+  const oB = { end: { state: { x: { int: "3" } }, objects: { "/m": "1@aa" }, conflicts: {}, heads: [k3], graph: gB } }
+  compareWithOracle(oA, oB)
+
+  // State mismatch fails
+  assert.throws(
+    () => compareWithOracle(oA, { end: { ...oB.end, state: { x: { int: "4" } } } }),
+    (e) => e instanceof Difference && e.path === "oracle/end/state/x/int",
+  )
+  // Object ID mismatch fails
+  assert.throws(
+    () => compareWithOracle(oA, { end: { ...oB.end, objects: { "/m": "2@aa" } } }),
+    (e) => e instanceof Difference && e.path === "oracle/end/objects//m",
+  )
+  // Non-isomorphic DAG fails even with same changeCount and headCount
+  const gDiamond = { [h1]: [], [h2]: [h1], [h3]: [h1], ["4".repeat(64)]: [h2, h3] }
+  const gChain4 = { [k1]: [], [k2]: [k1], [k3]: [k2], ["d".repeat(64)]: [k3] }
+  assert.throws(
+    () =>
+      compareWithOracle(
+        { end: { ...oA.end, heads: ["4".repeat(64)], graph: gDiamond } },
+        { end: { ...oB.end, heads: ["d".repeat(64)], graph: gChain4 } },
+      ),
+    (e) => e instanceof Difference && e.path === "oracle/end/graph",
+  )
+})
+
+test("CLI --oracle fails when candidate diverges semantically from oracle", () => {
+  const dir = mkdtempSync(tmpdir() + "/automerge-oracle-")
+  const manifest = dir + "/manifest.json"
+  const peer = (val) =>
+    `const rl=require("node:readline").createInterface({input:process.stdin});` +
+    `rl.on("line",l=>{const {op}=JSON.parse(l);` +
+    `const ok=op==="hello"?{version:"1",protocol:1,capabilities:["core@1"]}:` +
+    `op==="inspect"?{state:{a:{int:${JSON.stringify(val)}}},objects:{},conflicts:{},heads:["${"a".repeat(64)}"],graph:{"${"a".repeat(64)}":[]}}:null;` +
+    `console.log(JSON.stringify({ok}))})`
+  const scenario = dir + "/case.json"
+  writeFileSync(
+    scenario,
+    JSON.stringify({
+      ...example(),
+      steps: [
+        { op: "create", doc: "a", actor: "aa" },
+        { op: "check", doc: "a", as: "end", expect: { headCount: 1 } },
+      ],
+    }),
+  )
+  writeFileSync(
+    manifest,
+    JSON.stringify({
+      protocol: 1,
+      adapters: {
+        oracle: { command: [process.execPath, "--input-type=commonjs", "-e", peer("1")], version: "1" },
+        good: { command: [process.execPath, "--input-type=commonjs", "-e", peer("1")], version: "1" },
+        bad: { command: [process.execPath, "--input-type=commonjs", "-e", peer("2")], version: "1" },
+      },
+    }),
+  )
+  const ok = spawnSync(
+    process.execPath,
+    [root + "automerge-eval", "replay", scenario, "--manifest", manifest, "--adapter", "good", "--oracle", "oracle", "--json"],
+    { encoding: "utf8" },
+  )
+  assert.equal(ok.status, 0, ok.stderr)
+  assert.equal(JSON.parse(ok.stdout).summary.passed, 1)
+
+  const fail = spawnSync(
+    process.execPath,
+    [root + "automerge-eval", "replay", scenario, "--manifest", manifest, "--adapter", "bad", "--oracle", "oracle", "--json"],
+    { encoding: "utf8" },
+  )
+  assert.equal(fail.status, 1)
+  const res = JSON.parse(fail.stdout).results[0]
+  assert.equal(res.status, "failed")
+  assert.equal(res.path, "oracle/end/state/a/int")
+})
+
+test("tiered generator profiles produce valid capability-gated schedules", () => {
+  for (const profile of PROFILES) {
+    for (const disjoint of [false, true]) {
+      for (let seed = 42; seed < 52; seed++) {
+        const s = validateScenario(generate(seed, { profile, disjoint }))
+        if (profile === "core") {
+          assert.ok(!s.requires.includes("list@1"))
+          assert.ok(!s.requires.includes("binary@1"))
+          assert.equal(s.requires.includes("conflicts@1"), !disjoint)
+        }
+        if (profile === "seq") {
+          assert.ok(s.requires.includes("list@1") && s.requires.includes("text@1"))
+          assert.ok(!s.requires.includes("history@1") && !s.requires.includes("binary@1"))
+        }
+        if (profile === "history") {
+          assert.ok(s.requires.includes("history@1") && !s.requires.includes("binary@1"))
+        }
+        if (profile === "rich") {
+          assert.ok(s.requires.includes("binary@1") && s.requires.includes("queue@1"))
+        }
+      }
+    }
+  }
+})
+
+test("CLI shrink minimizes a failing scenario while preserving the failure signature", () => {
+  const dir = mkdtempSync(tmpdir() + "/automerge-shrink-")
+  const manifest = dir + "/manifest.json"
+  const scenario = dir + "/big.json"
+  const out = dir + "/small.json"
+  // Mock adapter fails only when key "trigger" has been written (ignoring other edits).
+  const script = `
+    const rl=require("node:readline").createInterface({input:process.stdin})
+    let seen=false
+    rl.on("line",l=>{
+      const r=JSON.parse(l)
+      if(r.op==="hello") return console.log(JSON.stringify({ok:{version:"1",protocol:1,capabilities:["core@1"]}}))
+      if(r.op==="reset"){ seen=false; return console.log(JSON.stringify({ok:null})) }
+      if(r.op==="edit"){ for(const [,p] of r.do) if(p[0]==="trigger") seen=true; return console.log(JSON.stringify({ok:null})) }
+      if(r.op==="inspect") return console.log(JSON.stringify({ok:{state:{x:{int:seen?"999":"1"}},objects:{},conflicts:{},heads:["${"a".repeat(64)}"],graph:{"${"a".repeat(64)}":[]}}}))
+      console.log(JSON.stringify({ok:null}))
+    })`
+  writeFileSync(
+    manifest,
+    JSON.stringify({
+      protocol: 1,
+      adapters: {
+        buggy: { command: [process.execPath, "--input-type=commonjs", "-e", script], version: "1" },
+      },
+    }),
+  )
+  writeFileSync(
+    scenario,
+    JSON.stringify({
+      format: 1,
+      id: "shrink-me",
+      category: "core",
+      description: "Scenario with noise edits before and after the trigger",
+      source: "test",
+      basis: "invariant",
+      requires: ["core@1"],
+      steps: [
+        { op: "create", doc: "a", actor: "aa" },
+        { op: "edit", doc: "a", do: [["put", ["noise1"], { str: "abcdef" }]] },
+        { op: "edit", doc: "a", do: [["put", ["noise2"], { int: "2" }], ["put", ["trigger"], { str: "hello world" }]] },
+        { op: "edit", doc: "a", do: [["put", ["noise3"], { bool: true }]] },
+        { op: "check", doc: "a", as: "end", expect: { state: { x: { int: "1" } } } },
+      ],
+    }),
+  )
+  const run = spawnSync(
+    process.execPath,
+    [root + "automerge-eval", "shrink", scenario, "--manifest", manifest, "--adapter", "buggy", "--out", out],
+    { encoding: "utf8" },
+  )
+  assert.equal(run.status, 0, run.stderr)
+  const info = JSON.parse(run.stdout)
+  assert.equal(info.originalSteps, 5)
+  assert.equal(info.shrunkSteps, 3)
+  const shrunk = validateScenario(read(out))
+  assert.equal(shrunk.steps.length, 3)
+  assert.equal(shrunk.steps[1].do.length, 1)
+  assert.equal(shrunk.steps[1].do[0][1][0], "trigger")
+  assert.equal(shrunk.steps[1].do[0][2].str.length, 1)
+})
+
+test("upstream static binary validation rejects path traversal and SHA-256 mismatch", () => {
+  const base = read(root + "scenarios/persistence/upstream-overlong-leb.json")
+  validateScenario(base)
+  const badHash = structuredClone(base)
+  badHash.steps[0].sha256 = "0".repeat(64)
+  assert.throws(() => validateScenario(badHash), /digest mismatch/)
+  const badPath = structuredClone(base)
+  badPath.steps[0].file = "../portable-values.json"
+  assert.throws(() => validateScenario(badPath))
+})
+
+test("conflict-values@1 compares canonical value sets and derives them from conflicts@1", async () => {
+  const s = read(root + "scenarios/conflicts/conflict-values-lifecycle.json")
+  assert.ok(s.requires.includes("conflict-values@1"))
+  assert.ok(!s.requires.includes("conflicts@1"))
+  // Dropping a value fails conflictValues comparison
+  const dropped = {
+    ...obs,
+    state: { x: { int: "789" } },
+    heads: ["a".repeat(64), "b".repeat(64)],
+    graph: { ["a".repeat(64)]: [], ["b".repeat(64)]: [] },
+    conflictValues: {},
+  }
+  const small = {
+    format: 1,
+    id: "cv-check",
+    category: "conflicts",
+    description: "test",
+    source: "test",
+    basis: "invariant",
+    requires: ["core@1", "conflict-values@1"],
+    steps: [
+      { op: "create", doc: "a", actor: "aa" },
+      { op: "check", doc: "a", as: "end", expect: { conflictValues: { "/x": [{ int: "456" }, { int: "789" }] } } },
+    ],
+  }
+  const fail = await probe(small, dropped, ["core@1", "conflict-values@1"])
+  assert.equal(fail.status, "failed")
+  assert.match(fail.path, /conflictValues/)
+  // Observation with op-ID conflicts satisfies conflictValues automatically
+  const viaConflicts = {
+    ...dropped,
+    conflictValues: undefined,
+    conflicts: { "/x": { "1@aa": { int: "456" }, "1@bb": { int: "789" } } },
+  }
+  delete viaConflicts.conflictValues
+  const pass = await probe(small, viaConflicts, ["core@1", "conflicts@1", "conflict-values@1"])
+  assert.equal(pass.status, "passed")
+})
+
+test("DAG isomorphism handles 22-node reordered/renamed graphs and throws InconclusiveError on budget exhaustion", () => {
+  // Build a symmetric 22-node DAG (1 root + 3 parallel branches of 7 commits each).
+  const gA = { ["00".repeat(32)]: [] }
+  const gB = {}
+  const renamed = {}
+  const keys = ["00".repeat(32)]
+  for (let b = 0; b < 3; b++) {
+    let prev = "00".repeat(32)
+    for (let k = 1; k <= 7; k++) {
+      const h = (b * 10 + k).toString(16).padStart(2, "0").repeat(32)
+      gA[h] = [prev]
+      keys.push(h)
+      prev = h
+    }
+  }
+  // Identical graph with reversed JSON property insertion order.
+  for (const k of [...keys].reverse()) gB[k] = [...gA[k]]
+  assert.equal(dagsIsomorphic(gA, gB), true)
+
+  // Renamed hashes (every hash mapped to a distinct fresh hash).
+  const map = new Map(keys.map((k, i) => [k, (0xa0 + i).toString(16).padStart(2, "0").repeat(32)]))
+  for (const k of [...keys].reverse()) renamed[map.get(k)] = gA[k].map((d) => map.get(d))
+  assert.equal(dagsIsomorphic(gA, renamed), true)
+
+  // Exhausted search budget throws InconclusiveError instead of returning false.
+  assert.throws(() => dagsIsomorphic(gA, renamed, { limit: 1 }), InconclusiveError)
+})
+
+test("JavaScript adapter preserves nested text vs str two maps deep inside conflicts", async () => {
+  const manifest = read(root + "versions.json")
+  const js = new Adapter(manifest.adapters.javascript)
+  try {
+    await js.hello()
+    await js.send({ op: "reset" })
+    await js.send({ op: "create", doc: "a", actor: "aa" })
+    await js.send({ op: "fork", doc: "b", from: "a", actor: "bb" })
+    await js.send({
+      op: "edit",
+      doc: "a",
+      do: [
+        ["put", ["x"], { map: {} }],
+        ["put", ["x", "inner"], { map: {} }],
+        ["put", ["x", "inner", "t"], { text: "hello" }],
+        ["put", ["x", "inner", "s"], { str: "world" }],
+      ],
+    })
+    await js.send({
+      op: "edit",
+      doc: "b",
+      do: [
+        ["put", ["x"], { map: {} }],
+        ["put", ["x", "inner"], { map: {} }],
+        ["put", ["x", "inner", "t"], { text: "bye" }],
+      ],
+    })
+    await js.send({ op: "merge", doc: "a", from: "b" })
+    const obs = await js.send({ op: "inspect", doc: "a" })
+    assert.deepEqual(obs.conflicts["/x"]["1@aa"], {
+      map: { inner: { map: { t: { text: "hello" }, s: { str: "world" } } } },
+    })
+    assert.deepEqual(obs.conflicts["/x"]["1@bb"], {
+      map: { inner: { map: { t: { text: "bye" } } } },
+    })
+  } finally {
+    js.stop()
+  }
+})
+
+test("shrink with --oracle keeps oracle passing and compares conflictValues identically to replay", () => {
+  const dir = mkdtempSync(tmpdir() + "/automerge-shrink-oracle-")
+  const manifest = dir + "/manifest.json"
+  const scenarioA = dir + "/keep-oracle.json"
+  const outA = dir + "/keep-oracle.shrunk.json"
+  // Oracle passes when "a" has key "v" === "hello", candidate returns "wrong" when key "v" === "hello"
+  const peer = (bad) => `
+    const rl=require("node:readline").createInterface({input:process.stdin})
+    let val=""
+    rl.on("line",l=>{
+      const r=JSON.parse(l)
+      if(r.op==="hello") return console.log(JSON.stringify({ok:{version:"1",protocol:1,capabilities:["core@1"]}}))
+      if(r.op==="reset"){ val=""; return console.log(JSON.stringify({ok:null})) }
+      if(r.op==="edit"){ for(const [,p,v] of r.do) if(p[0]==="v") val=v.str; return console.log(JSON.stringify({ok:null})) }
+      if(r.op==="inspect") return console.log(JSON.stringify({ok:{state:val?{v:{str:${bad ? 'val==="hello"?"wrong":val' : "val"}}}:{},objects:{},conflicts:{},heads:["${"a".repeat(64)}"],graph:{"${"a".repeat(64)}":[]}}}))
+      console.log(JSON.stringify({ok:null}))
+    })`
+  // Also test conflictValues divergence detected identically by shrink and replay.
+  const cvOracle = `
+    const rl=require("node:readline").createInterface({input:process.stdin})
+    rl.on("line",l=>{
+      const r=JSON.parse(l)
+      if(r.op==="hello") return console.log(JSON.stringify({ok:{version:"1",protocol:1,capabilities:["core@1","conflicts@1","conflict-values@1"]}}))
+      if(r.op==="inspect") return console.log(JSON.stringify({ok:{state:{x:{int:"2"}},objects:{},conflicts:{"/x":{"1@aa":{int:"1"},"1@bb":{int:"2"}}},heads:["${"a".repeat(64)}"],graph:{"${"a".repeat(64)}":[]}}}))
+      console.log(JSON.stringify({ok:null}))
+    })`
+  const cvCand = `
+    const rl=require("node:readline").createInterface({input:process.stdin})
+    rl.on("line",l=>{
+      const r=JSON.parse(l)
+      if(r.op==="hello") return console.log(JSON.stringify({ok:{version:"1",protocol:1,capabilities:["core@1","conflict-values@1"]}}))
+      if(r.op==="inspect") return console.log(JSON.stringify({ok:{state:{x:{int:"2"}},objects:{},conflicts:{},conflictValues:{},heads:["${"a".repeat(64)}"],graph:{"${"a".repeat(64)}":[]}}}))
+      console.log(JSON.stringify({ok:null}))
+    })`
+  writeFileSync(
+    manifest,
+    JSON.stringify({
+      protocol: 1,
+      adapters: {
+        oracle: { command: [process.execPath, "--input-type=commonjs", "-e", peer(false)], version: "1" },
+        cand: { command: [process.execPath, "--input-type=commonjs", "-e", peer(true)], version: "1" },
+        cvOracle: { command: [process.execPath, "--input-type=commonjs", "-e", cvOracle], version: "1" },
+        cvCand: { command: [process.execPath, "--input-type=commonjs", "-e", cvCand], version: "1" },
+      },
+    }),
+  )
+  writeFileSync(
+    scenarioA,
+    JSON.stringify({
+      format: 1,
+      id: "keep-oracle",
+      category: "core",
+      description: "Shrinking must not shorten 'hello' and break the oracle",
+      source: "test",
+      basis: "invariant",
+      requires: ["core@1"],
+      steps: [
+        { op: "create", doc: "a", actor: "aa" },
+        { op: "edit", doc: "a", do: [["put", ["noise"], { str: "drop-me" }]] },
+        { op: "edit", doc: "a", do: [["put", ["v"], { str: "hello" }]] },
+        { op: "check", doc: "a", as: "end", expect: { state: { v: { str: "hello" } } } },
+      ],
+    }),
+  )
+  const rA = spawnSync(
+    process.execPath,
+    [root + "automerge-eval", "shrink", scenarioA, "--manifest", manifest, "--adapter", "cand", "--oracle", "oracle", "--out", outA],
+    { encoding: "utf8" },
+  )
+  assert.equal(rA.status, 0, rA.stderr)
+  const shrunkA = read(outA)
+  assert.equal(shrunkA.steps.length, 3)
+  // "hello" MUST remain intact so the oracle still passes!
+  assert.equal(shrunkA.steps[1].do[0][2].str, "hello")
+
+  const scenarioCV = dir + "/cv-diverge.json"
+  const outCV = dir + "/cv-diverge.shrunk.json"
+  writeFileSync(
+    scenarioCV,
+    JSON.stringify({
+      format: 1,
+      id: "cv-diverge",
+      category: "conflicts",
+      description: "Shrink must see conflictValues oracle divergence just like replay",
+      source: "test",
+      basis: "invariant",
+      requires: ["core@1", "conflict-values@1"],
+      steps: [
+        { op: "create", doc: "a", actor: "aa" },
+        { op: "edit", doc: "a", do: [["put", ["noise"], { int: "1" }]] },
+        { op: "check", doc: "a", as: "end", expect: { headCount: 1 } },
+      ],
+    }),
+  )
+  const rCV = spawnSync(
+    process.execPath,
+    [root + "automerge-eval", "shrink", scenarioCV, "--manifest", manifest, "--adapter", "cvCand", "--oracle", "cvOracle", "--out", outCV],
+    { encoding: "utf8" },
+  )
+  assert.equal(rCV.status, 0, rCV.stderr)
+  assert.equal(read(outCV).steps.length, 2)
+})
+
+test("rich generator does not resend queued changes [1, 2] on recovery apply", () => {
+  const s = validateScenario(generate(42, { profile: "rich" }))
+  const applies = s.steps.filter((st) => st.op === "apply")
+  assert.deepEqual(applies[0].indices, [2, 1])
+  assert.ok(Array.isArray(applies[1].indices))
+  assert.ok(!applies[1].indices.includes(1) && !applies[1].indices.includes(2))
+})
+
+test("core generator guarantees effective mutations on seeds 51, 214 and 92502", async () => {
+  const manifest = read(root + "versions.json")
+  const js = new Adapter(manifest.adapters.javascript)
+  const pool = new Map([["javascript", js]])
+  try {
+    for (const [seed, disjoint] of [
+      [51, true],
+      [214, false],
+      [92502, true],
+      [92502, false],
+    ]) {
+      const s = validateScenario(generate(seed, { profile: "core", disjoint }))
+      const r = await evaluate(s, ["javascript"], pool)
+      assert.equal(r.status, "passed", JSON.stringify(r))
+      const editsBeforeJoin = s.steps
+        .slice(0, s.steps.findIndex((st) => st.as === "joined"))
+        .filter((st) => st.op === "edit").length
+      assert.equal(Object.keys(r.observations.joined.graph).length, editsBeforeJoin)
+    }
+  } finally {
+    js.stop()
+  }
+})
+
+test("JavaScript adapter preserves nested text vs str inside conflicted lists of maps (with counters and deletes)", async () => {
+  const manifest = read(root + "versions.json")
+  const js = new Adapter(manifest.adapters.javascript)
+  try {
+    await js.hello()
+    await js.send({ op: "reset" })
+    await js.send({ op: "create", doc: "a", actor: "aa" })
+    await js.send({ op: "fork", doc: "b", from: "a", actor: "bb" })
+    await js.send({
+      op: "edit",
+      doc: "a",
+      do: [
+        ["put", ["x"], { list: [] }],
+        ["insert", ["x", 0], { counter: "1" }],
+        ["inc", ["x", 0], "2"],
+        ["insert", ["x", 1], { str: "drop" }],
+        ["insert", ["x", 2], { map: {} }],
+        ["put", ["x", 2, "t"], { text: "hello" }],
+        ["put", ["x", 2, "s"], { str: "world" }],
+        ["del", ["x", 1]],
+        ["insert", ["x", 2], { list: [] }],
+        ["insert", ["x", 2, 0], { map: {} }],
+        ["put", ["x", 2, 0, "deep"], { text: "nested" }],
+        ["put", ["x", 2, 0, "plain"], { str: "scalar" }],
+      ],
+    })
+    await js.send({
+      op: "edit",
+      doc: "b",
+      do: [
+        ["put", ["x"], { list: [] }],
+        ["insert", ["x", 0], { map: {} }],
+        ["put", ["x", 0, "t"], { text: "bye" }],
+      ],
+    })
+    await js.send({ op: "merge", doc: "a", from: "b" })
+    const obs = await js.send({ op: "inspect", doc: "a" })
+    assert.deepEqual(obs.conflicts["/x"]["1@aa"], {
+      list: [
+        { counter: "3" },
+        { map: { s: { str: "world" }, t: { text: "hello" } } },
+        { list: [{ map: { deep: { text: "nested" }, plain: { str: "scalar" } } }] },
+      ],
+    })
+    assert.deepEqual(obs.conflicts["/x"]["1@bb"], {
+      list: [{ map: { t: { text: "bye" } } }],
+    })
+  } finally {
+    js.stop()
   }
 })

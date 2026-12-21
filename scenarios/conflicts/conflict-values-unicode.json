@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "id": "conflict-values-unicode",
+  "category": "conflicts",
+  "source": "Original automerge-evals scenario, v1 (Unicode no-normalization contract for conflict-values@1)",
+  "description": "Concurrent NFC and NFD string assignments remain two distinct conflict values without Unicode normalization.",
+  "basis": "specified",
+  "requires": [
+    "core@1",
+    "conflict-values@1"
+  ],
+  "xfail": {
+    "swift": {
+      "path": "end/conflictValues//x",
+      "reason": "automerge-swift 0.7.2 getAll returns Set<Value> using Swift String canonical Unicode equivalence, collapsing NFC é and NFD e\\u0301 into one set element"
+    }
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"str": "é"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["x"], {"str": "é"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"conflictValues": {"/x": [{"str": "é"}, {"str": "é"}]}, "headCount": 2}}
+  ]
+}

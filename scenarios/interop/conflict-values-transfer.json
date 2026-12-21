@@ -1,0 +1,34 @@
+{
+  "format": 1,
+  "id": "conflict-values-transfer",
+  "category": "interop",
+  "source": "Original automerge-evals scenario, v1 (cross-binding value-only conflict preservation)",
+  "description": "Distinct conflicting map and nested container values survive document and change transfer, then clear on resolution and return.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "binary@1",
+    "changes@1",
+    "conflict-values@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "1"}], ["put", ["box"], {"map": {}}], ["put", ["box", "v"], {"str": "left"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["x"], {"int": "2"}], ["put", ["box"], {"map": {}}], ["put", ["box", "v"], {"str": "right"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "merged", "expect": {"conflictValues": {"/x": [{"int": "1"}, {"int": "2"}], "/box": [{"map": {"v": {"str": "left"}}}, {"map": {"v": {"str": "right"}}}]}}},
+    {"op": "save", "doc": "a", "as": "docBytes"},
+    {"op": "load", "doc": "r1", "actor": "cc", "data": "docBytes", "side": "reader"},
+    {"op": "check", "doc": "r1", "as": "loaded", "same": "merged"},
+    {"op": "changes", "doc": "a", "as": "batch"},
+    {"op": "create", "doc": "r2", "actor": "dd", "side": "reader"},
+    {"op": "apply", "doc": "r2", "data": "batch"},
+    {"op": "check", "doc": "r2", "as": "applied", "same": "merged"},
+    {"op": "edit", "doc": "r2", "do": [["put", ["x"], {"int": "9"}]]},
+    {"op": "check", "doc": "r2", "as": "partial", "expect": {"state": {"x": {"int": "9"}, "box": {"map": {"v": {"str": "right"}}}}, "conflictValues": {"/box": [{"map": {"v": {"str": "left"}}}, {"map": {"v": {"str": "right"}}}]}}},
+    {"op": "save", "doc": "r2", "as": "retBytes"},
+    {"op": "load", "doc": "back", "actor": "ee", "data": "retBytes"},
+    {"op": "check", "doc": "back", "as": "returned", "same": "partial"}
+  ]
+}

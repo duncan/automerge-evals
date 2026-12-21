@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "upstream-chunk-variants",
+  "category": "persistence",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs load",
+  "description": "Plain, compressed and out-of-order upstream two-change files produce identical observations and accept a nested write.",
+  "basis": "specified",
+  "requires": [
+    "core@1",
+    "binary@1"
+  ],
+  "steps": [
+    {"op": "load", "doc": "plain", "actor": "aa", "file": "two_change_chunks.automerge", "sha256": "71310a09070e20ce6323b95bffd5a938ea995525a61c7f12c8fabf1d92b39f66"},
+    {"op": "check", "doc": "plain", "as": "obs_plain", "expect": {"state": {"a": {"map": {"a": {"str": "b"}}}}, "objects": {"/a": "1@da0a5454424349848500a5ebe1acd94d"}, "heads": ["a7e727d50d6fdc1419e018cdce333683f48b609bf30f5b4b3a613ba35d6b1dc9"], "changeCount": 2}},
+    {"op": "load", "doc": "compressed", "actor": "bb", "file": "two_change_chunks_compressed.automerge", "sha256": "a1b14b05a2ef0ca47927ac042f4c49c84a6ab3c8d8d3b1a4d05b13638f44ec9b"},
+    {"op": "check", "doc": "compressed", "as": "obs_compressed", "same": "obs_plain"},
+    {"op": "load", "doc": "reordered", "actor": "cc", "file": "two_change_chunks_out_of_order.automerge", "sha256": "f33cc4ccdcc1bac35660097cf328774ecd449f05cfded33cfee76b9c60ceaa71"},
+    {"op": "check", "doc": "reordered", "as": "obs_reordered", "same": "obs_plain"},
+    {"op": "edit", "doc": "compressed", "do": [["put", ["a", "post"], {"bool": true}]]},
+    {"op": "check", "doc": "compressed", "as": "edited", "expect": {"state": {"a": {"map": {"a": {"str": "b"}, "post": {"bool": true}}}}, "changeCount": 3}},
+    {"op": "save", "doc": "compressed", "as": "saved"},
+    {"op": "load", "doc": "reloaded", "actor": "dd", "data": "saved"},
+    {"op": "check", "doc": "reloaded", "as": "after", "same": "edited"}
+  ]
+}

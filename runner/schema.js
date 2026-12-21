@@ -1,9 +1,21 @@
 import Ajv from "ajv"
-import { readFileSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { existsSync, readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
 export const root = fileURLToPath(new URL("../", import.meta.url))
 export const read = (path) => JSON.parse(readFileSync(path, "utf8"))
+export function readUpstreamBinary(file, expectedSha256) {
+  if (file.split("/").some((p) => p === "" || p === "." || p === ".."))
+    throw Error("invalid upstream file path " + file)
+  const full = root + "fixtures/upstream/" + file
+  if (!existsSync(full)) throw Error("missing upstream binary " + file)
+  const buf = readFileSync(full)
+  const actual = createHash("sha256").update(buf).digest("hex")
+  if (actual !== expectedSha256)
+    throw Error("upstream binary digest mismatch for " + file + ": expected " + expectedSha256 + ", got " + actual)
+  return buf.toString("hex")
+}
 const schema = read(root + "schemas/scenario.json")
 const ajv = new Ajv({ strict: true })
 ajv.addSchema(schema, "scenario")
@@ -56,10 +68,15 @@ export function validateScenario(s) {
     if (step.at) need.add("history@1")
     if (step.same) requireName(step.same, "check")
     if (step.expect?.conflicts) need.add("conflicts@1")
+    if (step.expect?.conflictValues) need.add("conflict-values@1")
     if (op === "rejectLoad") docs.delete(doc)
     if (["save", "load", "rejectLoad"].includes(op)) need.add("binary@1")
     if (["changes", "apply"].includes(op)) need.add("changes@1")
-    if (op === "load") requireName(step.data, "save")
+    if (op === "load") {
+      if (step.data) requireName(step.data, "save")
+      else readUpstreamBinary(step.file, step.sha256)
+    }
+    if (op === "rejectLoad" && step.file) readUpstreamBinary(step.file, step.sha256)
     if (op === "apply") requireName(step.data, "changes")
     if (step.as) {
       if (names.has(step.as)) throw Error("duplicate binding " + step.as)

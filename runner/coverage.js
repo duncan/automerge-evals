@@ -8,7 +8,8 @@ const root = fileURLToPath(new URL("../", import.meta.url))
 const read = (file) => JSON.parse(readFileSync(file, "utf8"))
 const { repository, adapters } = read(join(root, "versions.json"))
 export { adapters }
-const labels = { rust: "Rust", javascript: "JavaScript", swift: "Swift" }
+const defaultLabels = { rust: "Rust", javascript: "JavaScript", swift: "Swift" }
+const labelOf = (id) => adapters[id]?.label || defaultLabels[id] || id
 
 export function collect(directory, name, command) {
   if (directory) return read(join(directory, name + ".json"))
@@ -30,11 +31,12 @@ const suites = [
 
 export function report(name, directory) {
   const adapter = adapters[name]
-  const label = labels[name]
+  const label = labelOf(name)
   const pairs = new Set()
   const partnerGaps = new Map()
   const gaps = new Map()
   const passing = []
+  const expectedFailures = []
   const failures = []
   const rows = []
   for (const [file, title, ...args] of suites) {
@@ -56,7 +58,7 @@ export function report(name, directory) {
         const partner = r.adapters.find((a) => a !== name)
         if (partner && self.get(r.id).status === "unsupported") continue
         if (partner) {
-          const key = labels[partner] + " · `" + r.reason + "`"
+          const key = labelOf(partner) + " · `" + r.reason + "`"
           if (!partnerGaps.has(key)) partnerGaps.set(key, new Set())
           partnerGaps.get(key).add(id)
         } else {
@@ -70,6 +72,11 @@ export function report(name, directory) {
         .filter(([, group]) => group.every((r) => r.status === "passed"))
         .map(([id]) => id)
       if (ids.length) passing.push("- **" + title + "** · " + ids.join(", "))
+    }
+    for (const r of cases.filter((r) => r.status === "expected-failure")) {
+      expectedFailures.push(
+        "- `" + r.id + "` (" + r.adapters.join("->") + ") — " + (r.reason || r.error),
+      )
     }
     for (const r of cases.filter((r) => ["failed", "infrastructure-error"].includes(r.status))) {
       failures.push("- `" + r.reproduce + "` — " + (r.error || r.reason))
@@ -109,6 +116,8 @@ export function report(name, directory) {
   console.log("\n## Hand-authored cases passing in every applicable run\n")
   console.log(passing.join("\n"))
   if (failures.length) console.log("\n## Failures\n\n" + failures.join("\n"))
+  if (expectedFailures.length)
+    console.log("\n## Expected failures\n\n" + expectedFailures.join("\n"))
   console.log("\n## Missing capabilities\n")
   if (name === "javascript" && gaps.has("numeric64@1") && gaps.has("list-text@1")) {
     console.log(

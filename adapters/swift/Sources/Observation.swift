@@ -38,46 +38,78 @@ extension ObjId {
 struct Observation {
     let doc: Document
     private var objects: [String: String] = [:]
+    private var conflictValues: [String: [JSON]] = [:]
 
     init(_ doc: Document) { self.doc = doc }
 
     mutating func inspect() throws -> JSON {
-        let state = try map(.ROOT, "")
+        let state = try map(.ROOT, "", visible: true)
         var graph: [String: [String]] = [:]
         for hash in doc.getHistory() {
             let change = try required(doc.change(hash: hash), "Missing change")
             graph[hash.debugDescription] = change.deps.map(\.debugDescription).sorted()
         }
-        // getAll returns Set<Value> without scalar operation IDs. Protocol v1
-        // excludes conflicts@1 cases for this adapter before sending requests.
-        return [
+        // getAll returns Set<Value> without scalar operation IDs. Report distinct
+        // candidate values via conflictValues while leaving conflicts@1 omitted.
+        var out: JSON = [
             "state": state, "objects": objects, "conflicts": JSON(),
             "graph": graph, "heads": doc.heads().map(\.debugDescription).sorted(),
         ]
+        if !conflictValues.isEmpty { out["conflictValues"] = conflictValues }
+        return out
     }
 
-    private mutating func map(_ obj: ObjId, _ path: String) throws -> JSON {
+    private func canonicalBytes(_ value: JSON) throws -> Data {
+        try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
+    }
+
+    private mutating func recordConflicts(_ all: Set<Value>, at ptr: String) throws {
+        guard all.count > 1 else { return }
+        // Key by raw UTF-8 JSON bytes (not Swift String) so the adapter never collapses
+        // canonically equivalent Unicode strings. Note: upstream automerge-swift 0.7.2's
+        // Set<Value> already uses Swift String equality before returning from getAll.
+        var byKey: [Data: JSON] = [:]
+        for candidate in all {
+            let packed = try pack(candidate, ptr, visible: false)
+            byKey[try canonicalBytes(packed)] = packed
+        }
+        if byKey.count > 1 {
+            conflictValues[ptr] = byKey.keys
+                .sorted { $0.lexicographicallyPrecedes($1) }
+                .compactMap { byKey[$0] }
+        }
+    }
+
+    private mutating func map(_ obj: ObjId, _ path: String, visible: Bool) throws -> JSON {
         var result: JSON = [:]
         for key in doc.keys(obj: obj) {
             let name = key.replacingOccurrences(of: "~", with: "~0").replacingOccurrences(of: "/", with: "~1")
+            let ptr = path + "/" + name
             guard result[key] == nil else { throw Invalid("Canonically equivalent map keys") }
-            result[key] = try pack(doc.read(obj, .Key(key)), path + "/" + name)
+            if visible {
+                try recordConflicts(doc.getAll(obj: obj, key: key), at: ptr)
+            }
+            result[key] = try pack(doc.read(obj, .Key(key)), ptr, visible: visible)
         }
         return result
     }
 
-    private mutating func pack(_ value: Value, _ path: String) throws -> JSON {
+    private mutating func pack(_ value: Value, _ path: String, visible: Bool) throws -> JSON {
         switch value {
         case .Scalar(let scalar): return try scalar.tagged()
         case .Object(let id, let kind):
-            objects[path] = try id.portableID()
+            if visible { objects[path] = try id.portableID() }
             switch kind {
             case .Text: return ["text": try doc.text(obj: id)]
-            case .Map: return ["map": try map(id, path)]
+            case .Map: return ["map": try map(id, path, visible: visible)]
             case .List:
                 var list: [JSON] = []
                 for i in 0..<doc.length(obj: id) {
-                    list.append(try pack(doc.read(id, .Index(i)), path + "/" + String(i)))
+                    let ptr = path + "/" + String(i)
+                    if visible {
+                        try recordConflicts(doc.getAll(obj: id, index: i), at: ptr)
+                    }
+                    list.append(try pack(doc.read(id, .Index(i)), ptr, visible: visible))
                 }
                 return ["list": list]
             }

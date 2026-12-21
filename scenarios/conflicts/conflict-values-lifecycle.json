@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "conflict-values-lifecycle",
+  "category": "conflicts",
+  "source": "Original automerge-evals scenario, v1 (value-only conflict projection for bindings without scalar operation IDs)",
+  "description": "Distinct concurrent conflict values appear on merge, clear on resolution and remain readable at the historical conflict frontier.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "history@1",
+    "conflict-values@1"
+  ],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "456"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["x"], {"int": "789"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "conflicted", "expect": {"conflictValues": {"/x": [{"int": "456"}, {"int": "789"}]}, "headCount": 2}},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "7"}]]},
+    {"op": "check", "doc": "a", "as": "resolved", "expect": {"state": {"x": {"int": "7"}}, "conflictValues": {}, "headCount": 1}},
+    {"op": "check", "doc": "a", "as": "historical", "at": "conflicted", "same": "conflicted"}
+  ]
+}

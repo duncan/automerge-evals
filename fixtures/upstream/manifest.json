@@ -1,0 +1,68 @@
+{
+  "format": 1,
+  "files": [
+    {
+      "file": "two_change_chunks.automerge",
+      "sha256": "71310a09070e20ce6323b95bffd5a938ea995525a61c7f12c8fabf1d92b39f66",
+      "repository": "https://github.com/automerge/automerge",
+      "revision": "bc2d09ef52672fc7b1453d249c2995e9345ea381",
+      "path": "rust/automerge/tests/fixtures/two_change_chunks.automerge",
+      "license": "MIT",
+      "outcome": "accept"
+    },
+    {
+      "file": "two_change_chunks_compressed.automerge",
+      "sha256": "a1b14b05a2ef0ca47927ac042f4c49c84a6ab3c8d8d3b1a4d05b13638f44ec9b",
+      "repository": "https://github.com/automerge/automerge",
+      "revision": "bc2d09ef52672fc7b1453d249c2995e9345ea381",
+      "path": "rust/automerge/tests/fixtures/two_change_chunks_compressed.automerge",
+      "license": "MIT",
+      "outcome": "accept"
+    },
+    {
+      "file": "two_change_chunks_out_of_order.automerge",
+      "sha256": "f33cc4ccdcc1bac35660097cf328774ecd449f05cfded33cfee76b9c60ceaa71",
+      "repository": "https://github.com/automerge/automerge",
+      "revision": "bc2d09ef52672fc7b1453d249c2995e9345ea381",
+      "path": "rust/automerge/tests/fixtures/two_change_chunks_out_of_order.automerge",
+      "license": "MIT",
+      "outcome": "accept"
+    },
+    {
+      "file": "counter_value_is_ok.automerge",
+      "sha256": "e134b79caabed184f97526c5ba32e638dc68b949b036c1d69071c8ce79fb22a8",
+      "repository": "https://github.com/automerge/automerge",
+      "revision": "bc2d09ef52672fc7b1453d249c2995e9345ea381",
+      "path": "rust/automerge/tests/fixtures/counter_value_is_ok.automerge",
+      "license": "MIT",
+      "outcome": "accept"
+    },
+    {
+      "file": "counter_value_has_incorrect_meta.automerge",
+      "sha256": "271c8b01e7f433e094c5cc8b4a5bdc96ffc51d85692a8f6eb036e381ff710510",
+      "repository": "https://github.com/automerge/automerge",
+      "revision": "bc2d09ef52672fc7b1453d249c2995e9345ea381",
+      "path": "rust/automerge/tests/fixtures/counter_value_has_incorrect_meta.automerge",
+      "license": "MIT",
+      "outcome": "reject"
+    },
+    {
+      "file": "counter_value_is_overlong.automerge",
+      "sha256": "d8748c60436342b54c29dd6c2701d14595d26047634f0322784e4e1b756bdbbc",
+      "repository": "https://github.com/automerge/automerge",
+      "revision": "bc2d09ef52672fc7b1453d249c2995e9345ea381",
+      "path": "rust/automerge/tests/fixtures/counter_value_is_overlong.automerge",
+      "license": "MIT",
+      "outcome": "reject"
+    },
+    {
+      "file": "exemplar",
+      "sha256": "ad8eb77764a554574bdb751f5fb66235916e1169358a41f254eb3b277963fddb",
+      "repository": "https://github.com/automerge/automerge",
+      "revision": "bc2d09ef52672fc7b1453d249c2995e9345ea381",
+      "path": "interop/exemplar",
+      "license": "MIT",
+      "outcome": "accept"
+    }
+  ]
+}

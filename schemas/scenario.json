@@ -53,22 +53,49 @@
     "xfail": {
       "type": "object",
       "additionalProperties": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "path",
-          "reason"
-        ],
-        "properties": {
-          "path": {
-            "type": "string",
-            "minLength": 1
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "reason"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
           },
-          "reason": {
-            "type": "string",
-            "minLength": 1
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "step",
+              "reject",
+              "reason"
+            ],
+            "properties": {
+              "step": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "reject": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
           }
-        }
+        ]
       }
     },
     "steps": {
@@ -113,6 +140,14 @@
     "hex": {
       "type": "string",
       "pattern": "^([0-9a-f]{2})+$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "upstreamFile": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._-]+(?:/[a-zA-Z0-9._-]+)*$"
     },
     "scalar": {
       "oneOf": [
@@ -457,6 +492,20 @@
             "pattern": "^/"
           }
         },
+        "conflictValues": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/value"
+            },
+            "minItems": 2
+          },
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^/"
+          }
+        },
         "heads": {
           "$ref": "#/definitions/heads"
         },
@@ -512,6 +561,20 @@
               "pattern": "^[1-9][0-9]*@([0-9a-f]{2})+$"
             },
             "minProperties": 2
+          },
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^/"
+          }
+        },
+        "conflictValues": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/value"
+            },
+            "minItems": 2
           },
           "propertyNames": {
             "type": "string",
@@ -680,6 +743,37 @@
           "additionalProperties": false,
           "properties": {
             "op": {
+              "const": "load"
+            },
+            "doc": {
+              "$ref": "#/definitions/name"
+            },
+            "actor": {
+              "$ref": "#/definitions/actor"
+            },
+            "file": {
+              "$ref": "#/definitions/upstreamFile"
+            },
+            "sha256": {
+              "$ref": "#/definitions/sha256"
+            },
+            "side": {
+              "const": "reader"
+            }
+          },
+          "required": [
+            "op",
+            "doc",
+            "actor",
+            "file",
+            "sha256"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
               "const": "save"
             },
             "doc": {
@@ -815,6 +909,34 @@
             },
             "hex": {
               "$ref": "#/definitions/hex"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "actor",
+            "doc",
+            "file",
+            "sha256"
+          ],
+          "properties": {
+            "op": {
+              "const": "rejectLoad"
+            },
+            "doc": {
+              "$ref": "#/definitions/name"
+            },
+            "actor": {
+              "$ref": "#/definitions/actor"
+            },
+            "file": {
+              "$ref": "#/definitions/upstreamFile"
+            },
+            "sha256": {
+              "$ref": "#/definitions/sha256"
             }
           }
         }

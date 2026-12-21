@@ -187,7 +187,8 @@ fn request(docs: &mut HashMap<String, AutoCommit>, r: J) -> Result<J> {
             "version": "0.13.0",
             "capabilities": [
                 "core@1", "list@1", "text@1", "counter@1", "binary@1", "changes@1",
-                "history@1", "conflicts@1", "queue@1", "numeric64@1", "list-text@1"
+                "history@1", "conflicts@1", "conflict-values@1", "queue@1", "numeric64@1",
+                "list-text@1"
             ]
         }));
     }
@@ -212,41 +213,48 @@ fn request(docs: &mut HashMap<String, AutoCommit>, r: J) -> Result<J> {
         return Ok(J::Null);
     }
     let mut doc = docs.remove(name).ok_or("missing document")?;
-    let out = match op {
-        "edit" => {
-            for m in array(&r["do"])? {
-                mutate(&mut doc, m)?;
+    let out = (|| -> Result<J> {
+        Ok(match op {
+            "edit" => {
+                for m in array(&r["do"])? {
+                    if let Err(e) = mutate(&mut doc, m) {
+                        doc.rollback();
+                        return Err(e);
+                    }
+                }
+                doc.commit_with(CommitOptions::default().with_time(0));
+                J::Null
             }
-            doc.commit_with(CommitOptions::default().with_time(0));
-            J::Null
-        }
-        "merge" => {
-            doc.merge(docs.get_mut(string(&r["from"])?).ok_or("missing source")?)?;
-            J::Null
-        }
-        "inspect" => {
-            if r["at"].is_null() {
-                inspect(&mut doc)?
-            } else {
-                inspect(&mut doc.fork_at(&heads(&r["at"])?)?)?
+            "merge" => {
+                doc.merge(docs.get_mut(string(&r["from"])?).ok_or("missing source")?)?;
+                J::Null
             }
-        }
-        "save" => json!(hex::encode(doc.save())),
-        "changes" => json!(doc
-            .get_changes(&heads(&r["since"])?)
-            .iter()
-            .map(|c| hex::encode(c.raw_bytes()))
-            .collect::<Vec<_>>()),
-        "apply" => {
-            for b in array(&r["data"])? {
-                doc.apply_changes([Change::from_bytes(hex::decode(string(b)?)?)?])?;
+            "inspect" => {
+                if r["at"].is_null() {
+                    inspect(&mut doc)?
+                } else {
+                    inspect(&mut doc.fork_at(&heads(&r["at"])?)?)?
+                }
             }
-            J::Null
-        }
-        _ => return Err("unknown operation".into()),
-    };
+            "save" => json!(hex::encode(doc.save())),
+            "changes" => json!(doc
+                .get_changes(&heads(&r["since"])?)
+                .iter()
+                .map(|c| hex::encode(c.raw_bytes()))
+                .collect::<Vec<_>>()),
+            "apply" => {
+                let changes = array(&r["data"])?
+                    .iter()
+                    .map(|b| Ok(Change::from_bytes(hex::decode(string(b)?)?)?))
+                    .collect::<Result<Vec<_>>>()?;
+                doc.apply_changes(changes)?;
+                J::Null
+            }
+            _ => return Err("unknown operation".into()),
+        })
+    })();
     docs.insert(name.into(), doc);
-    Ok(out)
+    out
 }
 fn main() {
     let mut docs = HashMap::new();

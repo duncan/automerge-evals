@@ -16,7 +16,7 @@ struct Adapter {
                 "protocol": 1, "version": "0.7.2",
                 "capabilities": [
                     "core@1", "list@1", "text@1", "list-text@1", "counter@1", "numeric64@1",
-                    "binary@1", "changes@1", "queue@1", "history@1",
+                    "binary@1", "changes@1", "queue@1", "history@1", "conflict-values@1",
                 ],
             ] as JSON
         }
@@ -61,9 +61,11 @@ struct Adapter {
                 try required(doc.change(hash: $0), "Missing change").bytes.hex
             }
         case "apply":
+            var batch = Data()
             for bytes in try required(r["data"] as? [String]) {
-                try doc.applyEncodedChanges(encoded: Data(hex: bytes))
+                batch.append(try Data(hex: bytes))
             }
+            if !batch.isEmpty { try doc.applyEncodedChanges(encoded: batch) }
         default: throw Invalid("Unknown operation \(op)")
         }
         return NSNull()

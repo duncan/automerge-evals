@@ -58,20 +58,23 @@ Omit the directory to run the full matrix for your platform after building the a
 
 ```sh
 ./automerge-eval run --adapter rust --id queued-tail
+./automerge-eval run --all --oracle rust
 ./automerge-eval interop --pair javascript,rust --id offline-markdown
 ./automerge-eval generate --seed 42 --out generated
+./automerge-eval generate --profile seq --seed 42 --count 10 --oracle rust
 ./automerge-eval replay generated/generated-42.json --pair rust,javascript
+./automerge-eval shrink failures/generated-42.json --adapter javascript --oracle rust
 ./automerge-eval run --all --json > before.json
 # After changing the pins and rebuilding, retain the same adapter names.
 ./automerge-eval run --all --json > after.json
 ./automerge-eval compare before.json after.json
 ```
 
-`run` selects single-adapter cases. `interop` and `generate` exercise ordered pairs including self-pairs. The default is all configured adapters for this OS. macOS includes Swift. Other platforms run Rust and JavaScript. Generated failures go to `failures/`. Use `--json` for full observations and reproduction commands. Exit 1 indicates a failure, infrastructure error or report difference. Usage and input errors exit 2. Unsupported, skipped and expected failures have distinct counts and never contribute to passes. CI checks the known unsupported set separately.
+`run` selects single-adapter cases. `interop` and `generate` exercise ordered pairs including self-pairs. The default is all configured adapters for this OS. macOS includes Swift. Other platforms run Rust and JavaScript. Generated failures go to `failures/`. Prefer `shrink ... --oracle rust` whenever an oracle is available so reductions keep the oracle passing; standalone shrinking without an oracle preserves the exact failure diff/rejection but cannot independently guarantee that a reduced scenario remains semantically valid. Use `--json` for full observations and reproduction commands. Exit 1 indicates a failure, infrastructure error or report difference. Usage and input errors exit 2. Unsupported, skipped and expected failures have distinct counts and never contribute to passes. CI checks the known unsupported set separately.
 
 ## Current scope
 
-[49 hand-authored scenarios](scenarios) include [upstream regression and interoperability cases](docs/upstream-candidates.md), scalar-index Unicode edits, offline Markdown collaboration, duplicate and reordered delivery, a rejected unknown chunk and a release-sensitive dependency chain. [Local results](docs/results.md) cover all nine pairings, four committed fixtures, 100 seeds and a previous JS release.
+[59 hand-authored scenarios](scenarios) include [upstream regression and interoperability cases](docs/upstream-candidates.md), scalar-index Unicode edits, offline Markdown collaboration, duplicate and reordered delivery, static upstream binary fixtures, a rejected unknown chunk and a release-sensitive dependency chain. [Local results](docs/results.md) cover all nine pairings, four committed fixtures, 100 seeds and a previous JS release.
 
 [The pins](versions.json) include native Rust 0.13.0 and JavaScript 3.6.0 via its public API. These two use the same Rust core source. JavaScript lacks two capabilities in this harness, full numeric fidelity and text object identity directly inside a list. The macOS [Swift adapter](adapters/swift/README.md) uses unmodified upstream Automerge Swift 0.7.2. Its public API exposes conflict values without the scalar operation IDs required by `conflicts@1`. Cursors, rich text, patches, streaming incremental files, network sync, experimental extensions and performance measurement are [future work](docs/roadmap.md).
 

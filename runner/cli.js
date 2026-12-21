@@ -2,18 +2,25 @@ import { parseArgs, isDeepStrictEqual } from "node:util"
 import { readdirSync, writeFileSync, mkdirSync } from "node:fs"
 import { root, read, validateScenario } from "./schema.js"
 import { Adapter } from "./adapter.js"
-import { evaluate } from "./evaluate.js"
-import { generateFixture, verifyFixture, evaluateFixture } from "./fixtures.js"
-import { generate } from "../generators/random.js"
+import { evaluate, evaluateWithOracle } from "./evaluate.js"
+import {
+  generateFixture,
+  verifyFixture,
+  evaluateFixture,
+  verifyUpstreamManifest,
+} from "./fixtures.js"
+import { shrinkScenario } from "./shrink.js"
+import { generate, PROFILES } from "../generators/random.js"
 
 const str = { type: "string" },
   bool = { type: "boolean" }
 const help = `automerge-eval list | validate | run | interop | replay FILE
-               generate --seed 42 --count 10 [--out DIR] [--disjoint]
+               generate --seed 42 --count 10 [--profile default|core|seq|history|rich] [--out DIR] [--disjoint]
+               shrink FILE [--adapter NAME | --pair WRITER,READER] [--oracle NAME] [--out FILE]
                fixtures generate|verify|run
                compare BEFORE.json AFTER.json
 Options: --adapter NAME | --all (default), --pair WRITER,READER,
-         --id ID, --manifest FILE, --json`
+         --oracle NAME, --id ID, --manifest FILE, --json`
 function diffReports(before, after) {
   function index(file) {
     const report = read(file)
@@ -39,7 +46,7 @@ function output(results, json) {
     if (json) continue
     const names = r.adapters.map((k, i) => k + "@" + r.versions[i]).join(" -> ")
     console.log(r.status, r.id, names, r.reason || "")
-    if (r.error || r.status === "failed") {
+    if (r.status === "failed" || r.status === "infrastructure-error") {
       const { observations, ...details } = r
       console.log(JSON.stringify(details, null, 2))
     }
@@ -60,10 +67,12 @@ async function main() {
       json: bool,
       all: bool,
       adapter: str,
+      oracle: str,
       id: str,
       pair: str,
       seed: str,
       count: str,
+      profile: str,
       disjoint: bool,
       out: str,
       manifest: str,
@@ -72,13 +81,16 @@ async function main() {
   })
   if (!cmd || o.help) return console.log(help)
   if (o.disjoint && cmd !== "generate") throw Error("--disjoint requires generate")
+  if (o.profile && cmd !== "generate") throw Error("--profile requires generate")
+  if (o.oracle && !["run", "interop", "replay", "generate", "shrink"].includes(cmd))
+    throw Error("--oracle requires run, interop, replay, generate or shrink")
   if (cmd === "compare") {
     const differences = diffReports(arg, other)
     console.log(JSON.stringify(differences, null, 2))
     if (differences.length) process.exitCode = 1
     return
   }
-  if (!["list", "validate", "run", "interop", "replay", "generate", "fixtures"].includes(cmd))
+  if (!["list", "validate", "run", "interop", "replay", "generate", "shrink", "fixtures"].includes(cmd))
     throw Error(help)
   const manifest = read(o.manifest || root + "versions.json")
   if (manifest.protocol !== 1) throw Error("unsupported manifest")
@@ -94,10 +106,13 @@ async function main() {
     return scenario
   }
   let cases
-  if (cmd === "replay") cases = [load(arg)]
+  if (cmd === "replay" || cmd === "shrink") cases = [load(arg)]
   else if (cmd === "generate") {
     const seed = Number(o.seed ?? 42),
-      count = Number(o.count ?? 1)
+      count = Number(o.count ?? 1),
+      profile = o.profile || "default"
+    if (!PROFILES.includes(profile))
+      throw Error("expected --profile in " + PROFILES.join(", "))
     if (
       !Number.isInteger(seed) ||
       !Number.isInteger(count) ||
@@ -107,7 +122,7 @@ async function main() {
     )
       throw Error("expected nonnegative 31-bit seed and positive count within range")
     cases = Array.from({ length: count }, (_, i) =>
-      validateScenario(generate(seed + i, { disjoint: o.disjoint })),
+      validateScenario(generate(seed + i, { disjoint: o.disjoint, profile })),
     )
   } else {
     const dir = root + "scenarios/"
@@ -130,6 +145,7 @@ async function main() {
         const ids = new Set(cases.map(s => s.id + ".json"))
         for (const f of readdirSync(root + "fixtures/"))
           if (f.endsWith(".json") && !ids.has(f)) throw Error("orphaned fixture " + f)
+        verifyUpstreamManifest()
       }
     }
   }
@@ -153,6 +169,10 @@ async function main() {
     : matrix
       ? names.flatMap((x) => names.map((y) => [x, y]))
       : names.map((x) => [x])
+  if (o.oracle && !o.adapter && !o.pair) {
+    pairs = pairs.filter((p) => !p.every((k) => k === o.oracle))
+    if (!pairs.length) throw Error("no candidate adapters other than oracle " + o.oracle)
+  }
   if (cmd === "fixtures" && arg !== "run") {
     const writer = o.adapter || "rust"
     pairs = [[writer]]
@@ -164,12 +184,39 @@ async function main() {
     writeFileSync(dir + "/" + s.id + ".json", JSON.stringify(s, null, 2) + "\n")
   }
   try {
-    for (const name of new Set(pairs.flat())) {
+    const needed = new Set(pairs.flat())
+    if (o.oracle) needed.add(o.oracle)
+    for (const name of needed) {
       if (!Object.hasOwn(refs, name)) throw Error("unknown adapter " + name)
       pool.set(name, new Adapter(refs[name]))
     }
+    if (cmd === "shrink") {
+      if (pairs.length !== 1) throw Error("shrink requires --adapter NAME or --pair WRITER,READER")
+      const shrunk = await shrinkScenario(cases[0], pairs[0], pool, { oracle: o.oracle })
+      const outPath = o.out || arg.replace(/\.json$/, "") + ".shrunk.json"
+      writeFileSync(outPath, JSON.stringify(shrunk.scenario, null, 2) + "\n")
+      const summary = {
+        originalSteps: shrunk.originalSteps,
+        shrunkSteps: shrunk.shrunkSteps,
+        attempts: shrunk.attempts,
+        out: outPath,
+        reproduce:
+          "./automerge-eval replay " +
+          JSON.stringify(outPath) +
+          (matrix ? " --pair " + pairs[0].join(",") : " --adapter " + pairs[0][0]) +
+          (o.oracle ? " --oracle " + o.oracle : "") +
+          (o.manifest ? " --manifest " + JSON.stringify(o.manifest) : ""),
+      }
+      console.log(JSON.stringify(summary, null, 2))
+      return
+    }
     for (const s of cases) {
       if (cmd === "generate" && o.out) save(s, o.out)
+      let oracleResult
+      if (o.oracle) {
+        const oraclePair = matrix ? [o.oracle, o.oracle] : [o.oracle]
+        oracleResult = await evaluate(s, oraclePair, pool)
+      }
       for (const pair of pairs) {
         const name = pair[0]
         let work
@@ -183,10 +230,17 @@ async function main() {
                 ? verifyFixture(ref, file)
                 : evaluateFixture
         }
-        const r = await evaluate(s, pair, pool, work)
+        const r = await evaluateWithOracle(s, pair, pool, {
+          oracle: o.oracle,
+          oracleResult,
+          work,
+        })
         const command =
           cmd === "generate"
-            ? "generate --seed " + s.seed + (o.disjoint ? " --disjoint" : "")
+            ? "generate --seed " +
+              s.seed +
+              (o.profile && o.profile !== "default" ? " --profile " + o.profile : "") +
+              (o.disjoint ? " --disjoint" : "")
             : cmd === "replay"
               ? "replay " + JSON.stringify(arg)
               : (cmd === "fixtures" ? "fixtures " + arg : cmd) + " --id " + s.id
@@ -194,9 +248,16 @@ async function main() {
           "./automerge-eval " +
           command +
           (matrix ? " --pair " + pair.join(",") : " --adapter " + name) +
+          (o.oracle ? " --oracle " + o.oracle : "") +
           (o.manifest ? " --manifest " + JSON.stringify(o.manifest) : "")
-        if (cmd === "generate" && ["failed", "infrastructure-error"].includes(r.status))
+        if (cmd === "generate" && ["failed", "infrastructure-error"].includes(r.status)) {
           save(s, "failures")
+          const { observations, ...details } = r
+          writeFileSync(
+            "failures/" + s.id + "." + pair.join("-") + ".failure.json",
+            JSON.stringify(details, null, 2) + "\n",
+          )
+        }
         results.push(r)
       }
     }

@@ -77,12 +77,13 @@ function inspect(doc) {
     conflicts = {},
     graph = {}
   const textIds = new Set()
-  function pack(v, path, visible, parent, key) {
+  const conflictPaths = []
+  function pack(v, path, visible, parent, key, keys = []) {
     if (v === null) return { null: null }
     if (typeof v === "boolean") return { bool: v }
     if (typeof v === "number") return { int: String(integer(v)) }
-    if (A.isImmutableString(v)) return { str: v.toString() }
-    if (A.isCounter(v)) return { counter: String(integer(v.value)) }
+    if (!Array.isArray(v) && A.isImmutableString(v)) return { str: v.toString() }
+    if (!Array.isArray(v) && A.isCounter(v)) return { counter: String(integer(v.value)) }
     if (v instanceof Uint8Array) return { bytes: hex(v) }
     if (v instanceof Date) return { time: String(v.getTime()) }
     if (typeof v === "string") {
@@ -93,30 +94,44 @@ function inspect(doc) {
     if (visible && path) objects[path] = A.getObjectId(v)
     function child(k) {
       const ptr = path + "/" + String(k).replaceAll("~", "~0").replaceAll("/", "~1")
-      const all = visible && A.getConflicts(v, k)
-      if (all)
-        conflicts[ptr] = Object.fromEntries(
-          Object.entries(all).map(([id, x]) => [
-            id,
-            typeof x === "string" && !textIds.has(id) ? { str: x } : pack(x, ptr, false),
-          ]),
-        )
-      return pack(v[k], ptr, visible, v, k)
+      const childKeys = visible ? [...keys, k] : keys
+      if (visible && A.getConflicts(v, k)) conflictPaths.push({ ptr, keys: childKeys })
+      return pack(v[k], ptr, visible, v, k, childKeys)
     }
     if (Array.isArray(v)) return { list: v.map((_, i) => child(i)) }
     return { map: Object.fromEntries(Object.keys(v).map((k) => [k, child(k)])) }
   }
   for (const change of A.getAllChanges(doc)) {
-    // getConflicts erases the distinction between scalar strings and text.
+    // getConflicts erases the distinction between top-level scalar strings and text.
     const { hash, deps, actor, startOp, ops } = A.decodeChange(change)
     ops.forEach((op, i) => {
-      if (["uint", "f64"].includes(op.datatype)) throw Error("requires numeric64@1")
+      if (["uint", "float64"].includes(op.datatype)) throw Error("requires numeric64@1")
       if (op.action === "makeText") textIds.add(startOp + i + "@" + actor)
     })
     graph[hash] = deps.sort()
   }
+  // Read visible state directly from doc (never via clone) so live-document bugs remain observable.
+  const state = pack(doc, "", true).map
+  // Inspect conflicted subtrees inside a read-only change callback on a clone so getConflicts
+  // returns live proxies preserving ImmutableString vs collaborative Text at any nesting depth.
+  if (conflictPaths.length) {
+    A.change(A.clone(doc), (root) => {
+      for (const { ptr, keys } of conflictPaths) {
+        const parent = keys.slice(0, -1).reduce((o, k) => o[k], root)
+        const all = A.getConflicts(parent, keys.at(-1))
+        if (all) {
+          conflicts[ptr] = Object.fromEntries(
+            Object.entries(all).map(([id, x]) => [
+              id,
+              typeof x === "string" && !textIds.has(id) ? { str: x } : pack(x, ptr, false),
+            ]),
+          )
+        }
+      }
+    })
+  }
   return {
-    state: pack(doc, "", true).map,
+    state,
     objects,
     conflicts,
     heads: A.getHeads(doc).sort(),
@@ -141,6 +156,7 @@ function request(r) {
           "changes@1",
           "history@1",
           "conflicts@1",
+          "conflict-values@1",
           "queue@1",
         ],
       }
@@ -169,7 +185,7 @@ function request(r) {
     case "changes":
       return A.getChangesSince(d, r.since).map(hex)
     case "apply":
-      for (const c of r.data) [d] = A.applyChanges(d, [bytes(c)])
+      ;[d] = A.applyChanges(d, r.data.map(bytes))
       break
     case "inspect":
       return inspect(r.at ? A.clone(A.view(d, r.at)) : d)

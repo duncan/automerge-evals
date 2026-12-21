@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "interleaved-actors",
+  "description": "Read current heads after interleaved writes by two actors.",
+  "category": "history",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs fork_at_current_heads_after_interleaved_actor_changes",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "history@1"
+  ],
+  "xfail": {
+    "swift": {
+      "step": 8,
+      "reject": "MissingOps",
+      "reason": "automerge-swift 0.7.2 (automerge 0.7.2) panics with MissingOps in Document.forkAt(heads:) after interleaved actor writes"
+    }
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "bb"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "1"}]]},
+    {"op": "fork", "doc": "b", "from": "a", "actor": "aa"},
+    {"op": "edit", "doc": "b", "do": [["put", ["x"], {"int": "2"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "3"}]]},
+    {"op": "check", "doc": "a", "as": "chain", "expect": {"state": {"x": {"int": "3"}}, "headCount": 1, "changeCount": 3}},
+    {"op": "check", "doc": "a", "as": "now", "same": "chain", "at": "chain"}
+  ]
+}

@@ -7,10 +7,12 @@ import { read } from "../runner/schema.js"
 const swiftConflictCases = new Set([
   "assignment-beats-delete",
   "concurrent-map",
+  "counter-candidates",
   "counter-sum",
   "equal-candidates",
   "independent-subkeys",
   "list-resolve",
+  "mixed-increment",
   "mixed-string-conflict",
   "parallel-objects",
   "historical-conflict",
@@ -19,12 +21,25 @@ const swiftConflictCases = new Set([
   "repeat-initial",
   "conflict-changes",
 ])
-function knownGap({ adapters, id, reason }) {
+const knownXfails = new Set([
+  "javascript:concurrent-list",
+  "javascript:deleted-anchor",
+  "javascript:counter-candidates",
+  "javascript:mixed-increment",
+  "swift:interleaved-actors",
+  "swift:conflict-values-unicode",
+  "javascript->rust:list-integer-types",
+  "javascript->javascript:list-integer-types",
+  "javascript->swift:list-integer-types",
+])
+function knownGap({ adapters, id, reason, status }) {
+  if (status === "expected-failure") return knownXfails.has(adapters.join("->") + ":" + id)
+  if (status !== "unsupported") return false
   if (adapters.includes("swift") && reason === "conflicts@1")
     return swiftConflictCases.has(id) || /^generated-\d+$/.test(id)
   if (adapters.join() !== "javascript") return false
   return (
-    (id === "wide-numbers" && reason === "numeric64@1") ||
+    ((id === "wide-numbers" || id === "upstream-exemplar") && reason === "numeric64@1") ||
     (id === "list-text-id" && reason === "list-text@1")
   )
 }
@@ -44,6 +59,6 @@ for (const file of process.argv.slice(2)) {
   }
   for (const result of results) {
     if (result.status === "passed") continue
-    assert.ok(result.status === "unsupported" && knownGap(result), JSON.stringify(result))
+    assert.ok(knownGap(result), JSON.stringify(result))
   }
 }

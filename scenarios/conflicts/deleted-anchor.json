@@ -9,6 +9,13 @@
     "core@1",
     "list@1"
   ],
+  "xfail": {
+    "javascript": {
+      "step": 7,
+      "reject": "requires numeric64@1",
+      "reason": "@automerge/automerge 3.6.0 list.insertAt encodes 0 as float64 instead of int (splice_from_hydrate)"
+    }
+  },
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"int": "0"}], ["insert", ["l", 1], {"int": "1"}]]},
