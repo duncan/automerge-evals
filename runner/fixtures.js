@@ -110,6 +110,7 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
     compare(1, edited.heads.length, doc + "/post-edit/headCount")
     compare(observation.heads, edited.graph[edited.heads[0]], doc + "/post-edit/new-head-deps")
 
+    result.operation = { op: "post-import-save", doc }
     const bytes = await reader.send({ op: "save", doc })
     const reloadDoc = doc + "_reloaded"
     await reader.send({ op: "load", doc: reloadDoc, actor: index === 0 ? "fffe" : "ffff", data: bytes })
@@ -117,6 +118,7 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
     checkHistory(reloaded)
     compare(edited, reloaded, doc + "/post-edit/reload")
 
+    result.operation = { op: "post-import-changes", doc }
     const exportedChanges = await reader.send({ op: "changes", doc, since: [] })
     compare(Object.keys(edited.graph).length, exportedChanges.length, doc + "/post-edit/changes-count")
     const changesDoc = doc + "_changes"
@@ -167,7 +169,9 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
       { [s.fixture]: authored },
       { compareConflicts, compareConflictValues },
     )
+    result.operation = { op: "oracle-verify-fresh-save", doc: s.fixture }
     const freshDoc = await reader.send({ op: "save", doc: s.fixture })
+    result.operation = { op: "oracle-verify-fresh-changes-export", doc: s.fixture }
     const freshChanges = await reader.send({ op: "changes", doc: s.fixture, since: [] })
 
     result.operation = { op: "oracle-verify-fresh-document", doc: s.fixture }

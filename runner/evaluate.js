@@ -9,6 +9,8 @@ export class Difference extends Error {
   }
 }
 export class InconclusiveError extends Error {}
+const escapeSegment = (k) => String(k).replaceAll("~", "~0").replaceAll("/", "~1")
+
 export function compare(expected, actual, path = "$") {
   if (isDeepStrictEqual(expected, actual)) return
   if (
@@ -18,10 +20,27 @@ export function compare(expected, actual, path = "$") {
     typeof actual === "object" &&
     Array.isArray(expected) === Array.isArray(actual)
   ) {
-    for (const k of new Set([...Object.keys(expected), ...Object.keys(actual)])) {
-      if (!Object.hasOwn(expected, k) || !Object.hasOwn(actual, k))
-        throw new Difference(path + "/" + k, expected, actual)
-      compare(expected[k], actual[k], path + "/" + k)
+    if (Array.isArray(expected)) {
+      const len = Math.min(expected.length, actual.length)
+      for (let i = 0; i < len; i++) compare(expected[i], actual[i], path + "/" + i)
+      if (expected.length !== actual.length)
+        throw new Difference(path + "/length", expected.length, actual.length)
+    }
+    const expKeys = Object.keys(expected),
+      actKeys = Object.keys(actual)
+    for (const k of new Set([...expKeys, ...actKeys])) {
+      const seg = path + "/" + escapeSegment(k)
+      if (!Object.hasOwn(expected, k) || !Object.hasOwn(actual, k)) {
+        // Preserve full single-key tagged value comparisons (e.g. { int: "-4" } vs { str: "-4" }).
+        if (expKeys.length === 1 && actKeys.length === 1)
+          throw new Difference(seg, expected, actual)
+        throw new Difference(
+          seg,
+          Object.hasOwn(expected, k) ? { [k]: expected[k] } : {},
+          Object.hasOwn(actual, k) ? { [k]: actual[k] } : {},
+        )
+      }
+      compare(expected[k], actual[k], seg)
     }
   }
   throw new Difference(path, expected, actual)

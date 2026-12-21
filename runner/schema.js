@@ -42,6 +42,23 @@ export function validateScenario(s) {
     actors = new Set(),
     names = new Map()
   const need = new Set(["core@1"])
+  function parentIsList(state, ptr) {
+    if (!state) return false
+    const segs = ptr
+      .slice(1)
+      .split("/")
+      .map((s) => s.replaceAll("~1", "/").replaceAll("~0", "~"))
+    const parentSegs = segs.slice(0, -1)
+    if (!parentSegs.length) return false
+    let cur = { map: state }
+    for (const seg of parentSegs) {
+      if (cur?.map && Object.hasOwn(cur.map, seg)) cur = cur.map[seg]
+      else if (cur?.list && /^(0|[1-9][0-9]*)$/.test(seg) && Number(seg) < cur.list.length)
+        cur = cur.list[Number(seg)]
+      else return false
+    }
+    return Object.hasOwn(cur, "list")
+  }
   function requireName(key, kind) {
     if (names.get(key) !== kind) throw Error("missing " + kind + " " + key)
   }
@@ -51,6 +68,15 @@ export function validateScenario(s) {
       throw Error("out of range " + tag)
     if (!Number.isSafeInteger(Number(n)) || (tag === "time" && Math.abs(Number(n)) > 8.64e15))
       need.add("numeric64@1")
+  }
+  function checkTaggedValue(v, inList = false) {
+    const [tag, x] = Object.entries(v ?? {})[0] || []
+    if (["int", "uint", "time", "counter"].includes(tag)) numeric(tag, x)
+    if (["uint", "f64"].includes(tag)) need.add("numeric64@1")
+    if (["list", "text", "counter"].includes(tag)) need.add(tag + "@1")
+    if (tag === "text" && inList) need.add("list-text@1")
+    if (tag === "map") for (const child of Object.values(x)) checkTaggedValue(child, false)
+    if (tag === "list") for (const child of x) checkTaggedValue(child, true)
   }
   for (const step of s.steps) {
     const { op, doc, actor, from, side } = step
@@ -67,8 +93,23 @@ export function validateScenario(s) {
     if (step.at || step.since) requireName(step.at || step.since, "check")
     if (step.at) need.add("history@1")
     if (step.same) requireName(step.same, "check")
-    if (step.expect?.conflicts) need.add("conflicts@1")
-    if (step.expect?.conflictValues) need.add("conflict-values@1")
+    if (step.expect?.conflicts) {
+      need.add("conflicts@1")
+      for (const [ptr, candidates] of Object.entries(step.expect.conflicts)) {
+        const inList = parentIsList(step.expect.state, ptr)
+        for (const val of Object.values(candidates)) checkTaggedValue(val, inList)
+      }
+    }
+    if (step.expect?.conflictValues) {
+      need.add("conflict-values@1")
+      for (const [ptr, candidates] of Object.entries(step.expect.conflictValues)) {
+        const inList = parentIsList(step.expect.state, ptr)
+        for (const val of candidates) checkTaggedValue(val, inList)
+      }
+    }
+    if (step.expect?.state) {
+      for (const val of Object.values(step.expect.state)) checkTaggedValue(val, false)
+    }
     if (op === "rejectLoad") docs.delete(doc)
     if (["save", "load", "rejectLoad"].includes(op)) need.add("binary@1")
     if (["changes", "apply"].includes(op)) need.add("changes@1")

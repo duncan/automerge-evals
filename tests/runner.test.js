@@ -16,6 +16,7 @@ import {
 } from "../runner/evaluate.js"
 import { read, root, validate, validateScenario } from "../runner/schema.js"
 import { generate, PROFILES } from "../generators/random.js"
+import { verifyCoverageReport } from "./check-coverage.js"
 
 const example = () => read(root + "scenarios/core/map-lifecycle.json")
 const obs = {
@@ -313,10 +314,10 @@ test("oracle comparison ignores hash labels and redundant transitive edges, catc
     () => compareWithOracle(oA, { end: { ...oB.end, state: { x: { int: "4" } } } }),
     (e) => e instanceof Difference && e.path === "oracle/end/state/x/int",
   )
-  // Object ID mismatch fails
+  // Object ID mismatch fails (with RFC 6901 escaped key segment)
   assert.throws(
     () => compareWithOracle(oA, { end: { ...oB.end, objects: { "/m": "2@aa" } } }),
-    (e) => e instanceof Difference && e.path === "oracle/end/objects//m",
+    (e) => e instanceof Difference && e.path === "oracle/end/objects/~1m",
   )
   // Non-isomorphic DAG fails even with same changeCount and headCount
   const gDiamond = { [h1]: [], [h2]: [h1], [h3]: [h1], ["4".repeat(64)]: [h2, h3] }
@@ -920,5 +921,367 @@ test(
     assert.equal(badCh.result.status, "failed")
     assert.equal(badCh.result.operation.op, "oracle-verify-fresh-changes")
     assert.equal(badCh.result.step, undefined)
+  },
+)
+
+test("validateScenario enforces numeric ranges and capabilities inside step.expect", () => {
+  const mk = (expect, requires = ["core@1"]) => ({
+    format: 1,
+    id: "expect-check",
+    category: "core",
+    description: "test",
+    source: "test",
+    basis: "invariant",
+    requires,
+    steps: [
+      { op: "create", doc: "a", actor: "aa" },
+      { op: "check", doc: "a", as: "end", expect },
+    ],
+  })
+  // Out-of-range int64 in expect.state
+  assert.throws(() => validateScenario(mk({ state: { x: { int: "9223372036854775808" } } }, ["core@1", "numeric64@1"])), /out of range/)
+  // Missing numeric64@1 for uint/f64/wide int in expect.state
+  assert.throws(() => validateScenario(mk({ state: { x: { uint: "1" } } })), /missing requirement numeric64@1/)
+  assert.throws(() => validateScenario(mk({ state: { x: { f64: "3ff0000000000000" } } })), /missing requirement numeric64@1/)
+  // Missing list@1 / text@1 / list-text@1 / counter@1 in expect.state, expect.conflicts and expect.conflictValues
+  assert.throws(() => validateScenario(mk({ state: { l: { list: [{ text: "hi" }] } } }, ["core@1", "list@1", "text@1"])), /missing requirement list-text@1/)
+  assert.throws(() => validateScenario(mk({ conflicts: { "/c": { "1@aa": { counter: "1" }, "1@bb": { counter: "2" } } } }, ["core@1", "conflicts@1"])), /missing requirement counter@1/)
+  // Direct text conflict candidate inside a list requires list-text@1 (both conflicts and conflictValues)
+  assert.throws(
+    () =>
+      validateScenario(
+        mk(
+          {
+            state: { l: { list: [{ int: "1" }] } },
+            conflicts: { "/l/0": { "1@aa": { int: "1" }, "1@bb": { text: "hi" } } },
+          },
+          ["core@1", "list@1", "text@1", "conflicts@1"],
+        ),
+      ),
+    /missing requirement list-text@1/,
+  )
+  assert.throws(
+    () =>
+      validateScenario(
+        mk(
+          {
+            state: { l: { list: [{ int: "1" }] } },
+            conflictValues: { "/l/0": [{ int: "1" }, { text: "hi" }] },
+          },
+          ["core@1", "list@1", "text@1", "conflict-values@1"],
+        ),
+      ),
+    /missing requirement list-text@1/,
+  )
+  // Numeric map key "0" with a text conflict candidate must NOT require list-text@1
+  validateScenario(
+    mk(
+      {
+        state: { m: { map: { 0: { int: "1" } } } },
+        conflicts: { "/m/0": { "1@aa": { int: "1" }, "1@bb": { text: "hi" } } },
+      },
+      ["core@1", "text@1", "conflicts@1"],
+    ),
+  )
+  // Historical conflict on a numeric map key after replacing the map with a list must NOT require list-text@1
+  validateScenario({
+    format: 1,
+    id: "history-replace-container",
+    category: "history",
+    description: "Historical read of numeric map key after replacing map with list",
+    source: "test",
+    basis: "invariant",
+    requires: ["core@1", "list@1", "text@1", "history@1", "conflicts@1"],
+    steps: [
+      { op: "create", doc: "a", actor: "aa" },
+      { op: "edit", doc: "a", do: [["put", ["x"], { map: {} }]] },
+      { op: "fork", doc: "b", from: "a", actor: "bb" },
+      { op: "edit", doc: "a", do: [["put", ["x", "0"], { int: "1" }]] },
+      { op: "edit", doc: "b", do: [["put", ["x", "0"], { text: "hi" }]] },
+      { op: "merge", doc: "a", from: "b" },
+      { op: "check", doc: "a", as: "before" },
+      { op: "edit", doc: "a", do: [["put", ["x"], { list: [] }]] },
+      {
+        op: "check",
+        doc: "a",
+        as: "past",
+        at: "before",
+        expect: { conflicts: { "/x/0": { "2@aa": { int: "1" }, "2@bb": { text: "hi" } } } },
+      },
+    ],
+  })
+  // Map shifted to index 0 after deleting a preceding list must NOT require list-text@1
+  validateScenario({
+    format: 1,
+    id: "shifted-map-conflict",
+    category: "conflicts",
+    description: "Conflict inside a map shifted to index 0 after deleting preceding list",
+    source: "test",
+    basis: "invariant",
+    requires: ["core@1", "list@1", "text@1", "conflicts@1"],
+    steps: [
+      { op: "create", doc: "a", actor: "aa" },
+      {
+        op: "edit",
+        doc: "a",
+        do: [
+          ["put", ["items"], { list: [] }],
+          ["insert", ["items", 0], { list: [] }],
+          ["insert", ["items", 1], { map: {} }],
+        ],
+      },
+      { op: "edit", doc: "a", do: [["del", ["items", 0]]] },
+      { op: "fork", doc: "b", from: "a", actor: "bb" },
+      { op: "edit", doc: "a", do: [["put", ["items", 0, "k"], { int: "1" }]] },
+      { op: "edit", doc: "b", do: [["put", ["items", 0, "k"], { text: "hi" }]] },
+      { op: "merge", doc: "a", from: "b" },
+      {
+        op: "check",
+        doc: "a",
+        as: "end",
+        expect: { conflicts: { "/items/0/k": { "5@aa": { int: "1" }, "5@bb": { text: "hi" } } } },
+      },
+    ],
+  })
+  // Valid when requirements match
+  validateScenario(mk({ state: { l: { list: [{ map: { t: { text: "hi" } } }] } } }, ["core@1", "list@1", "text@1"]))
+})
+
+test("compare escapes RFC 6901 key segments, focuses missing-key diffs and reports array lengths", () => {
+  // Escaping keeps map keys "a/b" and "a~1b" distinct from nested path a -> b
+  assert.throws(
+    () => compare({ "a/b": 1 }, { "a/b": 2 }),
+    (e) => e instanceof Difference && e.path === "$/a~1b",
+  )
+  assert.throws(
+    () => compare({ "a~1b": 1 }, { "a~1b": 2 }),
+    (e) => e instanceof Difference && e.path === "$/a~01b",
+  )
+  // Missing key on a multi-key object reports only the missing entry, not unrelated siblings
+  assert.throws(
+    () => compare({ keep: 1, other: 2, missing: 3 }, { keep: 1, other: 2 }),
+    (e) =>
+      e instanceof Difference &&
+      e.path === "$/missing" &&
+      JSON.stringify(e.expected) === '{"missing":3}' &&
+      JSON.stringify(e.actual) === "{}",
+  )
+  // Array length mismatch reports /length
+  assert.throws(
+    () => compare([1, 2, 3], [1, 2]),
+    (e) => e instanceof Difference && e.path === "$/length" && e.expected === 3 && e.actual === 2,
+  )
+})
+
+test("verifyCoverageReport derives gaps and xfails from scenarios and catches lost capabilities on darwin and linux", () => {
+  const mkReport = (results) => {
+    const summary = {}
+    for (const r of results) summary[r.status] = (summary[r.status] || 0) + 1
+    return { format: 1, summary, results }
+  }
+  for (const [platform, adapters] of [
+    ["darwin", ["rust", "javascript", "swift"]],
+    ["linux", ["rust", "javascript"]],
+  ]) {
+    // Valid report with declared xfail and expected capability gaps
+    const valid = mkReport([
+      ...adapters.map((a) => ({
+        id: "wide-numbers",
+        adapters: [a],
+        status: a === "javascript" ? "unsupported" : "passed",
+        reason: a === "javascript" ? "numeric64@1" : undefined,
+      })),
+      ...adapters.map((a) => ({
+        id: "concurrent-list",
+        adapters: [a],
+        status: a === "javascript" ? "expected-failure" : "passed",
+      })),
+    ])
+    verifyCoverageReport(valid, { platform })
+
+    // Lost capability (JS dropping binary@1) fails immediately
+    assert.throws(
+      () =>
+        verifyCoverageReport(
+          mkReport(
+            adapters.map((a) => ({
+              id: "portable-values",
+              adapters: [a],
+              status: a === "javascript" ? "unsupported" : "passed",
+              reason: a === "javascript" ? "binary@1" : undefined,
+            })),
+          ),
+          { platform },
+        ),
+      /unexplained missing capability binary@1/,
+    )
+    // Unsupported disjoint schedule fails on BOTH platforms (using JS numeric64@1)
+    assert.throws(
+      () =>
+        verifyCoverageReport(
+          mkReport(
+            adapters.flatMap((x) =>
+              adapters.map((y) => ({
+                id: "disjoint-42",
+                adapters: [x, y],
+                status: x === "javascript" ? "unsupported" : "passed",
+                reason: x === "javascript" ? "numeric64@1" : undefined,
+              })),
+            ),
+          ),
+          { platform },
+        ),
+      /disjoint schedule must not be unsupported/,
+    )
+    // Unsupported disjoint profiled schedule (disjoint-seq-42) also fails
+    assert.throws(
+      () =>
+        verifyCoverageReport(
+          mkReport(
+            adapters.map((a) => ({
+              id: "disjoint-seq-42",
+              adapters: [a],
+              status: a === "javascript" ? "unsupported" : "passed",
+              reason: a === "javascript" ? "numeric64@1" : undefined,
+            })),
+          ),
+          { platform },
+        ),
+      /disjoint schedule must not be unsupported/,
+    )
+    // Generated schedule reporting an unrequired capability (numeric64@1 on generated-42) fails
+    assert.throws(
+      () =>
+        verifyCoverageReport(
+          mkReport(
+            adapters.flatMap((x) =>
+              adapters.map((y) => ({
+                id: "generated-42",
+                adapters: [x, y],
+                status: x === "javascript" ? "unsupported" : "passed",
+                reason: x === "javascript" ? "numeric64@1" : undefined,
+              })),
+            ),
+          ),
+          { platform },
+        ),
+      /not required by generated-42/,
+    )
+    // Unrecognized scenario ID fails even when every adapter reports passed
+    assert.throws(
+      () =>
+        verifyCoverageReport(
+          mkReport(
+            adapters.map((a) => ({
+              id: "unknown-passing-id",
+              adapters: [a],
+              status: "passed",
+            })),
+          ),
+          { platform },
+        ),
+      /unrecognized scenario ID/,
+    )
+    // Unrecognized scenario ID reporting unsupported fails instead of bypassing requirement checks
+    assert.throws(
+      () =>
+        verifyCoverageReport(
+          mkReport(
+            adapters.map((a) => ({
+              id: "unknown-scenario-id",
+              adapters: [a],
+              status: a === "javascript" ? "unsupported" : "passed",
+              reason: a === "javascript" ? "numeric64@1" : undefined,
+            })),
+          ),
+          { platform },
+        ),
+      /unrecognized scenario ID/,
+    )
+    // Undeclared expected-failure fails immediately
+    assert.throws(
+      () =>
+        verifyCoverageReport(
+          mkReport(
+            adapters.map((a) => ({
+              id: "map-lifecycle",
+              adapters: [a],
+              status: a === "javascript" ? "expected-failure" : "passed",
+            })),
+          ),
+          { platform },
+        ),
+      /unexpected expected-failure/,
+    )
+  }
+})
+
+test(
+  "fixtures run --oracle attributes fresh save and changes rejections to their exact export operations",
+  { skip: !existsSync(root + read(root + "versions.json").adapters.rust.command[0]) },
+  () => {
+    const dir = mkdtempSync(tmpdir() + "/automerge-fixture-export-err-")
+    const manifest = dir + "/manifest.json"
+    const rust = read(root + "versions.json").adapters.rust
+    const proxyPath = dir + "/err-proxy.cjs"
+    writeFileSync(
+      proxyPath,
+      `
+      const { spawn } = require("node:child_process")
+      const rl = require("node:readline")
+      const mode = process.argv[2]
+      const child = spawn(process.execPath, ["adapters/javascript/main.js"], { stdio: ["pipe", "pipe", "inherit"] })
+      const out = rl.createInterface({ input: child.stdout })
+      const queue = []
+      let resets = 0, savesA = 0, changesA = 0
+      out.on("line", line => {
+        const req = queue.shift()
+        const rep = JSON.parse(line)
+        if ("ok" in rep && resets >= 2 && req.doc === "a") {
+          if (req.op === "save" && ++savesA === 2 && mode === "reject-save") {
+            console.log(JSON.stringify({ error: "save failed" })); return
+          }
+          if (req.op === "changes" && ++changesA === 2 && mode === "reject-changes") {
+            console.log(JSON.stringify({ error: "changes failed" })); return
+          }
+        }
+        console.log(JSON.stringify(rep))
+      })
+      rl.createInterface({ input: process.stdin }).on("line", line => {
+        const req = JSON.parse(line)
+        if (req.op === "reset") { resets++; savesA = 0; changesA = 0 }
+        queue.push(req)
+        child.stdin.write(line + "\\n")
+      })
+      `,
+    )
+    writeFileSync(
+      manifest,
+      JSON.stringify({
+        protocol: 1,
+        adapters: {
+          rust,
+          rejSave: { command: [process.execPath, proxyPath, "reject-save"], version: "3.6.0" },
+          rejChanges: { command: [process.execPath, proxyPath, "reject-changes"], version: "3.6.0" },
+        },
+      }),
+    )
+    const run = (adapter) => {
+      const p = spawnSync(
+        process.execPath,
+        [root + "automerge-eval", "fixtures", "run", "--manifest", manifest, "--adapter", adapter, "--oracle", "rust", "--id", "atomic-02-null-bool", "--json"],
+        { encoding: "utf8" },
+      )
+      return { status: p.status, result: JSON.parse(p.stdout).results[0] }
+    }
+    const rSave = run("rejSave")
+    assert.equal(rSave.status, 1)
+    assert.equal(rSave.result.operation.op, "oracle-verify-fresh-save")
+    assert.equal(rSave.result.step, undefined)
+
+    const rCh = run("rejChanges")
+    assert.equal(rCh.status, 1)
+    assert.equal(rCh.result.operation.op, "oracle-verify-fresh-changes-export")
+    assert.equal(rCh.result.step, undefined)
   },
 )
