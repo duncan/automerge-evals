@@ -1,0 +1,33 @@
+# Write a portable evaluation
+
+Start with a small observable question. For example, can closing and reopening a document lose the identity of a text object even if the spelling survives?
+
+```json
+{
+  "format": 1,
+  "id": "title-reload",
+  "description": "Reopen a collaborative title and retain its object ID and change graph.",
+  "category": "persistence",
+  "source": "Original round-trip property",
+  "basis": "invariant",
+  "requires": ["core@1","text@1","binary@1"],
+  "steps": [
+    {"op":"create","doc":"a","actor":"aa"},
+    {"op":"edit","doc":"a","do":[["put",["title"],{"text":"Notes"}]]},
+    {"op":"check","doc":"a","as":"before","expect":{"state":{"title":{"text":"Notes"}}}},
+    {"op":"save","doc":"a","as":"file"},
+    {"op":"load","doc":"b","actor":"bb","data":"file"},
+    {"op":"check","doc":"b","as":"after","same":"before"}
+  ]
+}
+```
+
+Save under `scenarios/<category>/<id>.json`. Keep the ID stable. Use one operation per line when short. Run `./automerge-eval validate`, then `./automerge-eval replay PATH`. Use the [protocol](protocol.md) for wire and scenario fields.
+
+Choose a basis deliberately. Cite the applicable public contract for specified behavior. Explain why an invariant should hold. Name the release or link a revision for reference behavior. For ports, cite the upstream file and function, add an issue URL if known, check the license and preserve notices. The scenario defaults apply to every assertion unless overridden with `basis` and `source` on a check. Split different bases into separate checks. Prefer assertions against literal typed state plus a relational check over comparing two potentially empty outcomes.
+
+Use the smallest capability set covering the **whole** schedule. Include queue@1 for buffered delivery, conflicts@1 whenever a check needs hidden values, and numeric64@1 for out-of-profile numbers. One edit groups one transaction. Never reuse an actor across handles. Name checkpoints before referring to them. Use `same` for identical histories, including imports, and `expect` for selected fields. Include meaningful assertions after a return trip or further edit.
+
+A `skip` reason explicitly defers a case. Use `xfail` for a known semantic difference only, for example `{"javascript":{"path":"after/state/title/text","reason":"issue URL and observed difference"}}` keyed by adapter or `rust->javascript`. Use the exact path reported by a failing run. An unexpected pass fails review. Never mask a crash. Record unresolved questions in the roadmap. A seed is metadata for replay, which executes the stored steps exactly.
+
+To designate a single-writer fixture, add `"fixture":"a"` naming a final document and require both binary@1 and changes@1. Follow [the fixture review process](../CONTRIBUTING.md). Use fixtures sparingly for complex histories and typed edge cases.

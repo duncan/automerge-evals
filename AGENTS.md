@@ -1,0 +1,9 @@
+# Working on automerge-evals
+
+The project explores whether portable executable contracts can make independently built Automerge implementations practical. It should remain useful for upstream regressions and version reviews regardless of future Swift work. Keep it independent and avoid claims of official endorsement.
+
+* Read README.md and docs/protocol.md. The runner owns names, scheduling, assertions and reports. Adapters alone import Automerge. Keep JSON Lines diagnostics on stderr. Add capabilities for partial APIs and never count unsupported cases as passing.
+* Preserve the distinction between specified behavior, independent invariants and pinned observations. Cite exact revisions and original test names for ports. Check licenses and retain NOTICE. Prefer minimal scenarios that exercise realistic post-import writes. Never relax assertions or mark cases skipped to get green tests.
+* Fix actor IDs, commit time and transaction boundaries. Use scalar indices without normalization. Compare imported histories including hashes and dependency sets. Do not require fresh file bytes to match. Record seeds and retain replayable JSON for new failures.
+* Install with npm ci at the root and in adapters/javascript. Run npm run build, npm test, ./automerge-eval validate, run --all, interop --all, fixtures verify, fixtures run --all and generate --seed 42 --count 10 using the same executable. See .github/workflows/evaluate.yml for the coverage guard. For a single case use replay PATH or run --id ID. Report which checks actually ran.
+* Normal execution must never rewrite fixtures. Follow CONTRIBUTING.md for explicit, reviewable reference changes. Update manifest provenance and exact lockfiles together. Compare before and after reports before deliberate regeneration. Keep schema, protocol, examples and negative tests in sync.
