@@ -44,7 +44,10 @@ function knownGap({ adapters, id, reason, status }) {
     return swiftConflictCases.has(id) || /^generated-\d+$/.test(id)
   if (adapters.join() !== "javascript") return false
   return (
-    ((id === "wide-numbers" || id === "upstream-exemplar" || id === "numeric64-extrema") &&
+    ((id === "wide-numbers" ||
+      id === "upstream-exemplar" ||
+      id === "numeric64-extrema" ||
+      id === "atomic-06-numeric64") &&
       reason === "numeric64@1") ||
     (id === "list-text-id" && reason === "list-text@1")
   )

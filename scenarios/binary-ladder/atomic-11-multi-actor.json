@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "id": "atomic-11-multi-actor",
+  "category": "binary-ladder",
+  "source": "Original automerge-evals binary ladder, v1 (rung 11: multi-actor table sorting, deps, seq and Lamport clock advancement)",
+  "description": "Three actors authoring a diamond merge and follow-up commit isolate sorted actor tables, change dependency columns, sequence numbers and maxOp clocks.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "binary@1",
+    "changes@1"
+  ],
+  "fixture": "c",
+  "steps": [
+    {"op": "create", "doc": "b", "actor": "bb"},
+    {"op": "edit", "doc": "b", "do": [["put", ["root"], {"int": "1"}]]},
+    {"op": "fork", "doc": "a", "from": "b", "actor": "aa"},
+    {"op": "edit", "doc": "b", "do": [["put", ["fromB"], {"str": "b1"}]]},
+    {"op": "edit", "doc": "a", "do": [["put", ["fromA"], {"str": "a1"}]]},
+    {"op": "fork", "doc": "c", "from": "a", "actor": "cc"},
+    {"op": "merge", "doc": "c", "from": "b"},
+    {"op": "edit", "doc": "c", "do": [["put", ["joined"], {"bool": true}]]},
+    {"op": "check", "doc": "c", "as": "before", "expect": {"state": {"root": {"int": "1"}, "fromB": {"str": "b1"}, "fromA": {"str": "a1"}, "joined": {"bool": true}}, "headCount": 1, "changeCount": 4}},
+    {"op": "save", "doc": "c", "as": "docBytes"},
+    {"op": "load", "doc": "d", "actor": "dd", "data": "docBytes"},
+    {"op": "check", "doc": "d", "as": "afterDoc", "same": "before"},
+    {"op": "changes", "doc": "c", "as": "batch", "count": 4},
+    {"op": "create", "doc": "e", "actor": "ee"},
+    {"op": "apply", "doc": "e", "data": "batch"},
+    {"op": "check", "doc": "e", "as": "afterChanges", "same": "before"}
+  ]
+}

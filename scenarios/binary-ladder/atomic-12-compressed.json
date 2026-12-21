@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "id": "atomic-12-compressed",
+  "category": "binary-ladder",
+  "source": "Original automerge-evals binary ladder, v1 (rung 12: deflate-compressed document chunk above 256-byte threshold)",
+  "description": "A >500-byte text document isolates deflate-compressed columnar document encoding and large change payloads.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "text@1",
+    "binary@1",
+    "changes@1"
+  ],
+  "fixture": "a",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["body"], {"text": "Line 01: Automerge columnar compression activates above 256 bytes.\nLine 02: Repeated structure exercises raw deflate decoding cleanly.\nLine 03: Automerge columnar compression activates above 256 bytes.\nLine 04: Repeated structure exercises raw deflate decoding cleanly.\nLine 05: Automerge columnar compression activates above 256 bytes.\nLine 06: Repeated structure exercises raw deflate decoding cleanly.\nLine 07: Automerge columnar compression activates above 256 bytes.\nLine 08: Repeated structure exercises raw deflate decoding cleanly.\n"}]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"body": {"text": "Line 01: Automerge columnar compression activates above 256 bytes.\nLine 02: Repeated structure exercises raw deflate decoding cleanly.\nLine 03: Automerge columnar compression activates above 256 bytes.\nLine 04: Repeated structure exercises raw deflate decoding cleanly.\nLine 05: Automerge columnar compression activates above 256 bytes.\nLine 06: Repeated structure exercises raw deflate decoding cleanly.\nLine 07: Automerge columnar compression activates above 256 bytes.\nLine 08: Repeated structure exercises raw deflate decoding cleanly.\n"}}, "objects": {"/body": "1@aa"}, "changeCount": 1}},
+    {"op": "save", "doc": "a", "as": "docBytes"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "docBytes"},
+    {"op": "check", "doc": "b", "as": "afterDoc", "same": "before"},
+    {"op": "changes", "doc": "a", "as": "batch", "count": 1},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "apply", "doc": "c", "data": "batch"},
+    {"op": "check", "doc": "c", "as": "afterChanges", "same": "before"}
+  ]
+}

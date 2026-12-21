@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "id": "atomic-04-str-bytes",
+  "category": "binary-ladder",
+  "source": "Original automerge-evals binary ladder, v1 (rung 4: UTF-8 scalar string and raw bytes columns)",
+  "description": "Empty, ASCII and multi-byte UTF-8 scalar strings alongside empty and raw binary byte payloads survive document and change encoding.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "binary@1",
+    "changes@1"
+  ],
+  "fixture": "a",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["emptyStr"], {"str": ""}], ["put", ["ascii"], {"str": "hello"}], ["put", ["emoji"], {"str": "a💡é"}], ["put", ["emptyBytes"], {"bytes": ""}], ["put", ["raw"], {"bytes": "00ff856f4a83"}]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"emptyStr": {"str": ""}, "ascii": {"str": "hello"}, "emoji": {"str": "a💡é"}, "emptyBytes": {"bytes": ""}, "raw": {"bytes": "00ff856f4a83"}}, "changeCount": 1}},
+    {"op": "save", "doc": "a", "as": "docBytes"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "docBytes"},
+    {"op": "check", "doc": "b", "as": "afterDoc", "same": "before"},
+    {"op": "changes", "doc": "a", "as": "batch", "count": 1},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "apply", "doc": "c", "data": "batch"},
+    {"op": "check", "doc": "c", "as": "afterChanges", "same": "before"}
+  ]
+}

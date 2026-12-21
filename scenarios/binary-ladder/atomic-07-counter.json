@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "id": "atomic-07-counter",
+  "category": "binary-ladder",
+  "source": "Original automerge-evals binary ladder, v1 (rung 7: counter initial value, inc delta and pred columns)",
+  "description": "Counter creation followed by positive and negative increments isolates counter value, increment action and predecessor columns.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "counter@1",
+    "binary@1",
+    "changes@1"
+  ],
+  "fixture": "a",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["n"], {"counter": "10"}]]},
+    {"op": "edit", "doc": "a", "do": [["inc", ["n"], "5"], ["inc", ["n"], "-3"]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"n": {"counter": "12"}}, "changeCount": 2}},
+    {"op": "save", "doc": "a", "as": "docBytes"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "docBytes"},
+    {"op": "check", "doc": "b", "as": "afterDoc", "same": "before"},
+    {"op": "changes", "doc": "a", "as": "batch", "count": 2},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "apply", "doc": "c", "data": "batch"},
+    {"op": "check", "doc": "c", "as": "afterChanges", "same": "before"}
+  ]
+}

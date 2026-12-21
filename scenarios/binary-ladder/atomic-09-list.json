@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "id": "atomic-09-list",
+  "category": "binary-ladder",
+  "source": "Original automerge-evals binary ladder, v1 (rung 9: makeList, RGA elemId, insert, replacement and deletion columns)",
+  "description": "List creation, mid-list insertion, element replacement and deletion isolate RGA element ID and insert flag columns.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "list@1",
+    "binary@1",
+    "changes@1"
+  ],
+  "fixture": "a",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"str": "a"}], ["insert", ["l", 1], {"str": "c"}], ["insert", ["l", 1], {"str": "b"}]]},
+    {"op": "edit", "doc": "a", "do": [["put", ["l", 1], {"str": "B"}], ["del", ["l", 0]]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"l": {"list": [{"str": "B"}, {"str": "c"}]}}, "objects": {"/l": "1@aa"}, "changeCount": 2}},
+    {"op": "save", "doc": "a", "as": "docBytes"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "docBytes"},
+    {"op": "check", "doc": "b", "as": "afterDoc", "same": "before"},
+    {"op": "changes", "doc": "a", "as": "batch", "count": 2},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "apply", "doc": "c", "data": "batch"},
+    {"op": "check", "doc": "c", "as": "afterChanges", "same": "before"}
+  ]
+}

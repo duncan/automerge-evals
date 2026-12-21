@@ -74,7 +74,7 @@ Omit the directory to run the full matrix for your platform after building the a
 
 ## Current scope
 
-[68 hand-authored scenarios](scenarios) include [upstream regression and interoperability cases](docs/upstream-candidates.md), scalar-index Unicode edits, offline Markdown collaboration, duplicate and reordered delivery, static upstream binary fixtures, a rejected unknown chunk and a release-sensitive dependency chain. [Local results](docs/results.md) cover all nine pairings, four committed fixtures, 100 seeds and a previous JS release.
+[80 hand-authored scenarios](scenarios) include [upstream regression and interoperability cases](docs/upstream-candidates.md), a [12-rung atomic binary ladder](docs/binary-ladder.md), scalar-index Unicode edits, offline Markdown collaboration, duplicate and reordered delivery, static upstream binary fixtures, a rejected unknown chunk and a release-sensitive dependency chain. [Local results](docs/results.md) cover all nine pairings, committed fixtures, 100 seeds and a previous JS release.
 
 [The pins](versions.json) include native Rust 0.13.0 and JavaScript 3.6.0 via its public API. These two use the same Rust core source. JavaScript lacks two capabilities in this harness, full numeric fidelity and text object identity directly inside a list. The macOS [Swift adapter](adapters/swift/README.md) uses unmodified upstream Automerge Swift 0.7.2. Its public API exposes conflict values without the scalar operation IDs required by `conflicts@1`. Cursors, rich text, patches, streaming incremental files, network sync, experimental extensions and performance measurement are [future work](docs/roadmap.md).
 

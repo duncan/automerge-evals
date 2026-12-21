@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "id": "atomic-10-text",
+  "category": "binary-ladder",
+  "source": "Original automerge-evals binary ladder, v1 (rung 10: makeText and Unicode scalar splice columns)",
+  "description": "Collaborative text creation with multi-byte Unicode scalar insertion and deletion isolates makeText and character-run encoding.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "text@1",
+    "binary@1",
+    "changes@1"
+  ],
+  "fixture": "a",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "a💡b"}]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 1, 1, "é🇬🇧"]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"t": {"text": "aé🇬🇧b"}}, "objects": {"/t": "1@aa"}, "changeCount": 2}},
+    {"op": "save", "doc": "a", "as": "docBytes"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "docBytes"},
+    {"op": "check", "doc": "b", "as": "afterDoc", "same": "before"},
+    {"op": "changes", "doc": "a", "as": "batch", "count": 2},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "apply", "doc": "c", "data": "batch"},
+    {"op": "check", "doc": "c", "as": "afterChanges", "same": "before"}
+  ]
+}

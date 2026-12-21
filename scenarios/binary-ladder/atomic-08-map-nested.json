@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "id": "atomic-08-map-nested",
+  "category": "binary-ladder",
+  "source": "Original automerge-evals binary ladder, v1 (rung 8: nested makeMap, objActor/objCtr and del/succ columns)",
+  "description": "Nested map creation, overwrite and key deletion isolate non-root object ID columns and successor/predecessor deletion encoding.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "binary@1",
+    "changes@1"
+  ],
+  "fixture": "a",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["m"], {"map": {}}], ["put", ["m", "keep"], {"int": "1"}], ["put", ["m", "drop"], {"str": "gone"}]]},
+    {"op": "edit", "doc": "a", "do": [["put", ["m", "keep"], {"int": "2"}], ["del", ["m", "drop"]]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"m": {"map": {"keep": {"int": "2"}}}}, "objects": {"/m": "1@aa"}, "changeCount": 2}},
+    {"op": "save", "doc": "a", "as": "docBytes"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "docBytes"},
+    {"op": "check", "doc": "b", "as": "afterDoc", "same": "before"},
+    {"op": "changes", "doc": "a", "as": "batch", "count": 2},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "apply", "doc": "c", "data": "batch"},
+    {"op": "check", "doc": "c", "as": "afterChanges", "same": "before"}
+  ]
+}

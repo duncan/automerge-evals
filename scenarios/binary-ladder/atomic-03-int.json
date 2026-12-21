@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "id": "atomic-03-int",
+  "category": "binary-ladder",
+  "source": "Original automerge-evals binary ladder, v1 (rung 3: signed LEB128 integer encoding)",
+  "description": "Signed integers spanning 1-byte and multi-byte SLEB128 boundaries survive document and change encoding.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "binary@1",
+    "changes@1"
+  ],
+  "fixture": "a",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["zero"], {"int": "0"}], ["put", ["one"], {"int": "1"}], ["put", ["negOne"], {"int": "-1"}], ["put", ["p63"], {"int": "63"}], ["put", ["p64"], {"int": "64"}], ["put", ["n64"], {"int": "-64"}], ["put", ["n65"], {"int": "-65"}], ["put", ["p127"], {"int": "127"}], ["put", ["n128"], {"int": "-128"}], ["put", ["bigPos"], {"int": "1000000"}], ["put", ["bigNeg"], {"int": "-1000000"}]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"zero": {"int": "0"}, "one": {"int": "1"}, "negOne": {"int": "-1"}, "p63": {"int": "63"}, "p64": {"int": "64"}, "n64": {"int": "-64"}, "n65": {"int": "-65"}, "p127": {"int": "127"}, "n128": {"int": "-128"}, "bigPos": {"int": "1000000"}, "bigNeg": {"int": "-1000000"}}, "changeCount": 1}},
+    {"op": "save", "doc": "a", "as": "docBytes"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "docBytes"},
+    {"op": "check", "doc": "b", "as": "afterDoc", "same": "before"},
+    {"op": "changes", "doc": "a", "as": "batch", "count": 1},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "apply", "doc": "c", "data": "batch"},
+    {"op": "check", "doc": "c", "as": "afterChanges", "same": "before"}
+  ]
+}

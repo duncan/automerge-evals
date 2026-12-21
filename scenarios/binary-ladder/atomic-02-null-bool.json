@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "id": "atomic-02-null-bool",
+  "category": "binary-ladder",
+  "source": "Original automerge-evals binary ladder, v1 (rung 2: null and boolean value tags)",
+  "description": "Single-change root map with null, false and true isolates actor table, key string and boolean/null value columns.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "binary@1",
+    "changes@1"
+  ],
+  "fixture": "a",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["n"], {"null": null}], ["put", ["f"], {"bool": false}], ["put", ["t"], {"bool": true}]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"n": {"null": null}, "f": {"bool": false}, "t": {"bool": true}}, "changeCount": 1}},
+    {"op": "save", "doc": "a", "as": "docBytes"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "docBytes"},
+    {"op": "check", "doc": "b", "as": "afterDoc", "same": "before"},
+    {"op": "changes", "doc": "a", "as": "batch", "count": 1},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "apply", "doc": "c", "data": "batch"},
+    {"op": "check", "doc": "c", "as": "afterChanges", "same": "before"}
+  ]
+}

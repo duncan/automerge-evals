@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "id": "atomic-06-numeric64",
+  "category": "binary-ladder",
+  "source": "Original automerge-evals binary ladder, v1 (rung 6: ULEB128 uint64, little-endian IEEE 754 f64 and 64-bit signed int limits)",
+  "description": "Unsigned 64-bit integers, IEEE 754 binary64 bit patterns and 64-bit signed integer limits survive document and change encoding.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "numeric64@1",
+    "binary@1",
+    "changes@1"
+  ],
+  "fixture": "a",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["uZero"], {"uint": "0"}], ["put", ["u128"], {"uint": "128"}], ["put", ["uMax"], {"uint": "18446744073709551615"}], ["put", ["iMin"], {"int": "-9223372036854775808"}], ["put", ["iMax"], {"int": "9223372036854775807"}], ["put", ["negZero"], {"f64": "8000000000000000"}], ["put", ["half"], {"f64": "3ff8000000000000"}], ["put", ["posInf"], {"f64": "7ff0000000000000"}], ["put", ["subnormal"], {"f64": "0000000000000001"}]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"uZero": {"uint": "0"}, "u128": {"uint": "128"}, "uMax": {"uint": "18446744073709551615"}, "iMin": {"int": "-9223372036854775808"}, "iMax": {"int": "9223372036854775807"}, "negZero": {"f64": "8000000000000000"}, "half": {"f64": "3ff8000000000000"}, "posInf": {"f64": "7ff0000000000000"}, "subnormal": {"f64": "0000000000000001"}}, "changeCount": 1}},
+    {"op": "save", "doc": "a", "as": "docBytes"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "docBytes"},
+    {"op": "check", "doc": "b", "as": "afterDoc", "same": "before"},
+    {"op": "changes", "doc": "a", "as": "batch", "count": 1},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "apply", "doc": "c", "data": "batch"},
+    {"op": "check", "doc": "c", "as": "afterChanges", "same": "before"}
+  ]
+}

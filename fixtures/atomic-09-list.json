@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "id": "atomic-09-list",
+  "reference": {
+    "command": [
+      "adapters/rust/target/debug/automerge-eval-rust"
+    ],
+    "package": "automerge",
+    "version": "0.13.0",
+    "tag": "rust/automerge-0.13.0",
+    "revision": "5d528e77734afda035495be74805fbf32004ee8f",
+    "source": "https://crates.io/crates/automerge/0.13.0"
+  },
+  "sourceHash": "18a7fc3625fd7f55659c0ad6da7b0ff3abb2614fa8fa48e2e0ae420aa143081e",
+  "payloadHash": "1069138806ec47a51bf789796b0fe835f4b660a182ee49f5c006e0242c8c2eff",
+  "payload": {
+    "document": "856f4a8359dffa0b00a0010101aa0167fa637ece1de53c35f30d0bdb23fdf3b8285beb4e565f61d79ad72ab1b0bb1a0701020302130323024003430256020e01040204110413081505210223063404420456045704800106810102830103020002017e040202007e00017f00020700010400000104010002030000017f0002027f7e7f016c0004050002017d02017e010201017f0204017f000416616242637f000201020002007e067f01",
+    "changes": [
+      "856f4a8308e32aee01430001aa01010000000a010402041104130615053402420456045703700200010300000103010002020000017d0002007f016c000301037f0203017f0003166163620400",
+      "856f4a8367fa637e01570108e32aee1eb98c62e446e3533ca298a7a39781ba667e95b490f3c5368bd270eb01aa02050000000b010202021102130334014203560357017002710273030200020102007e047e027e01037e160042020102007e047e"
+    ]
+  },
+  "observation": {
+    "conflicts": {},
+    "graph": {
+      "08e32aee1eb98c62e446e3533ca298a7a39781ba667e95b490f3c5368bd270eb": [],
+      "67fa637ece1de53c35f30d0bdb23fdf3b8285beb4e565f61d79ad72ab1b0bb1a": [
+        "08e32aee1eb98c62e446e3533ca298a7a39781ba667e95b490f3c5368bd270eb"
+      ]
+    },
+    "heads": [
+      "67fa637ece1de53c35f30d0bdb23fdf3b8285beb4e565f61d79ad72ab1b0bb1a"
+    ],
+    "objects": {
+      "/l": "1@aa"
+    },
+    "state": {
+      "l": {
+        "list": [
+          {
+            "str": "B"
+          },
+          {
+            "str": "c"
+          }
+        ]
+      }
+    }
+  }
+}

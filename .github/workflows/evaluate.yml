@@ -40,6 +40,7 @@ jobs:
       - run: ./automerge-eval interop --all --oracle rust
       - run: ./automerge-eval fixtures verify
       - run: ./automerge-eval fixtures run --all --json > reference.json
+      - run: ./automerge-eval fixtures run --all --oracle rust
       - run: ./automerge-eval generate --seed 42 --count 10 --json > random.json
       - run: ./automerge-eval generate --disjoint --seed 42 --count 10 --json > disjoint.json
       - run: ./automerge-eval generate --profile core --seed 42 --count 10 --oracle rust

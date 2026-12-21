@@ -771,3 +771,154 @@ test("JavaScript adapter preserves nested text vs str inside conflicted lists of
     js.stop()
   }
 })
+
+test(
+  "fixtures run --oracle rejects a candidate whose self-consistent encoder produces invalid bytes",
+  { skip: !existsSync(root + read(root + "versions.json").adapters.rust.command[0]) },
+  () => {
+    const dir = mkdtempSync(tmpdir() + "/automerge-fixture-oracle-")
+    const manifest = dir + "/manifest.json"
+    const rust = read(root + "versions.json").adapters.rust
+    // Bogus candidate decodes atomic-01-empty cleanly, tracks post-import state in memory,
+    // and encodes a bogus self-consistent hex payload ("deadbeef") on save/changes.
+    const h = "1".repeat(64)
+    const bogus = `
+      const rl=require("node:readline").createInterface({input:process.stdin})
+      const docs=new Map()
+      const empty=()=>({state:{},objects:{},conflicts:{},heads:[],graph:{}})
+      const post=()=>({state:{__post_import:{bool:true}},objects:{},conflicts:{},heads:["${h}"],graph:{"${h}":[]}})
+      rl.on("line",l=>{
+        const r=JSON.parse(l)
+        if(r.op==="hello") return console.log(JSON.stringify({ok:{version:"1",protocol:1,capabilities:["core@1","binary@1","changes@1"]}}))
+        if(r.op==="reset"){ docs.clear(); return console.log(JSON.stringify({ok:null})) }
+        if(r.op==="create"){ docs.set(r.doc,empty()); return console.log(JSON.stringify({ok:null})) }
+        if(r.op==="load"){ docs.set(r.doc,r.data==="deadbeef"?post():empty()); return console.log(JSON.stringify({ok:null})) }
+        if(r.op==="edit"){ docs.set(r.doc,post()); return console.log(JSON.stringify({ok:null})) }
+        if(r.op==="save"){ return console.log(JSON.stringify({ok:"deadbeef"})) }
+        if(r.op==="changes"){ const d=docs.get(r.doc); return console.log(JSON.stringify({ok:d.heads.length?["deadbeef"]:[]})) }
+        if(r.op==="apply"){ if(r.data.includes("deadbeef")) docs.set(r.doc,post()); return console.log(JSON.stringify({ok:null})) }
+        if(r.op==="inspect"){ return console.log(JSON.stringify({ok:docs.get(r.doc)})) }
+        console.log(JSON.stringify({ok:null}))
+      })`
+    writeFileSync(
+      manifest,
+      JSON.stringify({
+        protocol: 1,
+        adapters: {
+          rust,
+          bogus: { command: [process.execPath, "--input-type=commonjs", "-e", bogus], version: "1" },
+        },
+      }),
+    )
+    // Standalone passes because bogus decodes its own "deadbeef"
+    const solo = spawnSync(
+      process.execPath,
+      [root + "automerge-eval", "fixtures", "run", "--manifest", manifest, "--adapter", "bogus", "--id", "atomic-01-empty", "--json"],
+      { encoding: "utf8" },
+    )
+    assert.equal(solo.status, 0, solo.stderr)
+    assert.equal(JSON.parse(solo.stdout).summary.passed, 1)
+
+    // With --oracle rust, Rust rejects the bogus "deadbeef" bytes!
+    const withOracle = spawnSync(
+      process.execPath,
+      [root + "automerge-eval", "fixtures", "run", "--manifest", manifest, "--adapter", "bogus", "--oracle", "rust", "--id", "atomic-01-empty", "--json"],
+      { encoding: "utf8" },
+    )
+    assert.equal(withOracle.status, 1)
+    assert.equal(JSON.parse(withOracle.stdout).results[0].status, "failed")
+  },
+)
+
+test(
+  "fixtures run --oracle catches reversed or duplicated changes and reports fresh encoder operations",
+  { skip: !existsSync(root + read(root + "versions.json").adapters.rust.command[0]) },
+  () => {
+    const dir = mkdtempSync(tmpdir() + "/automerge-fixture-order-")
+    const manifest = dir + "/manifest.json"
+    const rust = read(root + "versions.json").adapters.rust
+    // Thin wrapper around the real JS adapter that injects one chosen export defect.
+    const proxyPath = dir + "/proxy.cjs"
+    writeFileSync(
+      proxyPath,
+      `
+      const { spawn } = require("node:child_process")
+      const rl = require("node:readline")
+      const mode = process.argv[2]
+      const child = spawn(process.execPath, ["adapters/javascript/main.js"], { stdio: ["pipe", "pipe", "inherit"] })
+      const out = rl.createInterface({ input: child.stdout })
+      const queue = []
+      let resets = 0, savesA = 0, changesA = 0
+      out.on("line", line => {
+        const req = queue.shift()
+        const rep = JSON.parse(line)
+        if ("ok" in rep) {
+          if (mode === "reverse" && req.op === "changes" && Array.isArray(rep.ok) && rep.ok.length > 1) {
+            rep.ok = [...rep.ok].reverse()
+          } else if (resets >= 2 && req.doc === "a") {
+            if (req.op === "save" && ++savesA === 2 && mode === "bad-fresh-doc") rep.ok = "deadbeef"
+            if (req.op === "changes" && ++changesA === 2) {
+              if (mode === "dup-fresh") rep.ok = [...rep.ok, rep.ok[0]]
+              if (mode === "bad-fresh-changes") rep.ok = ["deadbeef"]
+            }
+          }
+        }
+        console.log(JSON.stringify(rep))
+      })
+      rl.createInterface({ input: process.stdin }).on("line", line => {
+        const req = JSON.parse(line)
+        if (req.op === "reset") { resets++; savesA = 0; changesA = 0 }
+        queue.push(req)
+        child.stdin.write(line + "\\n")
+      })
+      `,
+    )
+    writeFileSync(
+      manifest,
+      JSON.stringify({
+        protocol: 1,
+        adapters: {
+          rust,
+          reversed: { command: [process.execPath, proxyPath, "reverse"], version: "3.6.0" },
+          dupFresh: { command: [process.execPath, proxyPath, "dup-fresh"], version: "3.6.0" },
+          badFreshDoc: { command: [process.execPath, proxyPath, "bad-fresh-doc"], version: "3.6.0" },
+          badFreshChanges: { command: [process.execPath, proxyPath, "bad-fresh-changes"], version: "3.6.0" },
+        },
+      }),
+    )
+    const run = (adapter, id) => {
+      const p = spawnSync(
+        process.execPath,
+        [root + "automerge-eval", "fixtures", "run", "--manifest", manifest, "--adapter", adapter, "--oracle", "rust", "--id", id, "--json"],
+        { encoding: "utf8" },
+      )
+      return { status: p.status, result: JSON.parse(p.stdout).results[0] }
+    }
+
+    const rev = run("reversed", "atomic-07-counter")
+    assert.equal(rev.status, 1)
+    assert.equal(rev.result.status, "failed")
+    assert.match(rev.result.path, /order\/0$/)
+    assert.equal(rev.result.operation.op, "oracle-verify-post-import-changes")
+    assert.equal(rev.result.step, undefined)
+
+    const dup = run("dupFresh", "atomic-02-null-bool")
+    assert.equal(dup.status, 1)
+    assert.equal(dup.result.status, "failed")
+    assert.equal(dup.result.path, "oracle/fresh/changes/count")
+    assert.equal(dup.result.operation.op, "oracle-verify-fresh-changes")
+    assert.equal(dup.result.step, undefined)
+
+    const badDoc = run("badFreshDoc", "atomic-02-null-bool")
+    assert.equal(badDoc.status, 1)
+    assert.equal(badDoc.result.status, "failed")
+    assert.equal(badDoc.result.operation.op, "oracle-verify-fresh-document")
+    assert.equal(badDoc.result.step, undefined)
+
+    const badCh = run("badFreshChanges", "atomic-02-null-bool")
+    assert.equal(badCh.status, 1)
+    assert.equal(badCh.result.status, "failed")
+    assert.equal(badCh.result.operation.op, "oracle-verify-fresh-changes")
+    assert.equal(badCh.result.step, undefined)
+  },
+)

@@ -7,6 +7,7 @@ import {
   generateFixture,
   verifyFixture,
   evaluateFixture,
+  evaluateFixtureWithOracle,
   verifyUpstreamManifest,
 } from "./fixtures.js"
 import { shrinkScenario } from "./shrink.js"
@@ -82,8 +83,14 @@ async function main() {
   if (!cmd || o.help) return console.log(help)
   if (o.disjoint && cmd !== "generate") throw Error("--disjoint requires generate")
   if (o.profile && cmd !== "generate") throw Error("--profile requires generate")
-  if (o.oracle && !["run", "interop", "replay", "generate", "shrink"].includes(cmd))
-    throw Error("--oracle requires run, interop, replay, generate or shrink")
+  if (
+    o.oracle &&
+    !(
+      ["run", "interop", "replay", "generate", "shrink"].includes(cmd) ||
+      (cmd === "fixtures" && arg === "run")
+    )
+  )
+    throw Error("--oracle requires run, interop, replay, generate, shrink or fixtures run")
   if (cmd === "compare") {
     const differences = diffReports(arg, other)
     console.log(JSON.stringify(differences, null, 2))
@@ -188,7 +195,9 @@ async function main() {
     if (o.oracle) needed.add(o.oracle)
     for (const name of needed) {
       if (!Object.hasOwn(refs, name)) throw Error("unknown adapter " + name)
-      pool.set(name, new Adapter(refs[name]))
+      const adapter = new Adapter(refs[name])
+      adapter.name = name
+      pool.set(name, adapter)
     }
     if (cmd === "shrink") {
       if (pairs.length !== 1) throw Error("shrink requires --adapter NAME or --pair WRITER,READER")
@@ -213,7 +222,7 @@ async function main() {
     for (const s of cases) {
       if (cmd === "generate" && o.out) save(s, o.out)
       let oracleResult
-      if (o.oracle) {
+      if (o.oracle && cmd !== "fixtures") {
         const oraclePair = matrix ? [o.oracle, o.oracle] : [o.oracle]
         oracleResult = await evaluate(s, oraclePair, pool)
       }
@@ -228,13 +237,18 @@ async function main() {
               ? generateFixture(ref, file)
               : arg === "verify"
                 ? verifyFixture(ref, file)
-                : evaluateFixture
+                : o.oracle
+                  ? evaluateFixtureWithOracle(pool.get(o.oracle))
+                  : evaluateFixture
         }
-        const r = await evaluateWithOracle(s, pair, pool, {
-          oracle: o.oracle,
-          oracleResult,
-          work,
-        })
+        const r =
+          cmd === "fixtures"
+            ? await evaluate(s, pair, pool, work)
+            : await evaluateWithOracle(s, pair, pool, {
+                oracle: o.oracle,
+                oracleResult,
+                work,
+              })
         const command =
           cmd === "generate"
             ? "generate --seed " +

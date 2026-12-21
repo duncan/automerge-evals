@@ -1,0 +1,61 @@
+{
+  "format": 1,
+  "id": "atomic-06-numeric64",
+  "reference": {
+    "command": [
+      "adapters/rust/target/debug/automerge-eval-rust"
+    ],
+    "package": "automerge",
+    "version": "0.13.0",
+    "tag": "rust/automerge-0.13.0",
+    "revision": "5d528e77734afda035495be74805fbf32004ee8f",
+    "source": "https://crates.io/crates/automerge/0.13.0"
+  },
+  "sourceHash": "e8c1defee30fac14406bb81b5aeac7fd8cfca24fd026aaa61cadcd3df38995bd",
+  "payloadHash": "069a9b7b296574836ecb64fa3076fa2967142e0bd805a41c089af82e250f6b92",
+  "payload": {
+    "document": "856f4a83bd7fac0a00ea010101aa0190ec1c5c4c8ab0634d4276ddbf28820d32a9232f6bc26c26b344e7ba29d68fa2060102030213022302400256020815392102230b34014202560e57418001027f007f017f097f007f007f07770468616c6604694d617804694d696e076e65675a65726f06706f73496e66097375626e6f726d616c047531323804754d617805755a65726f09007d077e7f02027c0179017e0909017f850102a4010385017d23a30113000000000000f83fffffffffffffffffff008080808080808080807f0000000000000080000000000000f07f01000000000000008001ffffffffffffffffff0100090000",
+    "changes": [
+      "856f4a8390ec1c5c019f010001aa010100000006153934014202560b574170027705755a65726f047531323804754d617804694d696e04694d6178076e65675a65726f0468616c6606706f73496e66097375626e6f726d616c0909017d1323a30102a401048501008001ffffffffffffffffff018080808080808080807fffffffffffffffffff000000000000000080000000000000f83f000000000000f07f01000000000000000900"
+    ]
+  },
+  "observation": {
+    "conflicts": {},
+    "graph": {
+      "90ec1c5c4c8ab0634d4276ddbf28820d32a9232f6bc26c26b344e7ba29d68fa2": []
+    },
+    "heads": [
+      "90ec1c5c4c8ab0634d4276ddbf28820d32a9232f6bc26c26b344e7ba29d68fa2"
+    ],
+    "objects": {},
+    "state": {
+      "half": {
+        "f64": "3ff8000000000000"
+      },
+      "iMax": {
+        "int": "9223372036854775807"
+      },
+      "iMin": {
+        "int": "-9223372036854775808"
+      },
+      "negZero": {
+        "f64": "8000000000000000"
+      },
+      "posInf": {
+        "f64": "7ff0000000000000"
+      },
+      "subnormal": {
+        "f64": "0000000000000001"
+      },
+      "u128": {
+        "uint": "128"
+      },
+      "uMax": {
+        "uint": "18446744073709551615"
+      },
+      "uZero": {
+        "uint": "0"
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "atomic-01-empty",
+  "category": "binary-ladder",
+  "source": "Original automerge-evals binary ladder, v1 (rung 1: chunk framing and empty document)",
+  "description": "Empty document with zero actors, zero changes and zero operations survives document and change encoding.",
+  "basis": "invariant",
+  "requires": [
+    "core@1",
+    "binary@1",
+    "changes@1"
+  ],
+  "fixture": "a",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {}, "objects": {}, "heads": [], "graph": {}}},
+    {"op": "save", "doc": "a", "as": "docBytes"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "docBytes"},
+    {"op": "check", "doc": "b", "as": "afterDoc", "same": "before"},
+    {"op": "changes", "doc": "a", "as": "batch", "count": 0},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "apply", "doc": "c", "data": "batch"},
+    {"op": "check", "doc": "c", "as": "afterChanges", "same": "before"}
+  ]
+}
