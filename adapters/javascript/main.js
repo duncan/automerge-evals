@@ -1,0 +1,110 @@
+import * as A from "@automerge/automerge"
+import { createInterface } from "node:readline"
+import { createRequire } from "node:module"
+
+const version = createRequire(import.meta.url)("./node_modules/@automerge/automerge/package.json").version
+const docs = new Map()
+const hex = data => Buffer.from(data).toString("hex")
+const bytes = data => Uint8Array.from(Buffer.from(data, "hex"))
+function integer(x) {
+  const n = Number(x)
+  if (!Number.isSafeInteger(n)) throw Error("unsafe integer")
+  return n
+}
+function unpack(v) {
+  const [[tag, x]] = Object.entries(v)
+  switch (tag) {
+    case "null": case "bool": case "text": return x
+    case "str": return new A.ImmutableString(x)
+    case "bytes": return bytes(x)
+    case "time": return new Date(integer(x))
+    case "counter": return new A.Counter(integer(x))
+    case "int": return new A.Int(integer(x))
+    case "list": return []
+    case "map": return {}
+    default: throw Error("unsupported value " + tag)
+  }
+}
+function mutate(root, [op, path, a, b, text]) {
+  const parent = path.slice(0, -1).reduce((o, k) => o[k], root)
+  const k = path.at(-1)
+  switch (op) {
+    case "put": parent[k] = unpack(a); break
+    case "insert": parent.insertAt(k, unpack(a)); break
+    case "inc": parent[k].increment(integer(a)); break
+    case "del":
+      if (Array.isArray(parent)) parent.deleteAt(k)
+      else delete parent[k]
+      break
+    case "splice": {
+      const scalars = Array.from(parent[k])
+      if (a + b > scalars.length) throw Error("splice outside text")
+      A.splice(root, path, scalars.slice(0, a).join("").length,
+        scalars.slice(a, a+b).join("").length, text)
+      break
+    }
+    default: throw Error("unknown mutation")
+  }
+}
+
+function inspect(doc) {
+  const objects = {}, conflicts = {}, graph = {}
+  function pack(v, path, visible, parent, key) {
+    if (v === null) return {null:null}
+    if (typeof v === "boolean") return {bool:v}
+    if (typeof v === "number") return {int:String(integer(v))}
+    if (A.isImmutableString(v)) return {str:v.toString()}
+    if (A.isCounter(v)) return {counter:String(integer(v.value))}
+    if (v instanceof Uint8Array) return {bytes:hex(v)}
+    if (v instanceof Date) return {time:String(v.getTime())}
+    if (typeof v === "string") {
+      if (visible) objects[path] = A.getObjectId(parent, key)
+      return {text:v}
+    }
+    if (visible && path) objects[path] = A.getObjectId(v)
+    function child(k) {
+      const ptr = path + "/" + String(k).replaceAll("~","~0").replaceAll("/","~1")
+      const all = visible && A.getConflicts(v,k)
+      if (all) conflicts[ptr] = Object.fromEntries(
+        Object.entries(all).map(([id,x]) => [id,pack(x,ptr,false)]))
+      return pack(v[k],ptr,visible,v,k)
+    }
+    if (Array.isArray(v)) return {list:v.map((_,i) => child(i))}
+    return {map:Object.fromEntries(Object.keys(v).map(k => [k,child(k)]))}
+  }
+  for (const change of A.getAllChanges(doc)) {
+    const {hash,deps} = A.decodeChange(change)
+    graph[hash] = deps.sort()
+  }
+  return {state:pack(doc,"",true).map, objects, conflicts, heads:A.getHeads(doc).sort(), graph}
+}
+
+function request(r) {
+  const {op,doc:name,actor} = r
+  let d = docs.get(name)
+  switch (op) {
+    case "hello": return {protocol:1,version,capabilities:[
+      "core@1","list@1","text@1","counter@1","binary@1","changes@1","history@1","conflicts@1","queue@1"]}
+    case "reset": docs.clear(); return null
+    case "create": d = A.init({actor}); break
+    case "fork": d = A.clone(docs.get(r.from),{actor}); break
+    case "load": d = A.load(bytes(r.data),{actor}); break
+    case "save": return hex(A.save(d))
+    case "edit": d = A.change(d,{time:0},root => {
+      for (const m of r.do) mutate(root,m)
+    }); break
+    case "merge": d = A.merge(d, docs.get(r.from)); break
+    case "changes": return A.getChangesSince(d,r.since).map(hex)
+    case "apply":
+      for (const c of r.data) [d] = A.applyChanges(d,[bytes(c)])
+      break
+    case "inspect": return inspect(r.at ? A.clone(A.view(d,r.at)) : d)
+    default: throw Error("unknown operation")
+  }
+  docs.set(name,d)
+  return null
+}
+for await (const line of createInterface({input:process.stdin})) {
+  try { console.log(JSON.stringify({ok:request(JSON.parse(line))})) }
+  catch (err) { console.log(JSON.stringify({error:String(err)})) }
+}
