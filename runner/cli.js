@@ -16,7 +16,7 @@ import { generate, PROFILES } from "../generators/random.js"
 const str = { type: "string" },
   bool = { type: "boolean" }
 const help = `automerge-eval list | validate | run | interop | replay FILE
-               generate --seed 42 --count 10 [--profile default|core|seq|history|rich|marks|spans] [--out DIR] [--disjoint]
+               generate --seed 42 --count 10 [--profile default|core|seq|history|rich|marks|spans|graphemes|cursors|elements] [--out DIR] [--disjoint]
                shrink FILE [--adapter NAME | --pair WRITER,READER] [--oracle NAME] [--out FILE]
                fixtures generate|verify|run
                compare BEFORE.json AFTER.json

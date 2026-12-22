@@ -16,6 +16,7 @@ import {
   Difference,
 } from "../runner/evaluate.js"
 import { read, root, validate, validateScenario } from "../runner/schema.js"
+import { Sequence } from "../generators/cursors.js"
 import { generate, PROFILES } from "../generators/random.js"
 import { shrinkScenario } from "../runner/shrink.js"
 import { verifyCoverageReport } from "./check-coverage.js"
@@ -192,13 +193,16 @@ test("seeds reproduce valid schedules", () => {
 })
 test("nearby seeds vary the first replica's schedule", () => {
   for (const profile of PROFILES) {
+    const rounds = ["cursors", "elements"].includes(profile)
     const lengths = new Map()
     for (let seed = 42; seed < 142; seed++) {
-      const edits = generate(seed, { profile }).steps.filter((s) => s.op === "edit" && s.doc === "a")
+      const { steps } = generate(seed, { profile })
+      // The cursor profiles make one cursor per round and spread the rounds over all replicas.
+      const edits = steps.filter((s) => (rounds ? s.op === "cursor" : s.op === "edit" && s.doc === "a"))
       lengths.set(edits.length, (lengths.get(edits.length) ?? 0) + 1)
     }
     // Each of the four lengths should appear about 25 times in 100 seeds.
-    assert.equal(lengths.size, 4, profile)
+    assert.equal(lengths.size, rounds ? 3 : 4, profile)
     for (const n of lengths.values()) assert.ok(n >= 10, profile + " " + [...lengths])
   }
 })
@@ -495,6 +499,43 @@ test("tiered generator profiles produce valid capability-gated schedules", () =>
         }
       }
     }
+  }
+})
+
+test("the cursor model orders concurrent text and resolves deleted anchors", () => {
+  const base = new Sequence()
+  for (const [i, c] of ["a", "d"].entries()) base.insert(i, c, i + 2, "aa")
+  const [left, right] = [base.clone(), base.clone()]
+  left.insert(1, "b", 4, "aa")
+  right.insert(1, "c", 4, "bb")
+  right.delete(0)
+  left.merge(right)
+  right.merge(left)
+  // Of two insertions with equal counters, the higher actor comes first.
+  for (const s of [left, right]) assert.equal(s.text(), "cbd")
+  assert.equal(base.text(), "ad")
+  assert.deepEqual(left.visible().map((e) => e.id), ["4@bb", "4@aa", "3@aa"])
+  assert.equal(left.position("2@aa"), 0)
+  assert.equal(left.position("3@aa"), 2)
+  left.delete(2)
+  assert.equal(left.position("3@aa"), 2)
+})
+
+test("cursor profiles predict current, past and deleted positions", () => {
+  for (const profile of ["cursors", "elements"]) {
+    const seen = new Set()
+    for (let seed = 0; seed < 20; seed++) {
+      const s = validateScenario(generate(seed, { profile }))
+      assert.equal(s.requires.includes("elements@1"), profile === "elements")
+      for (const step of s.steps) {
+        if (step.op === "cursor" || step.op === "position") seen.add(step.op + (step.at ? " past" : " now"))
+        if (step.op === "position" && step.expect === null) seen.add("missing element")
+        if (step.basis === "reference") seen.add("reference")
+      }
+    }
+    const want = ["cursor now", "cursor past", "position now", "position past", "reference"]
+    if (profile === "elements") want.push("missing element")
+    assert.deepEqual([...seen].sort(), want.sort(), profile)
   }
 })
 

@@ -4,6 +4,8 @@
 #
 # Usage: tests/random.sh SEED COUNT [OPTION...]
 # Options go to the generate command, for example --adapter javascript.
+# RANDOM_PROFILES replaces the list of profiles. The default leaves out graphemes, which Rust and
+# JavaScript fail because of automerge/automerge#1840.
 set -uo pipefail
 if [ $# -lt 2 ]; then
     echo "usage: tests/random.sh SEED COUNT [OPTION...]" >&2
@@ -16,9 +18,19 @@ shift 2
 status=0
 echo "Seeds from $seed, $count per profile, on $(uname -s)"
 echo
-for profile in default core seq history rich marks spans; do
+for profile in ${RANDOM_PROFILES:-default core seq history rich marks spans cursors elements}; do
     for keys in shared disjoint; do
-        options=(--profile "$profile" --seed "$seed" --count "$count" --oracle rust "$@")
+        options=(--profile "$profile" --seed "$seed" --count "$count" "$@")
+        case "$profile" in
+            cursors | elements)
+                # A model predicts every result, so test Rust too instead of using it as the oracle.
+                # These have no scalar keys, so both kinds of schedule are the same.
+                if [ "$keys" = disjoint ]; then continue; fi
+                ;;
+            # Rust has the bug that graphemes looks for, so it cannot judge those schedules.
+            graphemes) ;;
+            *) options+=(--oracle rust) ;;
+        esac
         if [ "$keys" = disjoint ]; then options+=(--disjoint); fi
         if log="$(./automerge-eval generate "${options[@]}")"; then
             echo "* $profile, $keys keys: \`${log##*$'\n'}\`"
