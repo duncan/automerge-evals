@@ -48,7 +48,7 @@ const kept = (name, o, ops, state) => good(name, change(o, ops), [head(o, ops)],
 
 // state: what an adapter reports, or undefined if the protocol cannot express it.
 // keeps: what must still be in a document that is loaded and saved.
-// note: how the reference implementation differs, for rules that it does not follow.
+// note: how the reference implementation differs, for rules that it does not follow. Link the upstream report, if any.
 // level: "must" or "should", as the draft words it. In the draft, only capitals are formal.
 export const RULES = [
   {
@@ -115,7 +115,7 @@ export const RULES = [
   {
     id: "unknown-action", section: "Action", level: "must",
     text: "Keep operations with unknown actions.",
-    note: "Automerge refuses the whole file, so it cannot carry an operation from a newer version.",
+    note: "Automerge refuses the whole file, so it cannot carry an operation from a newer version. Asked in [automerge-binary-format-spec#6](https://github.com/automerge/automerge-binary-format-spec/issues/6).",
     read: [kept("action 60", {}, [X, { key: "z", action: 60 }], undefined)],
   },
   {
@@ -201,7 +201,7 @@ export const RULES = [
   {
     id: "dependency-bounds", section: "Change Columns", level: "must",
     text: "Reject a dependency on a change that is not in the document.",
-    note: "Automerge panics. JavaScript and Swift report the panic as an error.",
+    note: "Automerge panics. JavaScript and Swift report the panic as an error. Two crash files in [automerge#1714](https://github.com/automerge/automerge/pull/1714) have the same cause.",
     read: [goodTwo, bad("a dependency on change 7 of 2", twoDocument([oneChange[0], { ...twoChanges[1], deps: [7] }]))],
     write: true,
   },
@@ -250,7 +250,7 @@ export const RULES = [
   {
     id: "invalid-utf8", section: "Value Metadata Column", level: "should",
     text: "Replace a string that is not valid UTF-8 with U+FFFD.",
-    note: "Automerge refuses the file. The draft itself doubts this rule.",
+    note: "Automerge refuses the file. The draft itself doubts this rule. Asked in [automerge-binary-format-spec#6](https://github.com/automerge/automerge-binary-format-spec/issues/6).",
     read: [good("the byte ff", change({}, [{ ...X, meta: 0x16, value: "ff" }]), undefined, { x: { str: "\ufffd" } })],
   },
   {
@@ -267,7 +267,7 @@ export const RULES = [
   {
     id: "unknown-column", section: "Unknown columns", level: "must",
     text: "Keep unknown columns.",
-    note: "Automerge drops the column but keeps the change's hash. It accepts a change with an unknown column, then saves a document that cannot be opened. It also drops unknown change columns when it saves a document.",
+    note: "Automerge drops the column but keeps the change's hash. It accepts a change with an unknown column, then saves a document that cannot be opened. It also drops unknown change columns when it saves a document. Reported in [automerge#1844](https://github.com/automerge/automerge/issues/1844).",
     read: [
       kept("an unknown column in a change", { extra: [[178, one(5)]] }, [X], x),
       good("an unknown operation column in a document", document({ extra: [[178, one(5)]], heads: [head({ extra: [[178, one(5)]] })] }), [head({ extra: [[178, one(5)]] })], x),
@@ -298,7 +298,7 @@ export const RULES = [
   {
     id: "operation-has-change", section: "Calculating predecessors", level: "must",
     text: "Reject an operation that belongs to no change.",
-    note: "Automerge shows the operation's value, although no change contains it.",
+    note: "Automerge shows the operation's value, although no change contains it. Reported in [automerge#1845](https://github.com/automerge/automerge/issues/1845).",
     read: [goodDocument, bad("an operation after the last change", document({}, oneChange, twoOps))],
     write: true,
   },

@@ -51,7 +51,7 @@ To compare another implementation, add it to a copy of [versions.json](../versio
 
 Differences:
 
-* `unknown-action` · Automerge refuses the whole file, so it cannot carry an operation from a newer version.
+* `unknown-action` · Automerge refuses the whole file, so it cannot carry an operation from a newer version. Asked in [automerge-binary-format-spec#6](https://github.com/automerge/automerge-binary-format-spec/issues/6).
   * action 60: rejects (every build)
 * `actor-order`
   * two actors out of order: accepts (Rust 0.12.0, JavaScript 3.5.0, Swift 0.7.2)
@@ -60,21 +60,21 @@ Differences:
   * a column both compressed and not in a document: accepts (every build)
 * `column-equal-length`
   * two actions for one operation in a document: accepts (Swift 0.7.2)
-* `dependency-bounds` · Automerge panics. JavaScript and Swift report the panic as an error.
+* `dependency-bounds` · Automerge panics. JavaScript and Swift report the panic as an error. Two crash files in [automerge#1714](https://github.com/automerge/automerge/pull/1714) have the same cause.
   * a dependency on change 7 of 2: panics (every build)
 * `operation-key`
   * no key in a document: panics (Swift 0.7.2)
 * `group-length`
   * one successor counted and none stored: panics (Swift 0.7.2)
-* `invalid-utf8` · Automerge refuses the file. The draft itself doubts this rule.
+* `invalid-utf8` · Automerge refuses the file. The draft itself doubts this rule. Asked in [automerge-binary-format-spec#6](https://github.com/automerge/automerge-binary-format-spec/issues/6).
   * the byte ff: rejects (every build)
-* `unknown-column` · Automerge drops the column but keeps the change's hash. It accepts a change with an unknown column, then saves a document that cannot be opened. It also drops unknown change columns when it saves a document.
+* `unknown-column` · Automerge drops the column but keeps the change's hash. It accepts a change with an unknown column, then saves a document that cannot be opened. It also drops unknown change columns when it saves a document. Reported in [automerge#1844](https://github.com/automerge/automerge/issues/1844).
   * an unknown column in a change: panics (Rust 0.13.0)
   * an unknown operation column in a document: rejects (every build)
   * an unknown change column in a document: drops it (every build)
   * an unknown column in a change: saves a damaged file (Rust 0.12.0, JavaScript 3.6.0, JavaScript 3.5.0)
   * an unknown column in a change: rejects (Swift 0.7.2)
-* `operation-has-change` · Automerge shows the operation's value, although no change contains it.
+* `operation-has-change` · Automerge shows the operation's value, although no change contains it. Reported in [automerge#1845](https://github.com/automerge/automerge/issues/1845).
   * an operation after the last change: accepts (every build)
 
 Rules:
