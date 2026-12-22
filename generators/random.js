@@ -1,4 +1,4 @@
-import { generateCursors } from "./cursors.js"
+import { CURSOR_PROFILES, generateCursors } from "./cursors.js"
 
 // Fixed 32-bit LCG. Its first draws barely differ between nearby seeds, so mix the seed first
 // (the MurmurHash3 finalizer, which maps distinct seeds to distinct states).
@@ -116,7 +116,7 @@ const CAPABILITIES = {
   graphemes: [...RICH, "marks", "spans"],
 }
 // A model in cursors.js predicts every result of these. They write no scalar keys.
-export const MODELLED = ["cursors", "elements"]
+export const MODELLED = Object.keys(CURSOR_PROFILES)
 export const PROFILES = [...Object.keys(CAPABILITIES), ...MODELLED]
 
 export function generate(seed, { disjoint = false, profile = "rich" } = {}) {
@@ -131,7 +131,7 @@ export function generate(seed, { disjoint = false, profile = "rich" } = {}) {
       description: "Generated " + profile + " schedule (seed " + seed + ")",
       source: "generators/cursors.js v1 (" + profile + ")",
       basis: "invariant",
-      ...generateCursors(pick, { elements: profile === "elements" }),
+      ...generateCursors(pick, profile),
     }
   }
   const capabilities = [...CAPABILITIES[profile], ...(disjoint ? [] : ["conflicts"])]

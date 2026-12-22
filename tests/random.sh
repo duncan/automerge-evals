@@ -18,11 +18,11 @@ shift 2
 status=0
 echo "Seeds from $seed, $count per profile, on $(uname -s)"
 echo
-for profile in ${RANDOM_PROFILES:-core seq history rich marks spans cursors elements}; do
+for profile in ${RANDOM_PROFILES:-core seq history rich marks spans cursors elements blocks transfer}; do
     for keys in shared disjoint; do
         options=(--profile "$profile" --seed "$seed" --count "$count" "$@")
         case "$profile" in
-            cursors | elements)
+            cursors | elements | blocks | transfer)
                 # A model predicts every result, so test Rust too instead of using it as the oracle.
                 # These have no scalar keys, so both kinds of schedule are the same.
                 if [ "$keys" = disjoint ]; then continue; fi

@@ -56,10 +56,26 @@ export class Sequence {
 }
 
 const GLYPHS = ["x", "é", "→", "🍉", "e\u0301", "🇬🇧", "👩‍💻"]
+// How a block marker reads in the text.
+const MARKER = "\ufffc"
 const TEXT = ["line"]
 const LIST = ["items"]
 
-export function generateCursors(pick, { elements }) {
+// Each profile edits a text and resolves cursors in it, and adds one thing to that.
+export const CURSOR_PROFILES = {
+  cursors: {},
+  // A list, and lookups by element ID.
+  elements: { elements: true },
+  // Blocks that split and join the text.
+  blocks: { blocks: true },
+  // Two implementations that exchange their changes and cursors.
+  transfer: { transfer: true },
+}
+
+export function generateCursors(pick, profile) {
+  const { elements = false, blocks = false, transfer = false } = CURSOR_PROFILES[profile]
+  // automerge-swift 0.7.2 runs only the first profile, which avoids two old bugs.
+  const old = profile === "cursors"
   const steps = []
   const replicas = new Map()
   const cursors = []
@@ -87,7 +103,23 @@ export function generateCursors(pick, { elements }) {
     r.max += count
     return path === LIST ? ["del", [...LIST, index]] : ["splice", TEXT, index, count, ""]
   }
+  function split(r, index) {
+    r.text.insert(index, MARKER, ++r.max, r.actor)
+    r.max++ // the type of the block
+    const type = pick(["paragraph", "heading"])
+    r.text.visible()[index].block = { type: { str: type } }
+    return ["splitBlock", TEXT, index, { type: { str: type } }]
+  }
+  function join(r) {
+    const index = pick([...r.text.visible().entries()].filter(([, e]) => e.block))[0]
+    remove(r, TEXT, index, 1)
+    return ["joinBlock", TEXT, index]
+  }
   function randomEdit(r) {
+    if (blocks && pick([true, false, false])) {
+      const visible = r.text.visible()
+      return visible.some((e) => e.block) && pick([true, false]) ? join(r) : split(r, upTo(visible.length))
+    }
     const path = pick(elements ? [TEXT, TEXT, LIST] : [TEXT])
     const length = sequence(r, path).visible().length
     if (length && pick([true, true, false])) {
@@ -96,12 +128,24 @@ export function generateCursors(pick, { elements }) {
     }
     return insert(r, path, upTo(length), path === LIST ? "item" + ++names : pick(GLYPHS) + pick(["", r.actor[0]]))
   }
+  // The text between block markers, and the markers themselves.
+  function spans(text) {
+    const out = []
+    for (const { value, block } of text.visible()) {
+      if (block) out.push({ block })
+      else if (out.at(-1)?.text) out.at(-1).text += value
+      else out.push({ text: value })
+    }
+    return out
+  }
   function check(doc) {
     const r = replicas.get(doc)
     const as = name("check")
     const state = { line: { text: r.text.text() } }
     if (elements) state.items = { list: r.list.visible().map((e) => ({ str: e.value })) }
-    add("check", doc, { as, expect: { state } })
+    const expect = { state }
+    if (blocks && r.text.visible().length) expect.spans = { "/line": spans(r.text) }
+    add("check", doc, { as, expect })
     checkpoints.push({ as, state: snapshot(r), docs: new Set([doc]) })
   }
   const known = (doc) => checkpoints.filter((c) => c.docs.has(doc))
@@ -117,7 +161,7 @@ export function generateCursors(pick, { elements }) {
     const visible = seq.visible()
     // automerge-swift 0.7.2 compares a past index with the current length. The
     // cursor-history-shortened scenario covers that.
-    const limit = elements || !at.at ? visible.length : Math.min(visible.length, replicas.get(doc).text.visible().length)
+    const limit = !old || !at.at ? visible.length : Math.min(visible.length, replicas.get(doc).text.visible().length)
     const index = limit && pick([true, true, true, true, false]) ? upTo(limit - 1) : "end"
     const as = name("cursor")
     add("cursor", doc, { path, index, ...at, as })
@@ -133,7 +177,7 @@ export function generateCursors(pick, { elements }) {
     const fields = { path, cursor: cursor.as, ...at, as: name("position"), expect }
     if (id && seq.elements.get(id).deleted) {
       // Releases before 0.13.0 reject this. The cursor-trailing-deleted scenario covers it.
-      if (!elements && at.at && expect === length) return
+      if (old && at.at && expect === length) return
       // Core stops at the next element, but documents that it must be one the cursor was made with.
       const all = seq.all()
       const next = all.slice(all.findIndex((e) => e.id === id)).find((e) => !e.deleted)
@@ -161,12 +205,19 @@ export function generateCursors(pick, { elements }) {
     into.text.merge(other.text)
     into.list.merge(other.list)
     into.max = Math.max(into.max, other.max)
+    if (into.side === other.side) add("merge", doc, { from })
+    else {
+      // Send everything, or only what is new since a state that both have.
+      const shared = checkpoints.filter((c) => c.docs.has(doc) && c.docs.has(from))
+      const as = name("changes")
+      add("changes", from, { as, ...(pick([true, false]) && { since: pick(shared).as }) })
+      add("apply", doc, { data: as })
+    }
     for (const c of checkpoints) if (c.docs.has(from)) c.docs.add(doc)
-    add("merge", doc, { from })
   }
   function copy(op, doc, actor, from, fields) {
     add(op, doc, { actor, ...fields })
-    replicas.set(doc, { ...snapshot(replicas.get(from)), actor, max: replicas.get(from).max })
+    replicas.set(doc, { ...snapshot(replicas.get(from)), actor, max: replicas.get(from).max, side: fields.side })
     for (const c of checkpoints) if (c.docs.has(from)) c.docs.add(doc)
   }
 
@@ -184,7 +235,10 @@ export function generateCursors(pick, { elements }) {
   }
   add("edit", "a", { do: start })
   check("a")
-  copy("fork", "b", "bb", "a", { from: "a" })
+  if (transfer) {
+    add("save", "a", { as: "shared" })
+    copy("load", "b", "bb", "a", { side: "reader", data: "shared" })
+  } else copy("fork", "b", "bb", "a", { from: "a" })
   copy("fork", "c", "cc", "a", { from: "a" })
 
   for (let i = pick([8, 12, 16]); i > 0; i--) {
@@ -206,7 +260,7 @@ export function generateCursors(pick, { elements }) {
   // Bring everyone's edits together in two orders, then reopen the result.
   for (const [doc, from] of [["a", "b"], ["a", "c"], ["c", "b"], ["c", "a"]]) merge(doc, from)
   add("save", "a", { as: "bytes" })
-  copy("load", "opened", "ee", "a", { data: "bytes" })
+  copy("load", "opened", "ee", "a", { ...(transfer && { side: "reader" }), data: "bytes" })
   for (const doc of ["a", "c", "opened"]) {
     check(doc)
     const now = { state: replicas.get(doc), at: {} }
@@ -220,8 +274,10 @@ export function generateCursors(pick, { elements }) {
 
   const capabilities = ["core", "text", "history", "binary", "cursors"]
   if (elements) capabilities.push("list", "list-cursors", "elements")
+  if (blocks) capabilities.push("spans")
+  if (transfer) capabilities.push("changes", "cursor-exchange")
   return {
-    category: "cursors",
+    category: transfer ? "interop" : "cursors",
     requires: capabilities.map((c) => c + "@1"),
     steps,
   }

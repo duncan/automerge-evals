@@ -532,7 +532,7 @@ test("the cursor model orders concurrent text and resolves deleted anchors", () 
 })
 
 test("cursor profiles predict current, past and deleted positions", () => {
-  for (const profile of ["cursors", "elements"]) {
+  for (const profile of MODELLED) {
     const seen = new Set()
     for (let seed = 0; seed < 20; seed++) {
       const s = validateScenario(generate(seed, { profile }))
@@ -547,6 +547,40 @@ test("cursor profiles predict current, past and deleted positions", () => {
     if (profile === "elements") want.push("missing element")
     assert.deepEqual([...seen].sort(), want.sort(), profile)
   }
+})
+
+test("the blocks profile predicts text around split and joined blocks", () => {
+  const used = new Set()
+  for (let seed = 0; seed < 20; seed++) {
+    const s = validateScenario(generate(seed, { profile: "blocks" }))
+    assert.ok(s.requires.includes("spans@1") && !s.requires.includes("marks@1"))
+    for (const step of s.steps) {
+      for (const [action] of step.do ?? []) used.add(action)
+      if (step.op !== "check" || !step.expect.spans) continue
+      const spans = step.expect.spans["/line"]
+      assert.equal(spans.map((x) => x.text ?? "\ufffc").join(""), step.expect.state.line.text)
+      if (spans.some((x) => x.block)) used.add("checked block")
+    }
+  }
+  assert.deepEqual([...used].sort(), ["checked block", "joinBlock", "put", "splice", "splitBlock"])
+})
+
+test("the transfer profile resolves cursors that the other implementation made", () => {
+  const seen = new Set()
+  for (let seed = 0; seed < 20; seed++) {
+    const s = validateScenario(generate(seed, { profile: "transfer" }))
+    assert.equal(s.category, "interop")
+    assert.ok(s.requires.includes("cursor-exchange@1") && !s.requires.includes("spans@1"))
+    const sides = new Map(),
+      madeBy = new Map()
+    for (const { op, doc, from, side, actor, as, cursor, at, since } of s.steps) {
+      if (actor) sides.set(doc, side ?? sides.get(from) ?? "writer")
+      if (op === "cursor") madeBy.set(as, sides.get(doc))
+      if (op === "changes") seen.add(since ? "new changes" : "all changes")
+      if (op === "position" && madeBy.get(cursor) !== sides.get(doc)) seen.add(sides.get(doc) + (at ? " past" : " now"))
+    }
+  }
+  assert.deepEqual([...seen].sort(), ["all changes", "new changes", "reader now", "reader past", "writer now", "writer past"])
 })
 
 test("rich text profiles cover every edit and check each whole-text update", () => {
