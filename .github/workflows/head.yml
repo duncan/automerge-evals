@@ -1,5 +1,5 @@
 name: Automerge head
-# Evaluates unreleased Automerge. It never runs on a pull request, so it cannot block one.
+# Evaluates unreleased Automerge and the head of duncan/automerge-swift. It never runs on a pull request, so it cannot block one.
 on:
   schedule:
     - cron: '17 5 * * *'
@@ -46,3 +46,41 @@ jobs:
           path: |
             head.md
             head/versions.json
+
+  # The fork owns its adapter and the script that compares it with the pinned releases.
+  swift-fork:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: '1.91.1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: duncan/automerge-swift
+          ref: main
+          path: head/automerge-swift
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --prefix adapters/javascript
+      # The second toolchain is the one that the fork's script selects.
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" 1.100.0 --profile minimal
+      - run: npm run build
+      - run: npm run build:versions
+      - run: npm run build:swift
+      - name: Evaluate the fork
+        shell: bash
+        # SwiftPM prints its progress on stdout too. Keep the report, which starts at the table.
+        run: >-
+          head/automerge-swift/scripts/evals.sh . | tee /dev/stderr
+          | sed -n '/^| Implementation/,$p' | tee swift-fork.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: swift-fork
+          path: swift-fork.md
