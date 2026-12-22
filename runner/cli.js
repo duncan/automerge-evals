@@ -20,7 +20,7 @@ const help = `automerge-eval list | validate | run | interop | replay FILE
                shrink FILE [--adapter NAME | --pair WRITER,READER] [--oracle NAME] [--out FILE]
                fixtures generate|verify|run
                compare BEFORE.json AFTER.json
-Options: --adapter NAME | --all (default), --pair WRITER,READER,
+Options: --adapter NAME | --all (default) | --versions (also older builds), --pair WRITER,READER,
          --oracle NAME, --id ID, --manifest FILE, --json`
 function diffReports(before, after) {
   function index(file) {
@@ -67,6 +67,7 @@ async function main() {
     options: {
       json: bool,
       all: bool,
+      versions: bool,
       adapter: str,
       oracle: str,
       id: str,
@@ -101,10 +102,14 @@ async function main() {
     throw Error(help)
   const manifest = read(o.manifest || root + "versions.json")
   if (manifest.protocol !== 1) throw Error("unsupported manifest")
-  const refs = manifest.adapters
-  if (!Object.keys(refs).length) throw Error("manifest must declare adapters")
-  if ([o.pair, o.adapter, o.all].filter(Boolean).length > 1)
-    throw Error("choose just one of --pair, --all and --adapter")
+  // Older builds take part only when named or with --versions.
+  const builds = manifest.builds || {}
+  for (const name of Object.keys(builds))
+    if (Object.hasOwn(manifest.adapters, name)) throw Error("build repeats adapter " + name)
+  const refs = { ...manifest.adapters, ...builds }
+  if (!Object.keys(manifest.adapters).length) throw Error("manifest must declare adapters")
+  if ([o.pair, o.adapter, o.all, o.versions].filter(Boolean).length > 1)
+    throw Error("choose just one of --pair, --all, --versions and --adapter")
   const files = new Map()
   function load(path) {
     const scenario = validateScenario(read(path))
@@ -169,7 +174,7 @@ async function main() {
     throw Error("--pair requires interop and two names")
   const names = o.adapter
     ? [o.adapter]
-    : Object.keys(refs).filter((k) => !refs[k].platforms || refs[k].platforms.includes(process.platform))
+    : Object.keys(o.versions ? refs : manifest.adapters).filter((k) => !refs[k].platforms || refs[k].platforms.includes(process.platform))
   if (!o.pair && !names.length) throw Error("no adapters configured for " + process.platform)
   let pairs = o.pair
     ? [o.pair.split(",")]

@@ -4,8 +4,9 @@ import { root, validate } from "./schema.js"
 
 export class Rejection extends Error {}
 export class Adapter {
-  constructor({ command: [exe, ...args], version }) {
+  constructor({ command: [exe, ...args], version, family }) {
     this.version = version
+    this.family = family
     this.child = spawn(exe, args, { cwd: root, stdio: ["pipe", "pipe", "inherit"] })
     this.child.on("error", (e) => this.stop(e))
     this.child.stdin.on("error", (e) => this.stop(e))

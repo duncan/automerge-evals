@@ -7,10 +7,12 @@
   "bin": {"automerge-eval": "./automerge-eval"},
   "scripts": {
     "build": "cargo build --locked --manifest-path adapters/rust/Cargo.toml",
+    "build:versions": "cargo build --locked --manifest-path adapters/rust/versions/0.12.0/Cargo.toml",
     "build:swift": "swift build --package-path adapters/swift --disable-automatic-resolution",
     "report:rust": "node adapters/rust/report.js",
     "report:javascript": "node adapters/javascript/report.js",
     "report:swift": "node adapters/swift/report.js",
+    "results": "node runner/results.js",
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {"ajv": "8.20.0"}

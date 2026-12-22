@@ -27,6 +27,9 @@ jobs:
       - run: npm run build
         env:
           RUSTUP_TOOLCHAIN: '1.91.1'
+      - run: npm run build:versions
+        env:
+          RUSTUP_TOOLCHAIN: '1.91.1'
       - run: npm test
       - name: Build Swift adapter with SwiftPM
         if: runner.os == 'macOS'
@@ -46,6 +49,12 @@ jobs:
       - run: ./automerge-eval generate --profile core --seed 42 --count 10 --oracle rust
       - run: ./automerge-eval generate --profile seq --disjoint --seed 42 --count 10 --oracle rust
       - run: node tests/check-coverage.js behavior.json interop.json reference.json random.json disjoint.json
+      - run: ./automerge-eval run --versions
+      - run: ./automerge-eval interop --versions
+      - run: ./automerge-eval fixtures run --versions
+      - name: Check the README results
+        if: runner.os == 'macOS'
+        run: npm run results -- --check
       - name: Summarize Rust coverage
         shell: bash
         run: node adapters/rust/report.js . | tee rust-coverage.md >> "$GITHUB_STEP_SUMMARY"

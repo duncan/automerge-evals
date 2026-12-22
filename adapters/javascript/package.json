@@ -3,5 +3,8 @@
   "version":"0.1.0",
   "private":true,
   "type":"module",
-  "dependencies":{"@automerge/automerge":"3.6.0"}
+  "dependencies":{
+    "@automerge/automerge":"3.6.0",
+    "automerge-3.5.0":"npm:@automerge/automerge@3.5.0"
+  }
 }
