@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { existsSync, mkdtempSync, writeFileSync, readdirSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { Adapter } from "../runner/adapter.js"
+import { Adapter, describeCrash } from "../runner/adapter.js"
 import {
   compare,
   compareWithOracle,
@@ -636,6 +636,8 @@ test("shrink reduces a crash or timeout and never takes a different one for it",
         edits++
         if(key==="guard") guarded=true
         if(key==="slow") return
+        if(key==="caught") process.stderr.write("thread 'main' (1) panicked at src/old.rs:1:1:\\nan earlier panic\\n")
+        if(key==="silent") return process.exit(3)
         if(value.str?.includes("💡")){
           const panic=guarded?"src/a.rs:10:5:\\nthe len is "+edits+" but the index is 7":"src/b.rs:20:5:\\nthe len is 0 but the index is 7"
           process.stderr.write("\\nthread 'main' (1) panicked at "+panic+"\\nnote: more\\n")
@@ -643,7 +645,7 @@ test("shrink reduces a crash or timeout and never takes a different one for it",
           return process.stdin.destroy()
         }
       }
-      console.log(JSON.stringify({ok:op==="hello"?{version:"1",protocol:2,capabilities:["core@1"]}:op==="inspect"?${JSON.stringify(obs)}:null}))
+      console.log(JSON.stringify({ok:op==="hello"?{version:"1",protocol:2,capabilities:["core@1","list@1","queue@1"]}:op==="inspect"?${JSON.stringify(obs)}:null}))
     })`
   const adapter = new Adapter({ version: "1", command: [process.execPath, "--input-type=commonjs", "-e", script] }, { timeout: 1 })
   const pool = new Map([["bad", adapter]])
@@ -668,6 +670,18 @@ test("shrink reduces a crash or timeout and never takes a different one for it",
     assert.deepEqual(small.steps.slice(0, 3), [crash.steps[0], put("a", "guard", "s"), put("a", "k", "💡")])
     assert.equal(small.steps.length, 4)
     assert.equal((await evaluate(validateScenario(small), ["bad"], pool)).crash, signature)
+
+    // The result needs what its own steps need, and what the original said that no step shows.
+    const listed = scenario({ op: "edit", doc: "a", do: [["put", ["l"], { list: [] }]] }, put("a", "k", "💡"))
+    assert.equal((await shrinkScenario(listed, ["bad"], pool)).scenario.requires, undefined)
+    const queued = { ...listed, requires: ["queue@1"] }
+    assert.deepEqual((await shrinkScenario(queued, ["bad"], pool)).scenario.requires, ["queue@1"])
+
+    // A panic that the adapter survived does not explain a later crash.
+    const silent = await evaluate(scenario(put("a", "caught", "x"), put("a", "silent", "x")), ["bad"], pool)
+    assert.equal(silent.crash, "exit 3 during edit")
+    assert.equal(describeCrash(1, "edit", "TypeError: no 5\n").signature, "exit 1: TypeError: no #")
+    assert.match(describeCrash(101, "edit", "panicked at /a b/c.rs:1:2:\noops\n").signature, /oops at \/a b\/c\.rs:1:2$/)
 
     const slow = await shrinkScenario(scenario(put("a", "noise", "x"), put("a", "slow", "x")), ["bad"], pool)
     assert.deepEqual(slow.scenario.steps.map((s) => s.op), ["create", "edit", "check"])

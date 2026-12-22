@@ -14,12 +14,12 @@ export class Crash extends Error {
 // Find what a crashing process said: a Rust panic, a Swift fatal error or an uncaught exception.
 // Numbers in the message, such as a length, depend on the schedule. The source position does not.
 export function describeCrash(exit, op, stderr) {
-  const rust = [...stderr.matchAll(/panicked at (\S+):\n(.*)/g)].at(-1)
+  const rust = [...stderr.matchAll(/panicked at (.+):\n(.*)/g)].at(-1)
   const [, where, what] =
     rust ?? /^(.*?): (Fatal error.*)$/m.exec(stderr) ?? /^()((?:Uncaught )?\w*(?:Error|Exception)\b.*)$/m.exec(stderr) ?? []
   if (!what) return new Crash("adapter exited " + exit, "exit " + exit + " during " + op)
   const detail = where ? what + " at " + where : what
-  return new Crash("adapter exited " + exit + ": " + detail, "exit " + exit + ": " + what.replaceAll(/\d+/g, "#") + " at " + where)
+  return new Crash("adapter exited " + exit + ": " + detail, "exit " + exit + ": " + what.replaceAll(/\d+/g, "#") + (where && " at " + where))
 }
 const REPLIES = {
   hello: "hello",
@@ -48,12 +48,12 @@ export class Adapter {
     child.on("error", stop)
     // Writing to a dead process fails before its last words arrive, so let close report it.
     child.stdin.on("error", () => {})
-    let stderr = ""
+    this.stderr = ""
     child.stderr.setEncoding("utf8").on("data", (text) => {
       process.stderr.write(text)
-      stderr = (stderr + text).slice(-65536)
+      if (this.child === child) this.stderr = (this.stderr + text).slice(-65536)
     })
-    child.on("close", (code, signal) => stop(describeCrash(signal || code, this.pending?.op ?? "no request", stderr)))
+    child.on("close", (code, signal) => stop(describeCrash(signal || code, this.pending?.op ?? "no request", this.stderr)))
     createInterface({ input: child.stdout }).on("line", (line) => {
       if (this.child !== child || this.dead) return
       const call = this.pending
@@ -92,6 +92,8 @@ export class Adapter {
     }, this.timeout * 1000)
     try {
       return await new Promise((resolve, reject) => {
+        // What earlier requests said does not explain a crash in this one.
+        this.stderr = ""
         this.pending = { op: request.op, resolve, reject }
         this.child.stdin.write(JSON.stringify(request) + "\n")
       })
