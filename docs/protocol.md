@@ -120,6 +120,18 @@ These reads take the path of a visible list or text. With `at`, they follow the 
 
 Both participants must declare all requirements of a case. `core@1` includes the lifecycle, map edits, null, booleans, safe signed integers, millisecond dates within the JS Date range, bytes, scalar strings and the complete observation shape. `list@1`, `counter@1`, `text@1` extend mutations and reads. `list-text@1` adds collaborative text directly in lists. `numeric64@1` adds wide integers, unsigned and binary64 values and wider timestamps. Keep counter arithmetic within the declared range. `marks@1` covers mark, unmark and the `marks` field. `spans@1` covers the other rich text mutations and the `spans` field. The runner ignores either field in cases that do not require it. `cursors@1` covers cursors that move after, on text. `cursor-before@1` adds `"move":"before"`, `list-cursors@1` adds cursors on lists and `cursor-exchange@1` adds passing cursors between implementations. `elements@1` covers element IDs. `history@1` enables at, `conflicts@1` requires all conflict candidates keyed by operation ID, `conflict-values@1` requires distinct candidate values (without operation IDs or equal-value multiplicity), `binary@1` covers save/load, `changes@1` covers export/apply and `queue@1` adds out-of-order buffering. Without `conflicts@1`, only cases not requiring it can run, with an empty `conflicts` map.
 
+### Reserved capabilities
+
+These areas have no requests or scenarios yet. The names mark where they belong, and adapters must not declare them. Specify the requests here before adding an adapter or a scenario.
+
+| Capability | What it will cover | Scenario category | Upstream tests to start from |
+| --- | --- | --- | --- |
+| `incremental@1` | Saving only what is new since the last save, and loading those pieces after a full save, in part or damaged | `persistence` | `partial_load_tails.rs`, `test_save_load_orphans.rs` |
+| `sync@1` | Sync messages and per-peer state, with lost, repeated and reordered messages | `sync` | `sync_access.rs`, `test.rs` |
+| `patches@1` | Patches that describe the difference between two versions, checked by applying them | `patches` | `diff_semantics.rs`, `counter_conflict_patches.rs`, `test_mark_patches.rs` |
+
+`changes@1` already covers exporting and applying individual changes, which is separate from both `incremental@1` and `sync@1`.
+
 ## Scenario-only notation
 
 `format: 1` plus id, category, description, source, basis, requires and steps are mandatory. Optional issue, seed, skip, xfail and fixture are described in [writing evaluations](writing-evals.md). Named documents persist across steps. Fork inherits the source role. Create and load default to the writer, with optional `"side":"reader"` in interop scenarios. Local merge cannot cross roles.

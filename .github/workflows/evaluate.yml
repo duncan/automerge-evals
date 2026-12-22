@@ -61,6 +61,9 @@ jobs:
       - name: Check the README results
         if: runner.os == 'macOS'
         run: npm run results -- --check
+      - name: Check the binary format results
+        if: runner.os == 'macOS'
+        run: npm run format-rules -- --check
       - name: Summarize Rust coverage
         shell: bash
         run: node adapters/rust/report.js . | tee rust-coverage.md >> "$GITHUB_STEP_SUMMARY"
