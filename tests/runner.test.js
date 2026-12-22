@@ -889,6 +889,38 @@ test("cursor and element steps imply their capabilities and check positions", as
     [[{ op: "edit", doc: "a", do: [["put", ["l"], { list: [] }]] }, { ...cursor, path: ["l"] }, found], "cursors@1", "list-cursors@1", "list@1"],
   ])
     assert.deepEqual(validateScenario(scenario(steps, [])).requires, ["core@1", "text@1", ...needed].sort())
+  // Only a cursor on a list needs list-cursors@1, so follow the list through its document's history.
+  const edit = (doc, ...mutations) => ({ op: "edit", doc, do: mutations })
+  const list = ["put", ["x"], { list: [] }]
+  const text = ["put", ["x"], { text: "ab" }]
+  const fork = { op: "fork", doc: "b", from: "a", actor: "bb" }
+  const load = { op: "load", doc: "b", actor: "bb", data: "saved" }
+  const on = (doc, fields = {}) => ({ ...cursor, doc, path: ["x"], ...fields })
+  for (const [expected, ...steps] of [
+    [true, edit("a", list), on("a")],
+    [false, edit("a", list, text), on("a")],
+    [false, edit("a", list, ["del", ["x"]], text), on("a")],
+    // Another document's list at the same path says nothing about this one.
+    [false, fork, edit("a", list), edit("b", text), on("b")],
+    [true, fork, edit("b", list), { op: "merge", doc: "a", from: "b" }, on("a")],
+    // The merged document has already replaced the list.
+    [false, edit("a", list), fork, edit("a", text), { op: "merge", doc: "a", from: "b" }, on("a")],
+    // Either of two concurrent values can win.
+    [true, fork, edit("a", text), edit("b", list), { op: "merge", doc: "a", from: "b" }, on("a")],
+    [true, edit("a", list), { op: "save", doc: "a", as: "saved" }, edit("a", text), load, on("b")],
+    [false, edit("a", text), { op: "save", doc: "a", as: "saved" }, edit("a", list), load, on("b")],
+    [true, fork, edit("b", list), { op: "changes", doc: "b", as: "delta" }, { op: "apply", doc: "a", data: "delta" }, on("a")],
+    [true, edit("a", list), { op: "check", doc: "a", as: "then" }, edit("a", text), on("a", { at: "then" })],
+    [false, edit("a", text), { op: "check", doc: "a", as: "then" }, edit("a", list), on("a", { at: "then" })],
+    // Replacing a map replaces the list inside it. An item of a list has no fixed index.
+    [false, edit("a", ["put", ["m"], { map: {} }], ["put", ["m", "x"], { list: [] }], ["put", ["m"], { map: {} }], ["put", ["m", "x"], { text: "ab" }]), on("a", { path: ["m", "x"] })],
+    [true, edit("a", list, ["insert", ["x", 0], { list: [] }], ["insert", ["x", 0], { int: "1" }]), on("a", { path: ["x", 1] })],
+  ]) {
+    // Resolve the cursor in the document and version where it was made.
+    const { op, index, as, ...where } = steps.at(-1)
+    const { requires } = validateScenario(scenario([...steps, { ...found, ...where }], []))
+    assert.equal(requires.includes("list-cursors@1"), expected, JSON.stringify(steps))
+  }
   const crossed = [cursor, { op: "create", doc: "b", actor: "bb", side: "reader" }, { ...found, doc: "b" }]
   assert.ok(validateScenario(scenario(crossed, [], "interop")).requires.includes("cursor-exchange@1"))
   for (const bad of [

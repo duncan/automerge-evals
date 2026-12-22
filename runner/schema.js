@@ -30,6 +30,40 @@ export function validate(type, data) {
   }
 }
 
+// The lists, texts and maps that a document may hold. Like Automerge, it keeps every value that no
+// later edit replaced, so a merge of concurrent values holds them all. Items of a list share one
+// place, because their indices move, and are never forgotten.
+class Containers {
+  constructor(put = new Set(), gone = new Set()) {
+    this.put = put
+    this.gone = gone
+  }
+  copy() {
+    return new Containers(new Set(this.put), new Set(this.gone))
+  }
+  add(other) {
+    this.put = this.put.union(other.put)
+    this.gone = this.gone.union(other.gone)
+  }
+  at(path) {
+    let found = [null]
+    for (const key of path)
+      found = [...this.put].filter(
+        (c) => !this.gone.has(c) && found.includes(c.parent) && c.key === (c.parent?.kind === "list" ? "item" : key),
+      )
+    return found
+  }
+  edit([action, path, value]) {
+    if (!["put", "insert", "del"].includes(action)) return
+    const key = path.at(-1)
+    if (typeof key !== "number") for (const c of this.at(path)) this.gone.add(c)
+    const kind = Object.keys(value ?? {})[0]
+    if (!["list", "text", "map"].includes(kind)) return
+    const parents = path.length > 1 ? this.at(path.slice(0, -1)) : [null]
+    for (const parent of parents) this.put.add({ parent, key: parent?.kind === "list" ? "item" : key, kind })
+  }
+}
+
 // Check a scenario and return it with every capability that it needs. A scenario lists only those that
 // its steps do not show, such as queue@1.
 export function validateScenario(s) {
@@ -90,12 +124,13 @@ export function validateScenario(s) {
   function checkBlock(block) {
     for (const v of Object.values(block)) checkTaggedValue(v)
   }
-  function checkAnchor({ op, path, cursor, element, move, as }, side) {
+  function checkAnchor({ op, doc, at, path, cursor, element, move, as }, side) {
     if (path.some((k) => typeof k === "number")) need.add("list@1")
     if (op === "elements" || element) need.add("elements@1")
     else need.add("cursors@1")
     if (move === "before") need.add("cursor-before@1")
-    if (op !== "elements" && !element && lists.has(JSON.stringify(path))) need.add("list-cursors@1")
+    const held = at ? snapshots.get(at) : containers.get(doc)
+    if (op !== "elements" && !element && held.at(path).some((c) => c.kind === "list")) need.add("list-cursors@1")
     if (op === "cursor") cursorSides.set(as, side)
     if (element) requireName(element[0], "elements")
     if (cursor) {
@@ -109,7 +144,8 @@ export function validateScenario(s) {
     for (const v of Object.values(marks ?? {})) checkMark(v)
   }
   const cursorSides = new Map(),
-    lists = new Set()
+    containers = new Map(),
+    snapshots = new Map()
   for (const step of s.steps) {
     const { op, doc, actor, from, side } = step
     if (side && s.category !== "interop") throw Error("reader role requires interop category")
@@ -151,6 +187,11 @@ export function validateScenario(s) {
     if (step.expect?.state) {
       for (const val of Object.values(step.expect.state)) checkTaggedValue(val, false)
     }
+    // A document loaded from a file holds unknown containers.
+    if (actor) containers.set(doc, (containers.get(from) ?? snapshots.get(step.data))?.copy() ?? new Containers())
+    else if (op === "merge") containers.get(doc).add(containers.get(from))
+    else if (op === "apply" && snapshots.has(step.data)) containers.get(doc).add(snapshots.get(step.data))
+    if (["save", "changes", "check"].includes(op)) snapshots.set(step.as, containers.get(doc).copy())
     if (op === "rejectLoad") docs.delete(doc)
     if (["save", "load", "rejectLoad"].includes(op)) need.add("binary@1")
     if (["changes", "apply"].includes(op)) need.add("changes@1")
@@ -167,13 +208,13 @@ export function validateScenario(s) {
     for (const mutation of step.do || []) {
       const [action, path, v] = mutation
       const [tag, x] = Object.entries(v ?? {})[0] || []
+      containers.get(doc).edit(mutation)
       if (action === "insert" && typeof path.at(-1) !== "number")
         throw Error("insert needs an index")
       if (action === "inc") numeric("counter", v)
       if (["int", "uint", "time", "counter"].includes(tag)) numeric(tag, x)
       if (["uint", "f64"].includes(tag)) need.add("numeric64@1")
       if (["list", "text", "counter"].includes(tag)) need.add(tag + "@1")
-      if (tag === "list") lists.add(JSON.stringify(path))
       if (tag === "text" && typeof path.at(-1) === "number") need.add("list-text@1")
       if (action === "splice") need.add("text@1")
       if (action === "inc") need.add("counter@1")
