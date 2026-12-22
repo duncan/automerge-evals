@@ -1,0 +1,87 @@
+# Running the evals
+
+The [README](../README.md#try-it) shows the quickest start, with JavaScript only. This page covers everything else.
+
+## All implementations
+
+For the full local suite, install Rust with Cargo (native adapter tested with 1.91.1). On macOS, also install Xcode with Swift 6. SwiftPM fetches the [official Swift package](../adapters/swift/README.md) and its checksummed XCFramework.
+
+```sh
+npm run build
+npm run build:versions
+# On macOS only
+if [ "$(uname)" = Darwin ]; then
+  npm run build:swift
+fi
+npm test
+./automerge-eval validate
+./automerge-eval run --all
+./automerge-eval interop --all
+./automerge-eval fixtures verify
+./automerge-eval fixtures run --all
+./automerge-eval generate --seed 42 --count 10
+./automerge-eval generate --disjoint --seed 42 --count 10
+tests/random.sh 42 10
+```
+
+The executable is also available as `node automerge-eval`. No global installation is needed. The runner never builds an adapter or refreshes an expectation on your behalf.
+
+## Coverage reports
+
+The [Evaluate workflow](../.github/workflows/evaluate.yml) publishes Rust and JavaScript reports on Ubuntu and macOS, plus Swift on macOS. The reports are not committed, because they would go stale. Each job shows them in its summary and saves the Markdown alongside the raw JSON in its `observations-*` artifact.
+
+Each report counts runs involving that adapter. A Rust → JavaScript run appears in both reports, so their totals overlap. The reports separate missing capabilities from cases blocked only when paired with another adapter. The Swift report also includes direct public API observations.
+
+To render a downloaded artifact at the matching revision, pass its extracted directory to the corresponding command.
+
+```sh
+npm run --silent report:rust -- PATH_TO_ARTIFACT
+npm run --silent report:javascript -- PATH_TO_ARTIFACT
+npm run --silent report:swift -- PATH_TO_MACOS_ARTIFACT
+```
+
+Omit the directory to run the full matrix for your platform after building the adapters. Each local report runs 100 seeds per schedule. CI uses ten and reuses the same results for every report.
+
+## Investigate a difference
+
+```sh
+./automerge-eval run --adapter rust --id queued-tail
+./automerge-eval run --all --oracle rust
+./automerge-eval interop --pair javascript,rust --id offline-markdown
+./automerge-eval generate --seed 42 --out generated
+./automerge-eval generate --profile seq --seed 42 --count 10 --oracle rust
+./automerge-eval replay generated/generated-42.json --pair rust,javascript
+./automerge-eval shrink failures/generated-42.json --adapter javascript --oracle rust
+./automerge-eval run --all --json > before.json
+# After changing the pins and rebuilding, retain the same adapter names.
+./automerge-eval run --all --json > after.json
+./automerge-eval compare before.json after.json
+```
+
+* **What runs:** `run` selects single-adapter cases. `interop` and `generate` exercise ordered pairs, including self-pairs. The default is every current adapter for this OS: Rust and JavaScript, plus Swift on macOS. Add `--versions` to include the older [pinned builds](../versions.json), or name one, as in `--adapter javascript-3.5.0`.
+* **Failures:** each failed expectation states its [basis](architecture.md#what-counts-as-evidence) and source, so you can tell a broken invariant from a changed observation. Unsupported, skipped and expected failures have distinct counts and never contribute to passes. CI checks the known unsupported set separately.
+* **Shrinking:** generated failures go to `failures/`. Prefer `shrink ... --oracle rust` whenever an oracle is available, so that reductions keep the oracle passing. Without one, shrinking preserves the exact failure but cannot guarantee that the reduced scenario still makes sense.
+* **Output:** use `--json` for full observations and reproduction commands. Exit 1 indicates a failure, infrastructure error or report difference. Usage and input errors exit 2.
+
+## Random schedules
+
+Pull requests replay fixed seeds, so they never fail by chance. The [random schedules workflow](../.github/workflows/random.yml) runs every generator profile on 300 new seeds each night. Its job summary gives the seed range and a command for each failure, and its artifact holds the failing schedules. To run a range locally, use `tests/random.sh SEED COUNT`.
+
+The profiles add capabilities step by step: `core`, `seq` (lists, text and counters), `history`, `rich` (binary and change exchange), `marks` and `spans` (blocks and `updateSpans`). `cursors` and `elements` stand apart: a [small model](../generators/cursors.js) of text and lists predicts every value, cursor position and element ID, so they do not rely on Automerge for the answers. Shrink their failures with `--oracle rust` where Rust passes. Without an oracle, removing a step can make a prediction wrong and look like the same failure. After each `updateSpans`, `spans` checks that the text matches what was written. Generated schedules steer around known bugs, which have scenarios of their own. The exception is `graphemes`, which is `spans` with characters of several scalars. Rust and JavaScript fail it because of [automerge/automerge#1840](https://github.com/automerge/automerge/issues/1840), so only the nightly run of the Swift fork includes it.
+
+## Unreleased Automerge
+
+The [Automerge head workflow](../.github/workflows/head.yml) builds the Rust and JavaScript adapters from Automerge `main` every night and runs them alone and paired with the pinned releases. Its job summary shows the README's table for head, with the exact commit in each version. It never runs on pull requests. A failure means that head behaves differently from the releases, or that a known failure is fixed.
+
+To run it locally, install the nightly toolchain that Automerge uses for WebAssembly. An optional argument selects another branch, tag or full commit hash.
+
+```sh
+rustup toolchain install nightly-2026-04-25 --profile minimal --component rust-src --target wasm32-unknown-unknown
+WASM_TOOLCHAIN=nightly-2026-04-25 npm run build:head -- main
+npm run --silent results:head
+./automerge-eval run --manifest head/versions.json --adapter javascript-head --id counter-candidates
+```
+
+Everything it builds goes in `head/`, which Git ignores.
+
+A second job, on macOS, evaluates `main` of [duncan/automerge-swift](https://github.com/duncan/automerge-swift), a fork of the Swift package that builds on a newer Automerge core. The fork has its own adapter. To run it locally, build all the adapters above, then run its `scripts/evals.sh` with the path to this repository.

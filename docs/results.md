@@ -1,6 +1,28 @@
-# Binding observations
+# Known failures and observations
 
-Behavior that the pass counts do not show, found while building the adapters. For current counts, see the [results by version](../README.md#results-by-version) and the reports in each [Evaluate run](../.github/workflows/evaluate.yml).
+Why each known failure happens, and behavior that the pass counts do not show. For current counts, see the [results by version](../README.md#results-by-version) and the reports in each [Evaluate run](../.github/workflows/evaluate.yml).
+
+## Known failures
+
+Differences that a scenario expects from a particular build. If one starts to pass, the run fails until its entry is removed. On macOS, `npm run results` rewrites this list and the README table, and CI checks that both are current.
+
+<!-- results:start -->
+* `concurrent-list` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 as float64 instead of int (splice_from_hydrate) ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
+* `conflict-values-unicode` · automerge-swift 0.7.2 getAll returns Set&lt;Value> using Swift String canonical Unicode equivalence, collapsing NFC é and NFD e\u0301 into one set element
+* `counter-candidates` · @automerge/automerge 3.5.0 and 3.6.0: returns visible counter 6 before reload and 8 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
+* `cursor-before-trailing-deleted` · Fixed in core 0.13.0. Earlier, a cursor on a deleted last character could not be resolved at past heads.
+* `cursor-before-typed-earlier` · The cursor goes to the character its own was typed after, not the one before it in the text. ([automerge/automerge#1843](https://github.com/automerge/automerge/issues/1843))
+* `cursor-history-shortened` · Compares the position with the current length, so a position past it makes a cursor at the end.
+* `cursor-trailing-deleted` · Fixed in core 0.13.0. Earlier, a cursor on a deleted last character could not be resolved at past heads.
+* `deleted-anchor` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 as float64 instead of int (splice_from_hydrate) ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
+* `interleaved-actors` · automerge-swift 0.7.2 (automerge 0.7.2) panics with MissingOps in Document.forkAt(heads:) after interleaved actor writes
+* `list-counter-conflict` · @automerge/automerge 3.5.0 and 3.6.0: returns visible list counter 5 before reload and 8 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
+* `list-integer-types` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 and -1 as float64 instead of int ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
+* `list-resolve` · @automerge/automerge 3.5.0: view at earlier heads omits conflicts that a later edit resolved. Fixed in 3.6.0
+* `mixed-increment` · @automerge/automerge 3.5.0 and 3.6.0: returns visible counter 5 before reload and 15 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
+* `update-spans-graphemes` · updateSpans deletes one scalar for each grapheme it removes, so text stays behind and later edits in the same call are misplaced ([automerge/automerge#1840](https://github.com/automerge/automerge/issues/1840))
+* `update-spans-shorten-parents` · Core 0.12.0 removes the first parents rather than the last when updateSpans shortens the list; fixed in 0.13.0
+<!-- results:end -->
 
 ## Official Swift package
 
