@@ -198,8 +198,7 @@ async function main() {
     const writer = o.adapter || "rust"
     pairs = [[writer]]
     // One fixture cannot move to another release alone.
-    if (arg === "generate" && !o.id) writeReference(refs[writer])
-    else checkReference(refs[writer])
+    if (arg !== "generate" || o.id) checkReference(refs[writer])
   }
   const pool = new Map(),
     results = []
@@ -293,8 +292,10 @@ async function main() {
     for (const adapter of pool.values()) adapter.stop()
   }
   output(results, o.json)
-  if (cmd === "fixtures" && arg !== "run" && results.some(r => r.status !== "passed"))
-    process.exitCode = 1
+  if (cmd === "fixtures" && arg !== "run") {
+    if (results.some(r => r.status !== "passed")) process.exitCode = 1
+    else if (arg === "generate" && !o.id) writeReference(refs[pairs[0][0]])
+  }
 }
 main().catch((e) => {
   console.error(e.message)

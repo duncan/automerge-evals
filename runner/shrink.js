@@ -76,15 +76,17 @@ export async function shrinkScenario(scenario, pair, pool, { oracle } = {}) {
   const target = signature(result)
   if (!target) throw Error("scenario has no failure to shrink (status: " + result.status + ")")
 
-  let best = structuredClone(original)
+  // Removing steps can remove the need for a capability, so keep only those that no step shows.
+  let best = structuredClone(compact(original))
   const accepts = async (candidate) => {
+    let full
     try {
-      validateScenario(candidate)
+      full = validateScenario(candidate)
     } catch {
       return false
     }
     attempts++
-    if (!sameFailure(target, signature((await run(candidate)).result), { hasOracle: Boolean(oracle) })) return false
+    if (!sameFailure(target, signature((await run(full)).result), { hasOracle: Boolean(oracle) })) return false
     best = candidate
     return true
   }
@@ -120,7 +122,7 @@ export async function shrinkScenario(scenario, pair, pool, { oracle } = {}) {
     originalSteps: original.steps.length,
     shrunkSteps: best.steps.length,
     attempts,
-    changed: !isDeepStrictEqual(original, best),
-    scenario: compact(best),
+    changed: !isDeepStrictEqual(original.steps, best.steps),
+    scenario: compact(validateScenario(best)),
   }
 }
