@@ -103,7 +103,19 @@ export async function shrinkScenario(original, pair, pool, { oracle } = {}) {
     }
   }
 
-  // Phase 3: shrink string/text payloads inside edits by Unicode scalar count.
+  // Phase 3: drop spans from updateSpans mutations, last first.
+  for (let i = 0; i < best.steps.length; i++) {
+    for (let j = 0; j < (best.steps[i].do?.length ?? 0); j++) {
+      if (best.steps[i].do[j][0] !== "updateSpans") continue
+      for (let k = best.steps[i].do[j][2].length - 1; k >= 0; k--) {
+        const cand = structuredClone(best)
+        cand.steps[i].do[j][2].splice(k, 1)
+        if (await accepts(cand)) best = cand
+      }
+    }
+  }
+
+  // Phase 4: shrink string/text payloads inside edits by Unicode scalar count.
   for (let i = 0; i < best.steps.length; i++) {
     const step = best.steps[i]
     if (step.op !== "edit") continue

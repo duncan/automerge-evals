@@ -63,11 +63,11 @@ Each implementation runs at its current pin, plus selected older releases. Inter
 <!-- results:start -->
 | Implementation | Version | Scenarios | Interop pairs | Fixture imports |
 | --- | --- | --- | --- | --- |
-| Rust | 0.13.0 | 84 passed | 127 passed, 2 known failures, 6 unsupported | 18 passed |
-| Rust | 0.12.0 | 83 passed, 1 known failure | 127 passed, 2 known failures, 6 unsupported | 18 passed |
-| JavaScript | 3.6.0 | 74 passed, 5 known failures, 5 unsupported | 123 passed, 6 known failures, 6 unsupported | 16 passed, 2 unsupported |
-| JavaScript | 3.5.0 | 72 passed, 7 known failures, 5 unsupported | 123 passed, 6 known failures, 6 unsupported | 16 passed, 2 unsupported |
-| Swift | 0.7.2 | 55 passed, 2 known failures, 27 unsupported | 106 passed, 2 known failures, 27 unsupported | 15 passed, 3 unsupported |
+| Rust | 0.13.0 | 84 passed, 1 known failure | 127 passed, 2 known failures, 6 unsupported | 18 passed |
+| Rust | 0.12.0 | 83 passed, 2 known failures | 127 passed, 2 known failures, 6 unsupported | 18 passed |
+| JavaScript | 3.6.0 | 74 passed, 6 known failures, 5 unsupported | 123 passed, 6 known failures, 6 unsupported | 16 passed, 2 unsupported |
+| JavaScript | 3.5.0 | 72 passed, 8 known failures, 5 unsupported | 123 passed, 6 known failures, 6 unsupported | 16 passed, 2 unsupported |
+| Swift | 0.7.2 | 55 passed, 2 known failures, 28 unsupported | 106 passed, 2 known failures, 27 unsupported | 15 passed, 3 unsupported |
 
 Known failures:
 
@@ -80,6 +80,7 @@ Known failures:
 * `list-integer-types` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 and -1 as float64 instead of int ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
 * `list-resolve` · @automerge/automerge 3.5.0: view at earlier heads omits conflicts that a later edit resolved. Fixed in 3.6.0
 * `mixed-increment` · @automerge/automerge 3.5.0 and 3.6.0: returns visible counter 5 before reload and 15 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
+* `update-spans-graphemes` · updateSpans deletes one scalar for each grapheme it removes, so text stays behind and later edits in the same call are misplaced ([automerge/automerge#1840](https://github.com/automerge/automerge/issues/1840))
 * `update-spans-shorten-parents` · Core 0.12.0 removes the first parents rather than the last when updateSpans shortens the list; fixed in 0.13.0
 <!-- results:end -->
 
@@ -105,6 +106,8 @@ A second job, on macOS, evaluates `main` of [duncan/automerge-swift](https://git
 ### Random schedules
 
 Pull requests replay fixed seeds, so they never fail by chance. The [random schedules workflow](.github/workflows/random.yml) runs every generator profile on 300 new seeds each night. Its job summary gives the seed range and a command for each failure, and its artifact holds the failing schedules. To run a range locally, use `tests/random.sh SEED COUNT`.
+
+The profiles add capabilities step by step: `core`, `seq` (lists, text and counters), `history`, `rich` (binary and change exchange), `marks` and `spans` (blocks and `updateSpans`). After each `updateSpans`, `spans` checks that the text matches what was written. Generated schedules steer around known bugs, which have scenarios of their own.
 
 ## Investigate a difference
 

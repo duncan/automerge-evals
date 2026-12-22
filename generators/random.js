@@ -83,12 +83,96 @@ function generateLegacy(seed, { disjoint = false } = {}) {
   }
 }
 
+// One writer's formatted text: an array of { char, marks } and { block } items, one per position.
+// It keeps edits in bounds. It ignores mark expansion, so its marks are exact only after updateSpans.
+function textSpans(items) {
+  const spans = []
+  for (const { block, char, marks } of items) {
+    const last = spans.at(-1)
+    if (block) spans.push({ block })
+    else if (last?.text && JSON.stringify(last.marks) === JSON.stringify(marks)) last.text += char
+    else spans.push({ text: char, marks })
+  }
+  return spans.map(({ block, text, marks }) =>
+    block ? { block } : { text, ...(Object.keys(marks).length && { marks }) },
+  )
+}
+const plain = (text) => Array.from(text, (char) => ({ char, marks: {} }))
+function setMark(items, start, end, name, value) {
+  return items.map((item, i) => {
+    if (item.block || i < start || i >= end) return item
+    const { [name]: _, ...marks } = item.marks
+    if (value) marks[name] = value
+    // Sorted names let textSpans compare marks as JSON.
+    return { ...item, marks: Object.fromEntries(Object.entries(marks).sort(([a], [b]) => (a < b ? -1 : 1))) }
+  })
+}
+const EXPANDS = ["before", "after", "both", "none"]
+const MARKS = ["bold", "link", "size"]
+
+// Return a mutation and the items it should leave.
+function richTextEdit(kind, items, token, pick) {
+  const path = ["line"]
+  const upTo = (n) => pick(Array.from({ length: n + 1 }, (_, i) => i))
+  const range = () => {
+    const start = upTo(items.length - 1)
+    return [start, Math.min(items.length, start + pick([1, 2, 5, 20]))]
+  }
+  const markValue = (name) =>
+    ({ bold: { bool: true }, link: { str: token }, size: { int: String(pick([1, 2, 9])) } })[name]
+  const block = () => ({
+    type: { str: pick(["paragraph", "heading", "item"]) },
+    parents: { list: pick([[], ["list"], ["quote", "list"]]).map((str) => ({ str })) },
+    attrs: { map: pick([{}, { level: { int: String(pick([1, 2, 3])) } }]) },
+  })
+  if (kind === "mark" || kind === "unmark") {
+    const [start, end] = range()
+    const name = pick(MARKS)
+    const value = kind === "mark" ? markValue(name) : undefined
+    return [
+      [kind, path, start, end, name, ...(value ? [value] : []), pick(EXPANDS)],
+      setMark(items, start, end, name, value),
+    ]
+  }
+  if (kind === "split") {
+    const index = upTo(items.length)
+    const added = { block: block() }
+    return [["splitBlock", path, index, added.block], items.toSpliced(index, 0, added)]
+  }
+  const blocks = items.flatMap((item, i) => (item.block ? [i] : []))
+  if (kind === "join") {
+    if (!blocks.length) return richTextEdit("split", items, token, pick)
+    const index = pick(blocks)
+    return [["joinBlock", path, index], items.toSpliced(index, 1)]
+  }
+  // updateSpans: rewrite the text as an editor or a service would, from its spans.
+  let next = items
+  for (let n = pick([1, 2, 3]); n > 0; n--) {
+    const change = pick(["format", "clear", "retype", "paragraph", "replace", "join"])
+    const at = next.flatMap((item, i) => (item.block ? [i] : []))
+    const start = upTo(next.length)
+    const end = Math.min(next.length, start + pick([1, 3, 8]))
+    if (change === "format") {
+      const name = pick(MARKS)
+      next = setMark(next, start, end, name, markValue(name))
+    } else if (change === "clear") next = setMark(next, start, end, pick(MARKS))
+    else if (change === "retype" && at.length) next = next.with(pick(at), { block: block() })
+    else if (change === "join" && at.length) next = next.toSpliced(pick(at), 1)
+    else if (change === "replace") next = next.toSpliced(start, end - start, ...plain(token))
+    else next = next.toSpliced(start, 0, { block: block() }, ...plain(token))
+  }
+  const marks = Object.fromEntries(MARKS.map((name) => [name, pick(EXPANDS)]))
+  return [["updateSpans", path, textSpans(next), { default: pick(EXPANDS), marks }], next]
+}
+
 // Capability-tiered profiles for incremental implementation and differential oracle testing:
 //   core    -> core@1 (+ conflicts@1 unless disjoint)
 //   seq     -> core + list@1 + text@1 + counter@1 (mid-index inserts, deletes, replacements, splices)
 //   history -> seq + history@1 (multiple historical frontiers)
 //   rich    -> history + binary@1 + changes@1 + queue@1 (interop with shuffled/duplicate delivery)
-export const PROFILES = ["default", "core", "seq", "history", "rich"]
+//   marks   -> rich + marks@1 (formatting that overlaps typing and other formatting)
+//   spans   -> marks + spans@1 (block markers and whole-text updates)
+export const PROFILES = ["default", "core", "seq", "history", "rich", "marks", "spans"]
 
 export function generate(seed, { disjoint = false, profile = "default" } = {}) {
   if (!PROFILES.includes(profile)) throw Error("unknown profile " + profile)
@@ -96,10 +180,16 @@ export function generate(seed, { disjoint = false, profile = "default" } = {}) {
 
   const pick = rng(seed)
   const hasSeq = profile !== "core"
-  const hasHistory = profile === "history" || profile === "rich"
-  const hasWire = profile === "rich"
+  const hasSpans = profile === "spans"
+  const hasMarks = profile === "marks" || hasSpans
+  const hasWire = profile === "rich" || hasMarks
+  const hasHistory = profile === "history" || hasWire
   const steps = []
   const add = (op, doc, fields = {}) => steps.push({ op, doc, ...fields })
+
+  // Formatted text starts longer, so that concurrent ranges overlap.
+  const initialText = hasMarks ? "Plan 💡 the day" : "a💡b"
+  let initialItems = plain(initialText)
 
   add("create", "a", { actor: "aa" })
   const initDo = [
@@ -110,11 +200,16 @@ export function generate(seed, { disjoint = false, profile = "default" } = {}) {
   if (hasSeq) {
     initDo.push(
       ["put", ["n"], { counter: "0" }],
-      ["put", ["line"], { text: "a💡b" }],
+      ["put", ["line"], { text: initialText }],
       ["put", ["items"], { list: [] }],
       ["insert", ["items", 0], { str: "init" }],
       ["insert", ["items", 1], { int: "1" }],
     )
+  }
+  if (hasSpans) {
+    const [mutation, items] = richTextEdit("split", initialItems, "", pick)
+    initDo.push(mutation)
+    initialItems = items
   }
   add("edit", "a", { do: initDo })
   add("check", "a", { as: "base" })
@@ -123,14 +218,16 @@ export function generate(seed, { disjoint = false, profile = "default" } = {}) {
 
   let total = 0
   let totalChanges = 1
-  const glyphs = ["🍉", "é", "x", "👩‍💻", "e\u0301", "🇬🇧"]
+  // updateSpans deletes one scalar for each grapheme it removes, which corrupts text in every build.
+  // The update-spans-graphemes scenario covers that, so stay with single scalars here.
+  const glyphs = hasSpans ? ["🍉", "\u00e9", "x", "→"] : ["🍉", "é", "x", "👩‍💻", "e\u0301", "🇬🇧"]
   const docKeys = { a: "k0", b: "k1", c: "k2" }
 
   for (const doc of ["a", "b", "c"]) {
     // Track per-replica sequential lengths and exact current map values so every edit
     // is guaranteed by construction to emit a real operation and stay in bounds.
     let listLen = 2
-    let textLen = 3 // "a💡b" = 3 Unicode scalars
+    let items = initialItems
     const curValues = new Map([
       ["k0", '{"int":"1"}'],
       ["meta/tag", '{"str":"v0"}'],
@@ -168,12 +265,18 @@ export function generate(seed, { disjoint = false, profile = "default" } = {}) {
       }
       const ops = []
       const kind = pick(
-        hasSeq
+        hasMarks
+          ? [
+              ...["map", "list_ins", "text_ins", "text_ins", "text_del", "mark", "mark", "unmark"],
+              ...(hasSpans ? ["split", "split", "join", "update", "update", "update"] : []),
+            ]
+          : hasSeq
           ? disjoint
             ? ["map", "meta", "list_ins", "list_del", "text_ins", "text_del"]
             : ["map", "meta", "list_ins", "list_put", "list_del", "text_ins", "text_del"]
           : ["map", "meta", "map_del"],
       )
+      let written
       if (kind === "map") {
         ops.push(putScalar())
       } else if (kind === "meta") {
@@ -194,15 +297,20 @@ export function generate(seed, { disjoint = false, profile = "default" } = {}) {
         ops.push(["del", ["items", pos]])
         listLen--
       } else if (kind === "text_ins") {
-        const pos = pick(Array.from({ length: textLen + 1 }, (_, k) => k))
+        const pos = pick(Array.from({ length: items.length + 1 }, (_, k) => k))
         const ins = pick(glyphs) + doc
         ops.push(["splice", ["line"], pos, 0, ins])
-        textLen += Array.from(ins).length
-      } else if (kind === "text_del" && textLen > 0) {
-        const pos = pick(Array.from({ length: textLen }, (_, k) => k))
-        const del = Math.min(pick([1, 2]), textLen - pos)
+        items = items.toSpliced(pos, 0, ...plain(ins))
+      } else if (kind === "text_del" && items.length > 0) {
+        const pos = pick(Array.from({ length: items.length }, (_, k) => k))
+        const del = Math.min(pick([1, 2]), items.length - pos)
         ops.push(["splice", ["line"], pos, del, ""])
-        textLen -= del
+        items = items.toSpliced(pos, del)
+      } else if (["mark", "unmark", "split", "join", "update"].includes(kind) && items.length > 0) {
+        const [mutation, next] = richTextEdit(kind, items, token, pick)
+        ops.push(mutation)
+        items = next
+        if (kind === "update") written = textSpans(items)
       } else {
         ops.push(putScalar())
       }
@@ -212,6 +320,8 @@ export function generate(seed, { disjoint = false, profile = "default" } = {}) {
         ops.push(["inc", ["n"], String(delta)])
       }
       add("edit", doc, { do: ops })
+      // The text must now match what was written, whatever it held before.
+      if (written) add("check", doc, { as: "written_" + doc + i, expect: { spans: { "/line": written } } })
       if (hasHistory && i === 1 && doc !== "c") add("check", doc, { as: "mid_" + doc })
     }
   }
@@ -235,6 +345,7 @@ export function generate(seed, { disjoint = false, profile = "default" } = {}) {
     add("load", "foreign", { actor: "ee", side: "reader", data: "bytes" })
     add("check", "foreign", { as: "persisted", same: "joined" })
     add("check", "foreign", { as: "foreign_base", at: "base", same: "base" })
+    if (hasMarks) add("check", "foreign", { as: "foreign_b", at: "mid_b", same: "mid_b" })
     add("changes", "a", { as: "all", count: totalChanges })
     add("create", "fresh", { actor: "ff", side: "reader" })
     // Deliver out-of-order dependent changes first, then ONLY the remaining changes
@@ -268,6 +379,8 @@ export function generate(seed, { disjoint = false, profile = "default" } = {}) {
   if (hasSeq) capabilities.push("list", "text", "counter")
   if (hasHistory) capabilities.push("history")
   if (hasWire) capabilities.push("binary", "changes", "queue")
+  if (hasMarks) capabilities.push("marks")
+  if (hasSpans) capabilities.push("spans")
   if (!disjoint) capabilities.push("conflicts")
 
   return {

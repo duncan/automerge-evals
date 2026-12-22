@@ -16,7 +16,7 @@ shift 2
 status=0
 echo "Seeds from $seed, $count per profile, on $(uname -s)"
 echo
-for profile in default core seq history rich; do
+for profile in default core seq history rich marks spans; do
     for keys in shared disjoint; do
         options=(--profile "$profile" --seed "$seed" --count "$count" --oracle rust "$@")
         if [ "$keys" = disjoint ]; then options+=(--disjoint); fi
