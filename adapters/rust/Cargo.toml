@@ -1,8 +1,13 @@
 [package]
 name = "automerge-eval-rust"
-version = "0.1.0"
+# Matches the Automerge version, which the adapter reports.
+version = "0.13.0"
 edition = "2021"
 publish = false
+
+[features]
+# Before 0.13.0, with_actor returned the document instead of a Result.
+infallible-actor = []
 
 [dependencies]
 automerge = "=0.13.0"

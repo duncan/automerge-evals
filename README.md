@@ -22,6 +22,7 @@ For the full local suite, install Rust with Cargo (native adapter tested with 1.
 
 ```sh
 npm run build
+npm run build:versions
 # On macOS only
 if [ "$(uname)" = Darwin ]; then
   npm run build:swift
@@ -54,6 +55,34 @@ npm run --silent report:swift -- PATH_TO_MACOS_ARTIFACT
 
 Omit the directory to run the full matrix for your platform after building the adapters. Each local report runs 100 seeds per schedule. CI uses ten and reuses the same results for every report.
 
+## Results by version
+
+Each implementation runs at its current pin, plus selected older releases. Interop pairs count every run that a build takes part in as writer or reader, across all builds, so rows overlap. A known failure counts for both sides of its pair, whichever caused it.
+
+<!-- results:start -->
+| Implementation | Version | Scenarios | Interop pairs | Fixture imports |
+| --- | --- | --- | --- | --- |
+| Rust | 0.13.0 | 67 passed | 111 passed, 2 known failures, 4 unsupported | 16 passed |
+| Rust | 0.12.0 | 67 passed | 111 passed, 2 known failures, 4 unsupported | 16 passed |
+| JavaScript | 3.6.0 | 57 passed, 5 known failures, 5 unsupported | 107 passed, 6 known failures, 4 unsupported | 14 passed, 2 unsupported |
+| JavaScript | 3.5.0 | 56 passed, 6 known failures, 5 unsupported | 107 passed, 6 known failures, 4 unsupported | 14 passed, 2 unsupported |
+| Swift | 0.7.2 | 48 passed, 2 known failures, 17 unsupported | 97 passed, 2 known failures, 18 unsupported | 14 passed, 2 unsupported |
+
+Known failures:
+
+* `concurrent-list` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 as float64 instead of int (splice_from_hydrate) ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
+* `conflict-values-unicode` · automerge-swift 0.7.2 getAll returns Set&lt;Value> using Swift String canonical Unicode equivalence, collapsing NFC é and NFD e\u0301 into one set element
+* `counter-candidates` · @automerge/automerge 3.5.0 and 3.6.0: returns visible counter 6 before reload and 8 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
+* `deleted-anchor` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 as float64 instead of int (splice_from_hydrate) ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
+* `interleaved-actors` · automerge-swift 0.7.2 (automerge 0.7.2) panics with MissingOps in Document.forkAt(heads:) after interleaved actor writes
+* `list-counter-conflict` · @automerge/automerge 3.5.0 and 3.6.0: returns visible list counter 5 before reload and 8 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
+* `list-integer-types` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 and -1 as float64 instead of int ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
+* `list-resolve` · @automerge/automerge 3.5.0: view at earlier heads omits conflicts that a later edit resolved. Fixed in 3.6.0
+* `mixed-increment` · @automerge/automerge 3.5.0 and 3.6.0: returns visible counter 5 before reload and 15 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
+<!-- results:end -->
+
+Rust and JavaScript share core source, so their agreement is not independent evidence. On macOS, `npm run results` rebuilds this table from the built adapters, and CI checks that it is current.
+
 ## Investigate a difference
 
 ```sh
@@ -70,7 +99,7 @@ Omit the directory to run the full matrix for your platform after building the a
 ./automerge-eval compare before.json after.json
 ```
 
-`run` selects single-adapter cases. `interop` and `generate` exercise ordered pairs including self-pairs. The default is all configured adapters for this OS. macOS includes Swift. Other platforms run Rust and JavaScript. Generated failures go to `failures/`. Prefer `shrink ... --oracle rust` whenever an oracle is available so reductions keep the oracle passing; standalone shrinking without an oracle preserves the exact failure diff/rejection but cannot independently guarantee that a reduced scenario remains semantically valid. Use `--json` for full observations and reproduction commands. Exit 1 indicates a failure, infrastructure error or report difference. Usage and input errors exit 2. Unsupported, skipped and expected failures have distinct counts and never contribute to passes. CI checks the known unsupported set separately.
+`run` selects single-adapter cases. `interop` and `generate` exercise ordered pairs including self-pairs. The default is all current adapters for this OS. Add `--versions` to include the older [pinned builds](versions.json), or name one, as in `--adapter javascript-3.5.0`. macOS includes Swift. Other platforms run Rust and JavaScript. Generated failures go to `failures/`. Prefer `shrink ... --oracle rust` whenever an oracle is available so reductions keep the oracle passing; standalone shrinking without an oracle preserves the exact failure diff/rejection but cannot independently guarantee that a reduced scenario remains semantically valid. Use `--json` for full observations and reproduction commands. Exit 1 indicates a failure, infrastructure error or report difference. Usage and input errors exit 2. Unsupported, skipped and expected failures have distinct counts and never contribute to passes. CI checks the known unsupported set separately.
 
 ## Current scope
 

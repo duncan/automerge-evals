@@ -12,6 +12,12 @@
     "conflicts@1",
     "history@1"
   ],
+  "xfail": {
+    "javascript-3.5.0": {
+      "path": "then/conflicts/~1l~10",
+      "reason": "@automerge/automerge 3.5.0: view at earlier heads omits conflicts that a later edit resolved. Fixed in 3.6.0"
+    }
+  },
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"int": "1"}]]},

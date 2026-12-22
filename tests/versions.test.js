@@ -1,0 +1,113 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { Adapter } from "../runner/adapter.js"
+import { evaluate } from "../runner/evaluate.js"
+import { render, replaceTable } from "../runner/results.js"
+import { read, root, validateScenario } from "../runner/schema.js"
+
+const example = () => read(root + "scenarios/core/map-lifecycle.json")
+const issue = "https://github.com/automerge/automerge/issues/1839"
+
+test("older builds share a known failure unless they have their own entry", async () => {
+  const peer = `
+    require("node:readline").createInterface({input:process.stdin}).on("line",line=>{
+      const {op}=JSON.parse(line)
+      console.log(JSON.stringify(op==="inspect"?{error:"missing ops"}:
+        {ok:op==="hello"?{version:"1",protocol:1,capabilities:["core@1"]}:null}))
+    })`
+  const command = [process.execPath, "--input-type=commonjs", "-e", peer]
+  const pool = new Map([
+    ["lib", new Adapter({ command, version: "1" })],
+    ["lib-1", new Adapter({ command, version: "1", family: "lib" })],
+  ])
+  const known = { step: 4, reject: "missing ops", reason: "known", issue }
+  const run = (name, xfail) => evaluate(validateScenario({ ...example(), xfail }), [name], pool)
+  try {
+    for (const name of pool.keys()) {
+      const r = await run(name, { lib: known })
+      assert.equal(r.status, "expected-failure")
+      assert.equal(r.issue, issue)
+    }
+    // An entry for one build neither excuses the others nor yields to the shared one.
+    assert.equal((await run("lib", { "lib-1": known })).status, "failed")
+    assert.equal((await run("lib-1", { "lib-1": known })).status, "expected-failure")
+    const stale = { ...known, reject: "something else" }
+    assert.equal((await run("lib-1", { lib: known, "lib-1": stale })).status, "failed")
+  } finally {
+    for (const a of pool.values()) a.stop()
+  }
+})
+
+test("older builds run only when named or with --versions", () => {
+  const dir = mkdtempSync(tmpdir() + "/automerge-versions-")
+  const entry = { command: [process.execPath, "-e", ""], version: "test" }
+  const run = (manifest, ...args) => {
+    writeFileSync(dir + "/manifest.json", JSON.stringify({ protocol: 1, ...manifest }))
+    writeFileSync(dir + "/case.json", JSON.stringify({ ...example(), skip: "test selection only" }))
+    return spawnSync(
+      process.execPath,
+      [root + "automerge-eval", "replay", dir + "/case.json", "--manifest", dir + "/manifest.json", "--json", ...args],
+      { encoding: "utf8" },
+    )
+  }
+  const manifest = { adapters: { lib: entry }, builds: { "lib-1": { ...entry, family: "lib" } } }
+  const names = (...args) => JSON.parse(run(manifest, ...args).stdout).results.flatMap((r) => r.adapters)
+  assert.deepEqual(names(), ["lib"])
+  assert.deepEqual(names("--all"), ["lib"])
+  assert.deepEqual(names("--versions"), ["lib", "lib-1"])
+  assert.deepEqual(names("--adapter", "lib-1"), ["lib-1"])
+  assert.match(run(manifest, "--versions", "--all").stderr, /choose just one/)
+  assert.match(run({ ...manifest, builds: { lib: entry } }).stderr, /build repeats adapter lib/)
+})
+
+const manifest = {
+  adapters: { lib: { version: "2" } },
+  builds: { "lib-1": { version: "1", family: "lib" } },
+}
+const result = (id, adapters, status = "passed", rest = {}) => ({ id, adapters, status, ...rest })
+const suites = (...extra) => [
+  [result("a", ["lib"]), result("a", ["lib-1"]), ...extra],
+  [result("b", ["lib", "lib"]), result("b", ["lib", "lib-1"]), result("b", ["lib-1", "lib-1"])],
+  [result("c", ["lib"]), result("c", ["lib-1"], "unsupported")],
+]
+
+test("the results table counts each status apart and links known failures", () => {
+  const reason = "returns Set<Value>"
+  const table = render(manifest, suites(result("d", ["lib-1"], "expected-failure", { reason, issue })))
+  assert.match(table, /\| lib \| 2 \| 1 passed \| 2 passed \| 1 passed \|/)
+  assert.match(table, /\| lib \| 1 \| 1 passed, 1 known failure \| 2 passed \| 0 passed, 1 unsupported \|/)
+  assert.ok(table.includes("* `d` · returns Set&lt;Value> ([automerge/automerge#1839](" + issue + "))"))
+})
+
+test("the results table never publishes a failure or drops a build", () => {
+  for (const status of ["failed", "infrastructure-error", "skipped"])
+    assert.throws(() => render(manifest, suites(result("d", ["lib"], status))), /cannot publish/)
+  assert.throws(() => render({ ...manifest, builds: { old: { version: "1", family: "gone" } } }, suites()), /unknown family/)
+  assert.throws(() => render({ adapters: { ...manifest.adapters, more: { version: "1" } } }, suites()), /no results for more/)
+})
+
+test("the results table replaces only the marked section", () => {
+  const text = "before\n<!-- results:start -->\nold\n<!-- results:end -->\nafter\n"
+  assert.equal(replaceTable(text, "new"), text.replace("old", "new"))
+  assert.equal(replaceTable(replaceTable(text, "x"), "old"), text)
+  assert.throws(() => replaceTable("no markers", "new"), /markers/)
+  assert.throws(() => replaceTable(text + text, "new"), /markers/)
+})
+
+test("adapters report the release pinned for each build", async () => {
+  const { adapters, builds } = read(root + "versions.json")
+  for (const [name, build] of Object.entries(builds)) {
+    assert.ok(adapters[build.family], name)
+    assert.ok(name === build.family + "-" + build.version, name)
+    if (!existsSync(root + build.command[0]) && build.command[0] !== "node") continue
+    const adapter = new Adapter(build)
+    try {
+      assert.equal((await adapter.hello()).version, build.version)
+    } finally {
+      adapter.stop()
+    }
+  }
+})

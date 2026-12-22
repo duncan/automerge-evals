@@ -380,6 +380,12 @@ export async function execute(s, writer, reader, result) {
   }
 }
 
+// An entry for an exact build wins. Otherwise builds of the same implementation share its entry.
+function knownFailure(s, pair, pool) {
+  const families = pair.map((k) => pool.get(k).family ?? k)
+  return s.xfail?.[pair.join("->")] ?? s.xfail?.[families.join("->")]
+}
+
 export async function evaluate(s, pair, pool, work = execute) {
   const result = {
     id: s.id,
@@ -388,7 +394,7 @@ export async function evaluate(s, pair, pool, work = execute) {
     versions: pair.map((k) => pool.get(k).version),
     observations: {},
   }
-  const xfail = s.xfail?.[pair.join("->")]
+  const xfail = knownFailure(s, pair, pool)
   if (s.skip) return { ...result, status: "skipped", reason: s.skip }
   try {
     const participants = [...new Set(pair.map((k) => pool.get(k)))]
@@ -417,6 +423,7 @@ export async function evaluate(s, pair, pool, work = execute) {
     ) {
       result.status = "expected-failure"
       result.reason = xfail.reason
+      if (xfail.issue) result.issue = xfail.issue
     }
     if (e instanceof Rejection) {
       result.expected = "operation accepted"
@@ -456,17 +463,18 @@ export async function evaluateWithOracle(s, pair, pool, { oracle, oracleResult, 
       compareConflicts,
       compareConflictValues,
     })
-    const xfail = s.xfail?.[pair.join("->")]
+    const xfail = knownFailure(s, pair, pool)
     if (xfail?.path?.startsWith("oracle/")) {
       r.status = "failed"
       r.reason = "unexpected pass: " + xfail.reason
     }
   } catch (e) {
     if (e instanceof Difference) {
-      const xfail = s.xfail?.[pair.join("->")]
+      const xfail = knownFailure(s, pair, pool)
       if (xfail && xfail.path && e.path === xfail.path) {
         r.status = "expected-failure"
         r.reason = xfail.reason
+        if (xfail.issue) r.issue = xfail.issue
       } else {
         r.status = "failed"
       }

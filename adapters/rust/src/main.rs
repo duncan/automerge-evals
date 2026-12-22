@@ -184,7 +184,7 @@ fn request(docs: &mut HashMap<String, AutoCommit>, r: J) -> Result<J> {
     if op == "hello" {
         return Ok(json!({
             "protocol": 1,
-            "version": "0.13.0",
+            "version": env!("CARGO_PKG_VERSION"),
             "capabilities": [
                 "core@1", "list@1", "text@1", "counter@1", "binary@1", "changes@1",
                 "history@1", "conflicts@1", "conflict-values@1", "queue@1", "numeric64@1",
@@ -206,10 +206,10 @@ fn request(docs: &mut HashMap<String, AutoCommit>, r: J) -> Result<J> {
                 .fork(),
             _ => AutoCommit::load(&hex::decode(string(&r["data"])?)?)?,
         };
-        docs.insert(
-            name.into(),
-            doc.with_actor(ActorId::from(hex::decode(string(&r["actor"])?)?))?,
-        );
+        let doc = doc.with_actor(ActorId::from(hex::decode(string(&r["actor"])?)?));
+        #[cfg(not(feature = "infallible-actor"))]
+        let doc = doc?;
+        docs.insert(name.into(), doc);
         return Ok(J::Null);
     }
     let mut doc = docs.remove(name).ok_or("missing document")?;

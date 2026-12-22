@@ -1,10 +1,10 @@
-import * as A from "@automerge/automerge"
 import { createInterface } from "node:readline"
 import { createRequire } from "node:module"
 
-const version = createRequire(import.meta.url)(
-  "./node_modules/@automerge/automerge/package.json",
-).version
+// An npm alias in package.json selects another release.
+const name = process.argv[2] ?? "@automerge/automerge"
+const A = await import(name)
+const { version } = createRequire(import.meta.url)("./node_modules/" + name + "/package.json")
 const docs = new Map()
 const hex = (data) => Buffer.from(data).toString("hex")
 const bytes = (data) => Uint8Array.from(Buffer.from(data, "hex"))

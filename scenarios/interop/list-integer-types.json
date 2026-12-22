@@ -14,17 +14,20 @@
     "javascript->rust": {
       "step": 3,
       "reject": "requires numeric64@1",
-      "reason": "@automerge/automerge 3.6.0 list.insertAt encodes 0 and -1 as float64 instead of int"
+      "reason": "@automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 and -1 as float64 instead of int",
+      "issue": "https://github.com/automerge/automerge/issues/1839"
     },
     "javascript->javascript": {
       "step": 3,
       "reject": "requires numeric64@1",
-      "reason": "@automerge/automerge 3.6.0 list.insertAt encodes 0 and -1 as float64 instead of int"
+      "reason": "@automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 and -1 as float64 instead of int",
+      "issue": "https://github.com/automerge/automerge/issues/1839"
     },
     "javascript->swift": {
       "step": 3,
       "reject": "requires numeric64@1",
-      "reason": "@automerge/automerge 3.6.0 list.insertAt encodes 0 and -1 as float64 instead of int"
+      "reason": "@automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 and -1 as float64 instead of int",
+      "issue": "https://github.com/automerge/automerge/issues/1839"
     }
   },
   "steps": [
