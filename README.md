@@ -35,15 +35,16 @@ npm test
 ./automerge-eval fixtures run --all
 ./automerge-eval generate --seed 42 --count 10
 ./automerge-eval generate --disjoint --seed 42 --count 10
+tests/random.sh 42 10
 ```
 
 The executable is also available as `node automerge-eval`. No global installation is needed. The runner never builds an adapter or refreshes an expectation on your behalf.
 
 ## Adapter coverage
 
-The [Evaluate workflow](.github/workflows/evaluate.yml) publishes Rust and JavaScript reports on Ubuntu and macOS, plus Swift on macOS. Each job shows the reports in its summary and saves the Markdown alongside the raw JSON in its `observations-*` artifact.
+The [Evaluate workflow](.github/workflows/evaluate.yml) publishes Rust and JavaScript reports on Ubuntu and macOS, plus Swift on macOS. The reports are not committed, because they would go stale. Each job shows them in its summary and saves the Markdown alongside the raw JSON in its `observations-*` artifact.
 
-Read the 100-seed macOS reports for [Rust](docs/rust-coverage.md), [JavaScript](docs/javascript-coverage.md) and [Swift](docs/swift-coverage.md). Each report counts runs involving that adapter. A Rust → JavaScript run appears in both reports, so their totals overlap. The reports separate missing capabilities from cases blocked only when paired with another adapter. The Swift report also includes direct public API observations.
+Each report counts runs involving that adapter. A Rust → JavaScript run appears in both reports, so their totals overlap. The reports separate missing capabilities from cases blocked only when paired with another adapter. The Swift report also includes direct public API observations.
 
 To render a downloaded artifact at the matching revision, pass its extracted directory to the corresponding command.
 
@@ -100,6 +101,10 @@ Everything it builds goes in `head/`, which Git ignores.
 
 A second job, on macOS, evaluates `main` of [duncan/automerge-swift](https://github.com/duncan/automerge-swift), a fork of the Swift package that builds on a newer Automerge core. The fork has its own adapter. To run it locally, build all the adapters above, then run its `scripts/evals.sh` with the path to this repository.
 
+### Random schedules
+
+Pull requests replay fixed seeds, so they never fail by chance. The [random schedules workflow](.github/workflows/random.yml) runs every generator profile on 300 new seeds each night. Its job summary gives the seed range and a command for each failure, and its artifact holds the failing schedules. To run a range locally, use `tests/random.sh SEED COUNT`.
+
 ## Investigate a difference
 
 ```sh
@@ -116,11 +121,11 @@ A second job, on macOS, evaluates `main` of [duncan/automerge-swift](https://git
 ./automerge-eval compare before.json after.json
 ```
 
-`run` selects single-adapter cases. `interop` and `generate` exercise ordered pairs including self-pairs. The default is all current adapters for this OS. Add `--versions` to include the older [pinned builds](versions.json), or name one, as in `--adapter javascript-3.5.0`. macOS includes Swift. Other platforms run Rust and JavaScript. Generated failures go to `failures/`. Prefer `shrink ... --oracle rust` whenever an oracle is available so reductions keep the oracle passing; standalone shrinking without an oracle preserves the exact failure diff/rejection but cannot independently guarantee that a reduced scenario remains semantically valid. Use `--json` for full observations and reproduction commands. Exit 1 indicates a failure, infrastructure error or report difference. Usage and input errors exit 2. Unsupported, skipped and expected failures have distinct counts and never contribute to passes. CI checks the known unsupported set separately.
+`run` selects single-adapter cases. `interop` and `generate` exercise ordered pairs including self-pairs. The default is all current adapters for this OS. Add `--versions` to include the older [pinned builds](versions.json), or name one, as in `--adapter javascript-3.5.0`. macOS includes Swift. Other platforms run Rust and JavaScript. Generated failures go to `failures/`. Prefer `shrink ... --oracle rust` whenever an oracle is available so reductions keep the oracle passing; standalone shrinking without an oracle preserves the exact failure diff/rejection but cannot independently guarantee that a reduced scenario remains semantically valid. Use `--json` for full observations and reproduction commands. Exit 1 indicates a failure, infrastructure error or report difference. Usage and input errors exit 2. Each failed expectation states its [basis](docs/architecture.md#what-counts-as-evidence) and source, so you can tell a broken invariant from a changed observation. Unsupported, skipped and expected failures have distinct counts and never contribute to passes. CI checks the known unsupported set separately.
 
 ## Current scope
 
-[80 hand-authored scenarios](scenarios) include [upstream regression and interoperability cases](docs/upstream-candidates.md), a [12-rung atomic binary ladder](docs/binary-ladder.md), scalar-index Unicode edits, offline Markdown collaboration, duplicate and reordered delivery, static upstream binary fixtures, a rejected unknown chunk and a release-sensitive dependency chain. [Local results](docs/results.md) cover all nine pairings, committed fixtures, 100 seeds and a previous JS release.
+[80 hand-authored scenarios](scenarios) include [upstream regression and interoperability cases](docs/upstream-candidates.md), a [12-rung atomic binary ladder](docs/binary-ladder.md), scalar-index Unicode edits, offline Markdown collaboration, duplicate and reordered delivery, static upstream binary fixtures, a rejected unknown chunk and a release-sensitive dependency chain. [Binding observations](docs/results.md) record behavior that the pass counts do not show.
 
 [The pins](versions.json) include native Rust 0.13.0 and JavaScript 3.6.0 via its public API. These two use the same Rust core source. JavaScript lacks two capabilities in this harness, full numeric fidelity and text object identity directly inside a list. The macOS [Swift adapter](adapters/swift/README.md) uses unmodified upstream Automerge Swift 0.7.2. Its public API exposes conflict values without the scalar operation IDs required by `conflicts@1`. Cursors, rich text, patches, streaming incremental files, network sync, experimental extensions and performance measurement are [future work](docs/roadmap.md).
 

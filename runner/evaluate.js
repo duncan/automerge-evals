@@ -46,8 +46,17 @@ export function compare(expected, actual, path = "$") {
   throw new Difference(path, expected, actual)
 }
 
+// These rules hold for every history, whatever the basis of the scenario that produced it.
+export function checkHistory(observation) {
+  try {
+    verifyHistory(observation)
+  } catch (e) {
+    throw Object.assign(e, { basis: "invariant", source: "history consistency" })
+  }
+}
+
 // In a complete history, tips are precisely the changes no other change depends on.
-export function checkHistory({ heads, graph }) {
+function verifyHistory({ heads, graph }) {
   const tips = new Set(Object.keys(graph))
   const children = new Map([...tips].map((k) => [k, 0]))
   for (const [hash, deps] of Object.entries(graph)) {
@@ -397,6 +406,21 @@ function knownFailure(s, pair, pool) {
   }
 }
 
+// Why a failed expectation is required. An implementer needs to know whether the specification
+// says so or one version happened to do it. Checks may override the scenario's basis.
+function requirement(s, result, error, work) {
+  if (error.basis) return { basis: error.basis, source: error.source }
+  if (error.path?.startsWith("oracle/")) return { basis: "reference", source: result.oracle }
+  // Importing a fixture must match its pinned observation. Later edits and reloads must preserve it.
+  if (work !== execute)
+    return {
+      basis: error.path?.includes("/post-edit/") ? "invariant" : "reference",
+      source: "fixtures/" + s.id + ".json",
+    }
+  const { basis = s.basis, source = s.source } = result.operation ?? {}
+  return { basis, source }
+}
+
 export async function evaluate(s, pair, pool, work = execute) {
   const result = {
     id: s.id,
@@ -442,6 +466,8 @@ export async function evaluate(s, pair, pool, work = execute) {
     }
     result.error = e.message
     if (e instanceof Difference) Object.assign(result, e)
+    if (result.status !== "infrastructure-error")
+      Object.assign(result, requirement(s, result, e, work))
   }
   return result
 }
@@ -490,7 +516,7 @@ export async function evaluateWithOracle(s, pair, pool, { oracle, oracleResult, 
         r.status = "failed"
       }
       r.error = e.message
-      Object.assign(r, e)
+      Object.assign(r, e, requirement(s, r, e, work))
     } else if (e instanceof InconclusiveError) {
       r.status = "infrastructure-error"
       r.error = e.message

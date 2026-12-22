@@ -48,6 +48,8 @@ jobs:
       - run: ./automerge-eval generate --disjoint --seed 42 --count 10 --json > disjoint.json
       - run: ./automerge-eval generate --profile core --seed 42 --count 10 --oracle rust
       - run: ./automerge-eval generate --profile seq --disjoint --seed 42 --count 10 --oracle rust
+      - run: ./automerge-eval generate --profile history --seed 42 --count 10 --oracle rust
+      - run: ./automerge-eval generate --profile rich --disjoint --seed 42 --count 10 --oracle rust
       - run: node tests/check-coverage.js behavior.json interop.json reference.json random.json disjoint.json
       - run: ./automerge-eval run --versions
       - run: ./automerge-eval interop --versions

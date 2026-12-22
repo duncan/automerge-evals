@@ -4,16 +4,27 @@ import { root, validate } from "./schema.js"
 
 export class Rejection extends Error {}
 export class Adapter {
-  constructor({ command: [exe, ...args], version, family }) {
+  constructor({ command, version, family }) {
+    this.command = command
     this.version = version
     this.family = family
-    this.child = spawn(exe, args, { cwd: root, stdio: ["pipe", "pipe", "inherit"] })
-    this.child.on("error", (e) => this.stop(e))
-    this.child.stdin.on("error", (e) => this.stop(e))
-    this.child.on("exit", (code, signal) => this.stop(Error("adapter exited " + (signal || code))))
-    createInterface({ input: this.child.stdout }).on("line", (line) => {
+    this.start()
+  }
+  start() {
+    const [exe, ...args] = this.command
+    const child = spawn(exe, args, { cwd: root, stdio: ["pipe", "pipe", "inherit"] })
+    this.child = child
+    this.dead = null
+    this.info = null
+    // A replaced process can still report its exit. Only the current one may stop the adapter.
+    const stop = (e) => this.child === child && this.stop(e)
+    child.on("error", stop)
+    child.stdin.on("error", stop)
+    child.on("exit", (code, signal) => stop(Error("adapter exited " + (signal || code))))
+    createInterface({ input: child.stdout }).on("line", (line) => {
+      if (this.child !== child || this.dead) return
       const call = this.pending
-      if (!call) return this.stop(Error("unexpected stdout"))
+      if (!call) return stop(Error("unexpected stdout"))
       try {
         const reply = JSON.parse(line)
         validate("reply", reply)
@@ -27,12 +38,13 @@ export class Adapter {
         }
         this.pending = null
       } catch (e) {
-        this.stop(e)
+        stop(e)
       }
     })
   }
-  stop(error = Error("closed")) {
-    this.dead ||= error
+  stop(error) {
+    this.closed ||= !error
+    this.dead ||= error || Error("closed")
     this.pending?.reject(this.dead)
     this.pending = null
     this.child.kill()
@@ -51,10 +63,14 @@ export class Adapter {
       clearTimeout(timer)
     }
   }
+  // Each scenario begins here. A crash or timeout ends only the scenario that caused it, so
+  // replace a process that died after answering hello. One that never answered stays dead.
   async hello() {
+    if (this.dead && this.ready && !this.closed) this.start()
     this.info ||= await this.send({ op: "hello" })
     if (this.info.version !== this.version)
       throw Error("expected version " + this.version + ", got " + this.info.version)
+    this.ready = true
     return this.info
   }
 }

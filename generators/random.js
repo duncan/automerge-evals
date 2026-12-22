@@ -1,6 +1,10 @@
-// Fixed 32-bit LCG.
+// Fixed 32-bit LCG. Its first draws barely differ between nearby seeds, so mix the seed first
+// (the MurmurHash3 finalizer, which maps distinct seeds to distinct states).
 function rng(seed) {
-  let state = seed
+  let state = seed ^ (seed >>> 16)
+  state = Math.imul(state, 0x85ebca6b)
+  state = Math.imul(state ^ (state >>> 13), 0xc2b2ae35)
+  state = (state ^ (state >>> 16)) >>> 0
   return function pick(items) {
     state = (Math.imul(1664525, state) + 1013904223) >>> 0
     return items[Math.floor((state / 4294967296) * items.length)]
@@ -72,7 +76,7 @@ function generateLegacy(seed, { disjoint = false } = {}) {
     description: disjoint
       ? "Disjoint scalar keys, concurrent list, counter and text edits and mixed round trips"
       : "Three offline writers, opposite merge orders and a mixed round trip",
-    source: "generators/random.js v1",
+    source: "generators/random.js v2",
     basis: "invariant",
     requires: capabilities.map((x) => x + "@1"),
     steps,
@@ -279,7 +283,7 @@ export function generate(seed, { disjoint = false, profile = "default" } = {}) {
       " (seed " +
       seed +
       ")",
-    source: "generators/random.js v2 (" + profile + ")",
+    source: "generators/random.js v3 (" + profile + ")",
     basis: "invariant",
     requires: capabilities.map((x) => x + "@1"),
     steps,
