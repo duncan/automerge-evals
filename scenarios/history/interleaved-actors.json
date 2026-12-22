@@ -14,7 +14,8 @@
       "step": 8,
       "reject": "MissingOps",
       "reason": "automerge-swift 0.7.2 (automerge 0.7.2) panics with MissingOps in Document.forkAt(heads:) after interleaved actor writes"
-    }
+    },
+    "swift-fork": null
   },
   "steps": [
     {"op": "create", "doc": "a", "actor": "bb"},

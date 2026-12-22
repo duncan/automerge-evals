@@ -20,6 +20,9 @@ rmSync(head + "versions.json", { force: true })
 if (!existsSync(source + ".git")) run(root, "git", "init", "--quiet", source)
 run(source, "git", "fetch", "--quiet", "--depth", "1", repository, ref)
 run(source, "git", "checkout", "--quiet", "--force", "--detach", "FETCH_HEAD")
+// Git ignores these, so they would survive a change of revision.
+rmSync(source + "rust/Cargo.lock", { force: true })
+rmSync(source + "javascript/dist", { recursive: true, force: true })
 const revision = text(source, "git", "rev-parse", "HEAD")
 // Semver build metadata, so that every report names the commit.
 const stamp = (version) => version + "+" + revision.slice(0, 12)
@@ -27,13 +30,16 @@ const stamp = (version) => version + "+" + revision.slice(0, 12)
 // Rust: the pinned adapter with its Automerge dependency replaced.
 const rust = head + "rust/"
 const crate = source + "rust/automerge"
-const coreVersion = readFileSync(crate + "/Cargo.toml", "utf8").match(/^version = "(.+)"$/m)[1]
+const coreVersion = readFileSync(crate + "/Cargo.toml", "utf8").match(/^version = "(.+)"$/m)?.[1]
+if (!coreVersion) throw Error("no literal version in " + crate + "/Cargo.toml")
 const cargo = readFileSync(root + "adapters/rust/Cargo.toml", "utf8")
 const pinned = adapters.rust.version
 const headCargo = cargo
   .replace(`version = "${pinned}"`, `version = "${stamp(coreVersion)}"`)
   .replace(`automerge = "=${pinned}"`, `automerge = { path = "../automerge/rust/automerge" }`)
 if (headCargo.includes(pinned + '"')) throw Error("could not replace the pin in adapters/rust/Cargo.toml")
+rmSync(rust + "src", { recursive: true, force: true })
+rmSync(rust + "Cargo.lock", { force: true })
 mkdirSync(rust, { recursive: true })
 writeFileSync(rust + "Cargo.toml", headCargo)
 cpSync(root + "adapters/rust/src", rust + "src", { recursive: true })

@@ -381,12 +381,20 @@ export async function execute(s, writer, reader, result) {
 }
 
 // An entry for an exact build wins. Otherwise builds of the same implementation share its entry.
+// The most specific entry applies: the exact builds, then one build with the other side's
+// family, then both families. null states that a build does not have its family's failure.
 function knownFailure(s, pair, pool) {
   const families = pair.map((k) => pool.get(k).family ?? k)
-  const own = pair.join("->")
-  // null states that this build does not have its family's known failure.
-  if (Object.hasOwn(s.xfail ?? {}, own)) return s.xfail[own]
-  return s.xfail?.[families.join("->")]
+  const [w, r] = pair
+  const [fw, fr] = families
+  const oneBuild = pair.length === 2 ? [w + "->" + fr, fw + "->" + r] : []
+  for (const keys of [[pair.join("->")], oneBuild, [families.join("->")]]) {
+    const found = keys.filter((k) => Object.hasOwn(s.xfail ?? {}, k))
+    if (!found.length) continue
+    if (!isDeepStrictEqual(s.xfail[found[0]], s.xfail[found.at(-1)]))
+      throw Error(s.id + ": xfail " + found.join(" and ") + " disagree. Add " + pair.join("->"))
+    return s.xfail[found[0]]
+  }
 }
 
 export async function evaluate(s, pair, pool, work = execute) {

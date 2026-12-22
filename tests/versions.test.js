@@ -44,6 +44,36 @@ test("older builds share a known failure unless they have their own entry", asyn
   }
 })
 
+test("an interop entry for one build covers every build on the other side", async () => {
+  const peer = `
+    require("node:readline").createInterface({input:process.stdin}).on("line",line=>{
+      const {op}=JSON.parse(line)
+      console.log(JSON.stringify(op==="inspect"?{error:"missing ops"}:
+        {ok:op==="hello"?{version:"1",protocol:1,capabilities:["core@1"]}:null}))
+    })`
+  const command = [process.execPath, "--input-type=commonjs", "-e", peer]
+  const pool = new Map(
+    [["w"], ["w-1", "w"], ["r"], ["r-1", "r"]].map(([name, family]) => [name, new Adapter({ command, version: "1", family })]),
+  )
+  const known = { step: 4, reject: "missing ops", reason: "known" }
+  const run = async (xfail, ...pair) =>
+    (await evaluate(validateScenario({ ...example(), xfail }), pair, pool)).status
+  try {
+    for (const w of ["w", "w-1"])
+      for (const r of ["r", "r-1"]) {
+        assert.equal(await run({ "w->r": known }, w, r), "expected-failure")
+        assert.equal(await run({ "w->r": known, "w-1->r": null }, w, r), w === "w-1" ? "failed" : "expected-failure")
+        assert.equal(await run({ "w->r": known, "w->r-1": null }, w, r), r === "r-1" ? "failed" : "expected-failure")
+      }
+    const split = { "w-1->r": null, "w->r-1": known }
+    await assert.rejects(run(split, "w-1", "r-1"), /disagree. Add w-1->r-1/)
+    assert.equal(await run({ ...split, "w-1->r-1": known }, "w-1", "r-1"), "expected-failure")
+    assert.equal(await run({ "w-1->r": null, "w->r-1": null, "w->r": known }, "w-1", "r-1"), "failed")
+  } finally {
+    for (const a of pool.values()) a.stop()
+  }
+})
+
 test("older builds run only when named or with --versions", () => {
   const dir = mkdtempSync(tmpdir() + "/automerge-versions-")
   const entry = { command: [process.execPath, "-e", ""], version: "test" }
@@ -64,6 +94,15 @@ test("older builds run only when named or with --versions", () => {
   assert.deepEqual(names("--adapter", "lib-1"), ["lib-1"])
   assert.match(run(manifest, "--versions", "--all").stderr, /choose just one/)
   assert.match(run({ ...manifest, builds: { lib: entry } }).stderr, /build repeats adapter lib/)
+  assert.match(run({ ...manifest, builds: { "lib-1": { ...entry, family: "lob" } } }).stderr, /unknown family lob/)
+  assert.match(run({ ...manifest, builds: { "lib-1": entry } }).stderr, /unknown family undefined/)
+  // A build runs only where its family does, unless it declares its own platforms.
+  const elsewhere = { ...entry, platforms: ["none"] }
+  const adapters = { lib: elsewhere, other: entry }
+  const old = { ...entry, family: "lib" }
+  const on = (builds) => JSON.parse(run({ adapters, builds }, "--versions").stdout).results.flatMap((r) => r.adapters)
+  assert.deepEqual(on({ "lib-1": old }), ["other"])
+  assert.deepEqual(on({ "lib-1": { ...old, platforms: [process.platform] } }), ["other", "lib-1"])
 })
 
 const manifest = {
@@ -98,6 +137,21 @@ test("the head table lists failures instead of refusing them", () => {
   assert.match(table, /\| lib \| 1 \| 1 passed, 1 \*\*failed\*\* \|/)
   assert.match(table, /\| lib \| 2 \| 1 passed \|/)
   assert.ok(table.endsWith("Failures:\n\n* `" + failure.reproduce + "` · failed: unexpected pass: Set&lt;Value>"))
+})
+
+test("the head table explains differences and crashes, and counts skips apart", () => {
+  const extra = [
+    result("d", ["lib"], "failed", { error: "difference at end/state", reproduce: "run d" }),
+    result("e", ["lib"], "infrastructure-error", { error: "adapter exited\n1", reproduce: "run e" }),
+    result("f", ["lib"], "skipped", { reason: "deferred", reproduce: "run f" }),
+  ]
+  const table = render(manifest, suites(...extra), { failures: true })
+  assert.match(table, /\| lib \| 2 \| 1 passed, 2 \*\*failed\*\*, 1 skipped \|/)
+  assert.ok(
+    table.endsWith(
+      "Failures:\n\n* `run d` · failed: difference at end/state\n* `run e` · infrastructure-error: adapter exited 1",
+    ),
+  )
 })
 
 test("the results table replaces only the marked section", () => {
