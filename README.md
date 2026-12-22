@@ -83,6 +83,21 @@ Known failures:
 
 Rust and JavaScript share core source, so their agreement is not independent evidence. On macOS, `npm run results` rebuilds this table from the built adapters, and CI checks that it is current.
 
+### Unreleased Automerge
+
+The [Automerge head workflow](.github/workflows/head.yml) builds the Rust and JavaScript adapters from Automerge `main` every night and runs them alone and paired with the pinned releases. Its job summary shows this table for head, with the exact commit in each version. It never runs on pull requests. A failure means that head behaves differently from the releases, or that a known failure is fixed.
+
+To run it locally, install the nightly toolchain that Automerge uses for WebAssembly. An optional argument selects another branch, tag or full commit hash.
+
+```sh
+rustup toolchain install nightly-2026-04-25 --profile minimal --component rust-src --target wasm32-unknown-unknown
+WASM_TOOLCHAIN=nightly-2026-04-25 npm run build:head -- main
+npm run --silent results:head
+./automerge-eval run --manifest head/versions.json --adapter javascript-head --id counter-candidates
+```
+
+Everything it builds goes in `head/`, which Git ignores.
+
 ## Investigate a difference
 
 ```sh

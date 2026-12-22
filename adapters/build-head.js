@@ -1,0 +1,90 @@
+// Build the Rust and JavaScript adapters from an unreleased Automerge revision into head/.
+// The optional argument is any branch, tag or full commit hash. The default is main.
+import { execFileSync } from "node:child_process"
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { delimiter } from "node:path"
+import { fileURLToPath } from "node:url"
+
+const root = fileURLToPath(new URL("..", import.meta.url))
+const ref = process.argv[2] ?? "main"
+const head = root + "head/"
+const source = head + "automerge/"
+const toolchain = process.env.WASM_TOOLCHAIN ?? "nightly"
+const { repository, adapters } = JSON.parse(readFileSync(root + "versions.json", "utf8"))
+const env = { ...process.env, WASM_TOOLCHAIN: toolchain, PATH: head + "tools/bin" + delimiter + process.env.PATH }
+const run = (cwd, exe, ...args) => execFileSync(exe, args, { cwd, env, stdio: "inherit" })
+const text = (cwd, exe, ...args) => execFileSync(exe, args, { cwd, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).trim()
+
+// A failed build must not leave the previous one looking current.
+rmSync(head + "versions.json", { force: true })
+if (!existsSync(source + ".git")) run(root, "git", "init", "--quiet", source)
+run(source, "git", "fetch", "--quiet", "--depth", "1", repository, ref)
+run(source, "git", "checkout", "--quiet", "--force", "--detach", "FETCH_HEAD")
+const revision = text(source, "git", "rev-parse", "HEAD")
+// Semver build metadata, so that every report names the commit.
+const stamp = (version) => version + "+" + revision.slice(0, 12)
+
+// Rust: the pinned adapter with its Automerge dependency replaced.
+const rust = head + "rust/"
+const crate = source + "rust/automerge"
+const coreVersion = readFileSync(crate + "/Cargo.toml", "utf8").match(/^version = "(.+)"$/m)[1]
+const cargo = readFileSync(root + "adapters/rust/Cargo.toml", "utf8")
+const pinned = adapters.rust.version
+const headCargo = cargo
+  .replace(`version = "${pinned}"`, `version = "${stamp(coreVersion)}"`)
+  .replace(`automerge = "=${pinned}"`, `automerge = { path = "../automerge/rust/automerge" }`)
+if (headCargo.includes(pinned + '"')) throw Error("could not replace the pin in adapters/rust/Cargo.toml")
+mkdirSync(rust, { recursive: true })
+writeFileSync(rust + "Cargo.toml", headCargo)
+cpSync(root + "adapters/rust/src", rust + "src", { recursive: true })
+run(rust, "cargo", "build")
+
+// JavaScript: upstream's own package build. Its wasm-bindgen CLI must match the library.
+const bindgen = JSON.parse(
+  text(source + "rust", "cargo", "+" + toolchain, "metadata", "--format-version", "1"),
+).packages.find((p) => p.name === "wasm-bindgen").version
+let installed
+try {
+  installed = text(head, "wasm-bindgen", "--version")
+} catch {}
+if (installed !== "wasm-bindgen " + bindgen)
+  run(head, "cargo", "install", "wasm-bindgen-cli", "--version", bindgen, "--locked", "--root", head + "tools")
+run(source + "javascript", "npm", "install", "--ignore-scripts", "--no-audit", "--no-fund")
+run(source + "javascript", "npm", "run", "build")
+
+const javascript = head + "javascript/"
+const installedPackage = javascript + "node_modules/@automerge/automerge/"
+const manifest = JSON.parse(readFileSync(source + "javascript/package.json", "utf8"))
+rmSync(javascript, { recursive: true, force: true })
+mkdirSync(installedPackage, { recursive: true })
+cpSync(root + "adapters/javascript/main.js", javascript + "main.js")
+writeFileSync(javascript + "package.json", '{"private":true,"type":"module"}\n')
+cpSync(source + "javascript/dist", installedPackage + "dist", { recursive: true })
+manifest.version = stamp(manifest.version)
+writeFileSync(installedPackage + "package.json", JSON.stringify(manifest, null, 2) + "\n")
+
+const build = (family, command, version) => ({
+  family,
+  command,
+  package: adapters[family].package,
+  version,
+  revision,
+  source: repository + "/tree/" + revision,
+})
+writeFileSync(
+  head + "versions.json",
+  JSON.stringify(
+    {
+      protocol: 1,
+      repository,
+      adapters: { rust: adapters.rust, javascript: adapters.javascript },
+      builds: {
+        "rust-head": build("rust", ["head/rust/target/debug/automerge-eval-rust"], stamp(coreVersion)),
+        "javascript-head": build("javascript", ["node", "head/javascript/main.js"], manifest.version),
+      },
+    },
+    null,
+    2,
+  ) + "\n",
+)
+console.log("Built Automerge", ref, "at", revision)

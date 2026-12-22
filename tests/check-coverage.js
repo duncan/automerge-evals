@@ -21,7 +21,7 @@ function loadScenarioMetadata() {
   for (const file of readdirSync(dir, { recursive: true }).filter((f) => f.endsWith(".json"))) {
     const s = read(dir + file)
     scenarios.set(s.id, s)
-    for (const key of Object.keys(s.xfail || {})) knownXfails.add(key + ":" + s.id)
+    for (const [key, known] of Object.entries(s.xfail || {})) if (known) knownXfails.add(key + ":" + s.id)
   }
   return { scenarios, knownXfails }
 }

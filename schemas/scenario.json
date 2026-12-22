@@ -55,6 +55,9 @@
       "additionalProperties": {
         "oneOf": [
           {
+            "type": "null"
+          },
+          {
             "type": "object",
             "additionalProperties": false,
             "required": [

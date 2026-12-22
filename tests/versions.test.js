@@ -34,6 +34,9 @@ test("older builds share a known failure unless they have their own entry", asyn
     // An entry for one build neither excuses the others nor yields to the shared one.
     assert.equal((await run("lib", { "lib-1": known })).status, "failed")
     assert.equal((await run("lib-1", { "lib-1": known })).status, "expected-failure")
+    // null records that one build no longer has the shared failure.
+    assert.equal((await run("lib-1", { lib: known, "lib-1": null })).status, "failed")
+    assert.equal((await run("lib", { lib: known, "lib-1": null })).status, "expected-failure")
     const stale = { ...known, reject: "something else" }
     assert.equal((await run("lib-1", { lib: known, "lib-1": stale })).status, "failed")
   } finally {
@@ -87,6 +90,14 @@ test("the results table never publishes a failure or drops a build", () => {
     assert.throws(() => render(manifest, suites(result("d", ["lib"], status))), /cannot publish/)
   assert.throws(() => render({ ...manifest, builds: { old: { version: "1", family: "gone" } } }, suites()), /unknown family/)
   assert.throws(() => render({ adapters: { ...manifest.adapters, more: { version: "1" } } }, suites()), /no results for more/)
+})
+
+test("the head table lists failures instead of refusing them", () => {
+  const failure = { reason: "unexpected pass: Set<Value>", reproduce: "./automerge-eval run --id d --adapter lib-1" }
+  const table = render(manifest, suites(result("d", ["lib-1"], "failed", failure)), { failures: true })
+  assert.match(table, /\| lib \| 1 \| 1 passed, 1 \*\*failed\*\* \|/)
+  assert.match(table, /\| lib \| 2 \| 1 passed \|/)
+  assert.ok(table.endsWith("Failures:\n\n* `" + failure.reproduce + "` · failed: unexpected pass: Set&lt;Value>"))
 })
 
 test("the results table replaces only the marked section", () => {
