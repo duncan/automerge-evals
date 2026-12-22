@@ -121,12 +121,12 @@ export function report(name, directory) {
   console.log("\n## Missing capabilities\n")
   if (name === "javascript" && gaps.has("numeric64@1") && gaps.has("list-text@1")) {
     console.log(
-      "The JavaScript adapter cannot preserve all 64-bit numeric types or reliably identify a text object directly inside a list.\n",
+      "The JavaScript adapter cannot preserve all 64-bit numeric types or reliably identify a text object directly inside a list. Its cursors work only on text, and it has no public API for element IDs.\n",
     )
   }
   if (name === "swift" && gaps.has("conflicts@1")) {
     console.log(
-      "Swift 0.7.2 has marks but no spans or block markers. Swift getAll returns a set of values. It cannot attach operation IDs to scalar candidates or distinguish equal assignments. Even an assertion that no hidden candidates remain requires this capability. The separate disjoint schedule keeps concurrent text, list and counter edits while giving each writer its own scalar key.\n",
+      "Swift 0.7.2 has marks but no spans or block markers. Its cursors move only after a deleted element and cannot be rebuilt from their description, and it has no element IDs. Swift getAll returns a set of values. It cannot attach operation IDs to scalar candidates or distinguish equal assignments. Even an assertion that no hidden candidates remain requires this capability. The separate disjoint schedule keeps concurrent text, list and counter edits while giving each writer its own scalar key.\n",
     )
   }
   for (const [reason, ids] of gaps) {

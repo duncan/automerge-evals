@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "cursor-before-typed-earlier",
+  "category": "cursors",
+  "description": "Type a word before the exclamation mark, then delete the mark that a backward-moving cursor is on. The cursor goes to the end of the new word, the previous character that was there when the cursor was made.",
+  "basis": "specified",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/cursor.rs#L65",
+  "requires": ["core@1", "text@1", "cursors@1", "cursor-before@1"],
+  "xfail": {
+    "rust": {"path": "deleted", "reason": "The cursor goes to the character its own was typed after, not the one before it in the text.", "issue": "https://github.com/automerge/automerge/issues/1843"},
+    "javascript": {"path": "deleted", "reason": "The cursor goes to the character its own was typed after, not the one before it in the text.", "issue": "https://github.com/automerge/automerge/issues/1843"},
+    "swift-fork": {"path": "deleted", "reason": "The cursor goes to the character its own was typed after, not the one before it in the text.", "issue": "https://github.com/automerge/automerge/issues/1843"}
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "Hello!"}]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 5, 0, " world"]]},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 11, "move": "before", "as": "end"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 11, 1, ""]]},
+    {"op": "check", "doc": "a", "as": "text", "expect": {"state": {"t": {"text": "Hello world"}}}},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "end", "as": "deleted", "expect": 10}
+  ]
+}

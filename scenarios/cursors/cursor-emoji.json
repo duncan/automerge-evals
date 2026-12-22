@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "cursor-emoji",
+  "category": "cursors",
+  "description": "Count positions in Unicode scalars around emoji and combining accents, also when a cursor is between the scalars of one character.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": ["core@1", "text@1", "cursors@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "👩‍💻 é 🇬🇧!"}]]},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 9, "as": "bang"},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 8, "as": "half"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "bang", "as": "start", "expect": 9},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "half", "as": "start_half", "expect": 8},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 0, 0, "💡"]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "bang", "as": "typed_before", "expect": 10},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "half", "as": "typed_before_half", "expect": 9},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 1, 3, ""]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "bang", "as": "deleted_before", "expect": 7},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 5, 2, ""]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "half", "as": "flag_deleted", "expect": 5},
+    {"op": "check", "doc": "a", "as": "text", "expect": {"state": {"t": {"text": "💡 é !"}}}}
+  ]
+}

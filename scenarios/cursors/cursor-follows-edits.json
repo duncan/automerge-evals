@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "id": "cursor-follows-edits",
+  "category": "cursors",
+  "description": "Keep a caret on its character while text around it changes. Text typed at the caret goes before that character, and a cursor at the end stays there.",
+  "basis": "specified",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/javascript/test/cursors.ts#L5",
+  "requires": ["core@1", "text@1", "cursors@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "The sly fox"}]]},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 8, "as": "fox"},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": "end", "as": "end"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "fox", "as": "start", "expect": 8},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "end", "as": "start_end", "expect": 11},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 0, 3, "A very"]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "fox", "as": "shifted", "expect": 11},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 11, 0, "old "]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "fox", "as": "typed_at", "expect": 15},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 0, 2, ""]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "fox", "as": "deleted_before", "expect": 13},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 16, 0, " ran"]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "fox", "as": "typed_after", "expect": 13},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "end", "as": "at_end", "expect": 20},
+    {"op": "check", "doc": "a", "as": "text", "expect": {"state": {"t": {"text": "very sly old fox ran"}}}}
+  ]
+}

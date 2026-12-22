@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "id": "cursor-history",
+  "category": "cursors",
+  "description": "Resolve a cursor at past versions, and use one made from a past version in the current text.",
+  "basis": "specified",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/javascript/test/cursors.ts#L142",
+  "requires": ["core@1", "text@1", "history@1", "cursors@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "abc"}]]},
+    {"op": "check", "doc": "a", "as": "first"},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 1, "as": "b"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 1, 0, "x"]]},
+    {"op": "check", "doc": "a", "as": "second"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 1, 0, "y"], ["splice", ["t"], 4, 0, "z"]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "b", "as": "now", "expect": 3},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "b", "at": "second", "as": "at_second", "expect": 2},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "b", "at": "first", "as": "at_first", "expect": 1},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 2, "at": "first", "as": "past_c"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "past_c", "as": "past_c_now", "expect": 5},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": "end", "at": "first", "as": "past_end"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "past_end", "at": "first", "as": "end_then", "expect": 3},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "past_end", "as": "end_now", "expect": 6}
+  ]
+}

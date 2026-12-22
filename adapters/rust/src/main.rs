@@ -2,8 +2,8 @@ use automerge::{
     hydrate,
     marks::{ExpandMark, Mark, UpdateSpansConfig},
     transaction::{CommitOptions, Transactable},
-    ActorId, AutoCommit, Change, ChangeHash, ObjId, ObjType, Prop, ReadDoc, ScalarValue as S, Span,
-    TextEncoding, Value, ROOT,
+    ActorId, AutoCommit, Change, ChangeHash, Cursor, CursorPosition, MoveCursor, ObjId, ObjType, Prop,
+    ReadDoc, ScalarValue as S, Span, TextEncoding, Value, ROOT,
 };
 use serde_json::{json, Value as J};
 use std::{
@@ -326,6 +326,63 @@ fn inspect(d: &mut AutoCommit) -> Result<J> {
     }))
 }
 
+// Reads that follow a path to a list or text and anchor to its elements.
+struct Sequence<'a> {
+    doc: &'a AutoCommit,
+    obj: ObjId,
+    at: Option<Vec<ChangeHash>>,
+}
+impl<'a> Sequence<'a> {
+    fn open(doc: &'a AutoCommit, r: &J) -> Result<Self> {
+        let at = (!r["at"].is_null()).then(|| heads(&r["at"])).transpose()?;
+        let mut found = Self { doc, obj: ROOT, at };
+        for key in array(&r["path"])? {
+            found.obj = found.get(prop(key)?)?.ok_or("missing path")?;
+        }
+        Ok(found)
+    }
+    fn get(&self, p: Prop) -> Result<Option<ObjId>> {
+        let found = match &self.at {
+            Some(at) => self.doc.get_at(&self.obj, p, at)?,
+            None => self.doc.get(&self.obj, p)?,
+        };
+        Ok(found.map(|(_, id)| id))
+    }
+    // Core has no lookup by element ID, so list them all. Each takes one position.
+    fn elements(&self) -> Result<Vec<String>> {
+        let length = match &self.at {
+            Some(at) => self.doc.length_at(&self.obj, at),
+            None => self.doc.length(&self.obj),
+        };
+        let ids = (0..length).map(|i| Ok(self.get(i.into())?.ok_or("missing element")?.to_string()));
+        ids.collect()
+    }
+    fn cursor(&self, r: &J) -> Result<J> {
+        let position = match r["index"].as_str() {
+            Some(_) => CursorPosition::End,
+            None => CursorPosition::Index(number(&r["index"])?),
+        };
+        let at = self.at.as_deref().map(Into::into);
+        let cursor = match r["move"].as_str() {
+            Some("before") => {
+                self.doc
+                    .get_cursor_moving(&self.obj, position, at, MoveCursor::Before)?
+            }
+            _ => self.doc.get_cursor(&self.obj, position, at)?,
+        };
+        Ok(json!(cursor.to_string()))
+    }
+    fn position(&self, r: &J) -> Result<J> {
+        if !r["element"].is_null() {
+            let id = string(&r["element"])?;
+            return Ok(json!(self.elements()?.iter().position(|x| x == id)));
+        }
+        let cursor = Cursor::try_from(string(&r["cursor"])?)?;
+        let at = self.at.as_deref().map(Into::into);
+        Ok(json!(self.doc.get_cursor_position(&self.obj, &cursor, at)?))
+    }
+}
+
 // Pin actor IDs for reproducible unattested test histories.
 #[allow(deprecated)]
 fn request(docs: &mut HashMap<String, AutoCommit>, r: J) -> Result<J> {
@@ -337,7 +394,8 @@ fn request(docs: &mut HashMap<String, AutoCommit>, r: J) -> Result<J> {
             "capabilities": [
                 "core@1", "list@1", "text@1", "counter@1", "binary@1", "changes@1",
                 "history@1", "conflicts@1", "conflict-values@1", "queue@1", "numeric64@1",
-                "list-text@1", "marks@1", "spans@1"
+                "list-text@1", "marks@1", "spans@1", "cursors@1", "cursor-before@1",
+                "list-cursors@1", "cursor-exchange@1", "elements@1"
             ]
         }));
     }
@@ -385,6 +443,9 @@ fn request(docs: &mut HashMap<String, AutoCommit>, r: J) -> Result<J> {
                     inspect(&mut doc.fork_at(&heads(&r["at"])?)?)?
                 }
             }
+            "cursor" => Sequence::open(&doc, &r)?.cursor(&r)?,
+            "position" => Sequence::open(&doc, &r)?.position(&r)?,
+            "elements" => json!(Sequence::open(&doc, &r)?.elements()?),
             "save" => json!(hex::encode(doc.save())),
             "changes" => json!(doc
                 .get_changes(&heads(&r["since"])?)

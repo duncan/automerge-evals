@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "cursor-before-trailing-deleted",
+  "category": "cursors",
+  "description": "Delete the last character, which a cursor that moves backward is on. It resolves to the character before, now and at the heads just after the deletion.",
+  "basis": "specified",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs#L4858",
+  "requires": ["core@1", "text@1", "history@1", "cursors@1", "cursor-before@1"],
+  "xfail": {
+    "rust-0.12.0": {"step": 8, "reject": "is invalid", "reason": "Fixed in core 0.13.0. Earlier, a cursor on a deleted last character could not be resolved at past heads."},
+    "javascript-3.5.0": {"step": 8, "reject": "is invalid", "reason": "Fixed in core 0.13.0. Earlier, a cursor on a deleted last character could not be resolved at past heads."}
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "ab"}]]},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 1, "move": "before", "as": "last"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 1, 1, ""]]},
+    {"op": "check", "doc": "a", "as": "deleted"},
+    {"op": "edit", "doc": "a", "do": [["put", ["unrelated"], {"int": "1"}]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "last", "as": "now", "expect": 0},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "last", "at": "deleted", "as": "then", "expect": 0}
+  ]
+}

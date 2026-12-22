@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "cursor-list-replaced",
+  "category": "cursors",
+  "description": "Replace the value of a list item that a cursor is on. The item stays in its place, so the cursor stays on it.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": ["core@1", "list@1", "cursors@1", "list-cursors@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["items"], {"list": []}], ["insert", ["items", 0], {"str": "a"}], ["insert", ["items", 1], {"str": "b"}], ["insert", ["items", 2], {"str": "c"}]]},
+    {"op": "cursor", "doc": "a", "path": ["items"], "index": 1, "as": "b"},
+    {"op": "edit", "doc": "a", "do": [["put", ["items", 1], {"str": "B"}]]},
+    {"op": "position", "doc": "a", "path": ["items"], "cursor": "b", "as": "replaced", "expect": 1},
+    {"op": "cursor", "doc": "a", "path": ["items"], "index": 1, "as": "new"},
+    {"op": "edit", "doc": "a", "do": [["insert", ["items", 0], {"str": "z"}]]},
+    {"op": "position", "doc": "a", "path": ["items"], "cursor": "b", "as": "shifted", "expect": 2},
+    {"op": "position", "doc": "a", "path": ["items"], "cursor": "new", "as": "new_shifted", "expect": 2},
+    {"op": "edit", "doc": "a", "do": [["del", ["items", 2]]]},
+    {"op": "position", "doc": "a", "path": ["items"], "cursor": "b", "as": "deleted", "expect": 2},
+    {"op": "position", "doc": "a", "path": ["items"], "cursor": "new", "as": "new_deleted", "expect": 2}
+  ]
+}

@@ -122,7 +122,11 @@
         ],
         "properties": {
           "op": {
-            "const": "check"
+            "enum": [
+              "check",
+              "position",
+              "elements"
+            ]
           }
         }
       }
@@ -1157,6 +1161,189 @@
               "$ref": "#/definitions/sha256"
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "cursor"
+            },
+            "doc": {
+              "$ref": "#/definitions/name"
+            },
+            "path": {
+              "$ref": "#/definitions/path"
+            },
+            "index": {
+              "$ref": "#/definitions/cursorIndex"
+            },
+            "move": {
+              "$ref": "#/definitions/cursorMove"
+            },
+            "at": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
+            },
+            "as": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
+            }
+          },
+          "required": [
+            "op",
+            "doc",
+            "path",
+            "index",
+            "as"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "elements"
+            },
+            "doc": {
+              "$ref": "#/definitions/name"
+            },
+            "path": {
+              "$ref": "#/definitions/path"
+            },
+            "at": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
+            },
+            "same": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
+            },
+            "expect": {
+              "$ref": "#/definitions/operationIds"
+            },
+            "basis": {
+              "$ref": "#/definitions/basis"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1
+            },
+            "as": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
+            }
+          },
+          "required": [
+            "op",
+            "doc",
+            "path",
+            "as"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "position"
+            },
+            "doc": {
+              "$ref": "#/definitions/name"
+            },
+            "path": {
+              "$ref": "#/definitions/path"
+            },
+            "cursor": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
+            },
+            "at": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
+            },
+            "expect": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "basis": {
+              "$ref": "#/definitions/basis"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1
+            },
+            "as": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
+            }
+          },
+          "required": [
+            "op",
+            "doc",
+            "path",
+            "cursor",
+            "expect",
+            "as"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "position"
+            },
+            "doc": {
+              "$ref": "#/definitions/name"
+            },
+            "path": {
+              "$ref": "#/definitions/path"
+            },
+            "element": {
+              "type": "array",
+              "items": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
+                },
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                }
+              ],
+              "minItems": 2,
+              "additionalItems": false
+            },
+            "at": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
+            },
+            "expect": {
+              "$ref": "#/definitions/position"
+            },
+            "basis": {
+              "$ref": "#/definitions/basis"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1
+            },
+            "as": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
+            }
+          },
+          "required": [
+            "op",
+            "doc",
+            "path",
+            "element",
+            "expect",
+            "as"
+          ]
         }
       ]
     },
@@ -1369,6 +1556,113 @@
             "op",
             "doc"
           ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "cursor"
+            },
+            "doc": {
+              "$ref": "#/definitions/name"
+            },
+            "path": {
+              "$ref": "#/definitions/path"
+            },
+            "index": {
+              "$ref": "#/definitions/cursorIndex"
+            },
+            "move": {
+              "$ref": "#/definitions/cursorMove"
+            },
+            "at": {
+              "$ref": "#/definitions/heads"
+            }
+          },
+          "required": [
+            "op",
+            "doc",
+            "path",
+            "index"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "elements"
+            },
+            "doc": {
+              "$ref": "#/definitions/name"
+            },
+            "path": {
+              "$ref": "#/definitions/path"
+            },
+            "at": {
+              "$ref": "#/definitions/heads"
+            }
+          },
+          "required": [
+            "op",
+            "doc",
+            "path"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "position"
+            },
+            "doc": {
+              "$ref": "#/definitions/name"
+            },
+            "path": {
+              "$ref": "#/definitions/path"
+            },
+            "cursor": {
+              "$ref": "#/definitions/cursor"
+            },
+            "at": {
+              "$ref": "#/definitions/heads"
+            }
+          },
+          "required": [
+            "op",
+            "doc",
+            "path",
+            "cursor"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "position"
+            },
+            "doc": {
+              "$ref": "#/definitions/name"
+            },
+            "path": {
+              "$ref": "#/definitions/path"
+            },
+            "element": {
+              "$ref": "#/definitions/operationId"
+            },
+            "at": {
+              "$ref": "#/definitions/heads"
+            }
+          },
+          "required": [
+            "op",
+            "doc",
+            "path",
+            "element"
+          ]
         }
       ]
     },
@@ -1419,7 +1713,7 @@
           "additionalProperties": false,
           "properties": {
             "ok": {
-              "oneOf": [
+              "anyOf": [
                 {
                   "const": null
                 },
@@ -1438,6 +1732,15 @@
                     "$ref": "#/definitions/hex"
                   },
                   "minItems": 0
+                },
+                {
+                  "$ref": "#/definitions/cursor"
+                },
+                {
+                  "$ref": "#/definitions/position"
+                },
+                {
+                  "$ref": "#/definitions/operationIds"
                 }
               ]
             }
@@ -1525,6 +1828,52 @@
         "start",
         "end",
         "value"
+      ]
+    },
+    "operationId": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*@([0-9a-f]{2})+$"
+    },
+    "operationIds": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/operationId"
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "cursorIndex": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        {
+          "const": "end"
+        }
+      ]
+    },
+    "cursorMove": {
+      "enum": [
+        "before",
+        "after"
+      ]
+    },
+    "cursor": {
+      "type": "string",
+      "minLength": 1
+    },
+    "position": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        {
+          "const": null
+        }
       ]
     }
   }

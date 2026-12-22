@@ -197,6 +197,22 @@ function inspect(doc) {
   }
 }
 
+// Follow a path to a list or text, whose positions count UTF-16 code units.
+function sequence(d, { at, path }) {
+  const doc = at ? A.view(d, at) : d
+  return { doc, value: path.reduce((o, k) => o[k], doc) }
+}
+function cursor(d, r) {
+  const { doc, value } = sequence(d, r)
+  const index = typeof value === "string" && r.index !== "end" ? utf16(value, r.index) : r.index
+  return A.getCursor(doc, r.path, index, r.move)
+}
+function position(d, r) {
+  const { doc, value } = sequence(d, r)
+  const index = A.getCursorPosition(doc, r.path, r.cursor)
+  return typeof value === "string" ? Array.from(value.slice(0, index)).length : index
+}
+
 function request(r) {
   const { op, doc: name, actor } = r
   let d = docs.get(name)
@@ -218,6 +234,9 @@ function request(r) {
           "queue@1",
           "marks@1",
           "spans@1",
+          "cursors@1",
+          "cursor-before@1",
+          "cursor-exchange@1",
         ],
       }
     case "reset":
@@ -247,6 +266,10 @@ function request(r) {
     case "apply":
       ;[d] = A.applyChanges(d, r.data.map(bytes))
       break
+    case "cursor":
+      return cursor(d, r)
+    case "position":
+      return position(d, r)
     case "inspect":
       return inspect(r.at ? A.clone(A.view(d, r.at)) : d)
     default:

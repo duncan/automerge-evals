@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "id": "element-ids",
+  "category": "cursors",
+  "description": "Name every character and block marker by the operation that made it. The names survive concurrent edits, and a deleted element is no longer found.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": ["core@1", "text@1", "spans@1", "history@1", "elements@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "a💡b"}]]},
+    {"op": "elements", "doc": "a", "path": ["t"], "expect": ["2@aa", "3@aa", "4@aa"], "as": "ids"},
+    {"op": "check", "doc": "a", "as": "first"},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 1, 0, "x"]]},
+    {"op": "edit", "doc": "b", "do": [["splitBlock", ["t"], 2, {}], ["splice", ["t"], 0, 1, ""]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "merge", "doc": "b", "from": "a"},
+    {"op": "elements", "doc": "a", "path": ["t"], "expect": ["5@aa", "3@aa", "5@bb", "4@aa"], "as": "joined"},
+    {"op": "elements", "doc": "b", "path": ["t"], "same": "joined", "as": "other"},
+    {"op": "position", "doc": "a", "path": ["t"], "element": ["ids", 1], "as": "bulb", "expect": 1},
+    {"op": "position", "doc": "a", "path": ["t"], "element": ["ids", 0], "as": "deleted", "expect": null},
+    {"op": "position", "doc": "a", "path": ["t"], "element": ["joined", 2], "as": "block", "expect": 2},
+    {"op": "elements", "doc": "a", "path": ["t"], "at": "first", "same": "ids", "as": "past"},
+    {"op": "position", "doc": "a", "path": ["t"], "element": ["ids", 0], "at": "first", "as": "undeleted", "expect": 0},
+    {"op": "position", "doc": "a", "path": ["t"], "element": ["joined", 0], "at": "first", "as": "not_yet", "expect": null}
+  ]
+}

@@ -241,12 +241,13 @@ export async function execute(s, writer, reader, result) {
   const bindings = new Map(),
     owners = new Map()
   for (const [i, step] of s.steps.entries()) {
-    const { op, doc, side, from, actor, data, indices, at, since, expect, same } = step
+    const { op, doc, side, from, actor, data, indices, at, since, expect, same, path } = step
     result.step = i + 1
     result.operation = step
     if (actor) owners.set(doc, side ? reader : owners.get(from) || writer)
     const adapter = owners.get(doc)
     const send = (op, fields = {}) => adapter.send({ op, doc, ...fields })
+    const then = at ? { at: bindings.get(at).heads } : {}
     let value
     switch (op) {
       case "create":
@@ -289,8 +290,25 @@ export async function execute(s, writer, reader, result) {
         await send(op, { data: selected })
         break
       }
+      case "cursor":
+        value = await send(op, { path, index: step.index, ...(step.move && { move: step.move }), ...then })
+        break
+      case "elements":
+        value = await send(op, { path, ...then })
+        if (same) compare(bindings.get(same), value, step.as)
+        if (expect) compare(expect, value, step.as)
+        break
+      case "position": {
+        const [ids, index] = step.element ?? []
+        const target = ids ? { element: bindings.get(ids)[index] } : { cursor: bindings.get(step.cursor) }
+        if (ids && !target.element)
+          throw new Difference(ids, "an element at " + index, bindings.get(ids).length + " elements")
+        value = await send(op, { path, ...target, ...then })
+        compare(expect, value, step.as)
+        break
+      }
       case "check":
-        value = relevant(s, await send("inspect", at ? { at: bindings.get(at).heads } : {}))
+        value = relevant(s, await send("inspect", then))
         result.observations[step.as] = value
         checkHistory(value)
         if (same) {

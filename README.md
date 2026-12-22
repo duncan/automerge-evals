@@ -63,17 +63,21 @@ Each implementation runs at its current pin, plus selected older releases. Inter
 <!-- results:start -->
 | Implementation | Version | Scenarios | Interop pairs | Fixture imports |
 | --- | --- | --- | --- | --- |
-| Rust | 0.13.0 | 84 passed, 1 known failure | 127 passed, 2 known failures, 6 unsupported | 18 passed |
-| Rust | 0.12.0 | 83 passed, 2 known failures | 127 passed, 2 known failures, 6 unsupported | 18 passed |
-| JavaScript | 3.6.0 | 74 passed, 6 known failures, 5 unsupported | 123 passed, 6 known failures, 6 unsupported | 16 passed, 2 unsupported |
-| JavaScript | 3.5.0 | 72 passed, 8 known failures, 5 unsupported | 123 passed, 6 known failures, 6 unsupported | 16 passed, 2 unsupported |
-| Swift | 0.7.2 | 55 passed, 2 known failures, 28 unsupported | 106 passed, 2 known failures, 27 unsupported | 15 passed, 3 unsupported |
+| Rust | 0.13.0 | 99 passed, 2 known failures | 134 passed, 2 known failures, 8 unsupported | 18 passed |
+| Rust | 0.12.0 | 96 passed, 5 known failures | 134 passed, 2 known failures, 8 unsupported | 18 passed |
+| JavaScript | 3.6.0 | 85 passed, 7 known failures, 9 unsupported | 130 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
+| JavaScript | 3.5.0 | 81 passed, 11 known failures, 9 unsupported | 130 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
+| Swift | 0.7.2 | 62 passed, 4 known failures, 35 unsupported | 106 passed, 2 known failures, 36 unsupported | 15 passed, 3 unsupported |
 
 Known failures:
 
 * `concurrent-list` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 as float64 instead of int (splice_from_hydrate) ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
 * `conflict-values-unicode` · automerge-swift 0.7.2 getAll returns Set&lt;Value> using Swift String canonical Unicode equivalence, collapsing NFC é and NFD e\u0301 into one set element
 * `counter-candidates` · @automerge/automerge 3.5.0 and 3.6.0: returns visible counter 6 before reload and 8 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
+* `cursor-before-trailing-deleted` · Fixed in core 0.13.0. Earlier, a cursor on a deleted last character could not be resolved at past heads.
+* `cursor-before-typed-earlier` · The cursor goes to the character its own was typed after, not the one before it in the text. ([automerge/automerge#1843](https://github.com/automerge/automerge/issues/1843))
+* `cursor-history-shortened` · Compares the position with the current length, so a position past it makes a cursor at the end.
+* `cursor-trailing-deleted` · Fixed in core 0.13.0. Earlier, a cursor on a deleted last character could not be resolved at past heads.
 * `deleted-anchor` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 as float64 instead of int (splice_from_hydrate) ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
 * `interleaved-actors` · automerge-swift 0.7.2 (automerge 0.7.2) panics with MissingOps in Document.forkAt(heads:) after interleaved actor writes
 * `list-counter-conflict` · @automerge/automerge 3.5.0 and 3.6.0: returns visible list counter 5 before reload and 8 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
@@ -129,9 +133,9 @@ The profiles add capabilities step by step: `core`, `seq` (lists, text and count
 
 ## Current scope
 
-[99 hand-authored scenarios](scenarios) include [upstream regression and interoperability cases](docs/upstream-candidates.md), a [14-rung atomic binary ladder](docs/binary-ladder.md), scalar-index Unicode edits, rich text marks and blocks, offline Markdown collaboration, duplicate and reordered delivery, static upstream binary fixtures, a rejected unknown chunk and a release-sensitive dependency chain. [Binding observations](docs/results.md) record behavior that the pass counts do not show.
+[117 hand-authored scenarios](scenarios) include [upstream regression and interoperability cases](docs/upstream-candidates.md), a [14-rung atomic binary ladder](docs/binary-ladder.md), scalar-index Unicode edits, rich text marks and blocks, cursors and element IDs, offline Markdown collaboration, duplicate and reordered delivery, static upstream binary fixtures, a rejected unknown chunk and a release-sensitive dependency chain. [Binding observations](docs/results.md) record behavior that the pass counts do not show.
 
-[The pins](versions.json) include native Rust 0.13.0 and JavaScript 3.6.0 via its public API. These two use the same Rust core source. JavaScript lacks two capabilities in this harness, full numeric fidelity and text object identity directly inside a list. The macOS [Swift adapter](adapters/swift/README.md) uses unmodified upstream Automerge Swift 0.7.2. Its public API exposes conflict values without the scalar operation IDs required by `conflicts@1`. Cursors, rich text, patches, streaming incremental files, network sync, experimental extensions and performance measurement are [future work](docs/roadmap.md).
+[The pins](versions.json) include native Rust 0.13.0 and JavaScript 3.6.0 via its public API. These two use the same Rust core source. JavaScript lacks four capabilities in this harness: full numeric fidelity, text object identity directly inside a list, cursors on lists and element IDs. The macOS [Swift adapter](adapters/swift/README.md) uses unmodified upstream Automerge Swift 0.7.2. Its public API exposes conflict values without the scalar operation IDs required by `conflicts@1`. Patches, streaming incremental files, network sync, experimental extensions and performance measurement are [future work](docs/roadmap.md).
 
 ## Contribute
 
