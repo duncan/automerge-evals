@@ -1,10 +1,8 @@
 # automerge-evals
 
-Small, runnable cases that check whether [Automerge](https://github.com/automerge/automerge) implementations agree. Adapters exist for Rust, JavaScript and Swift, and more can be added.
+Small, runnable cases that check whether [Automerge](https://github.com/automerge/automerge) implementations agree. Adapters exist for Rust, JavaScript and Swift, and more can be added. They look past the visible text, at types, conflicts, formatting, cursors, history and what survives a save. A replica can look right today and still lose a concurrent edit tomorrow.
 
-They look past the visible text, at types, conflicts, formatting, cursors, history and what survives a save. A replica can look right today and still lose a concurrent edit tomorrow.
-
-This is an independent project, not affiliated with or endorsed by Automerge. I'd be happy for the Automerge project to adopt it, in whole or in part.
+This is an independent project, not currently affiliated with or endorsed by Automerge. I'd be happy for the Automerge project to adopt it, in whole or in part. Or not.
 
 ## Results by version
 
