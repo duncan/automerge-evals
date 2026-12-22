@@ -90,6 +90,8 @@ Known failures:
 
 Rust and JavaScript share core source, so their agreement is not independent evidence. On macOS, `npm run results` rebuilds this table from the built adapters, and CI checks that it is current.
 
+[Binary format rules](docs/binary-format.md) compares the same builds with Automerge's published draft of its file format.
+
 ### Unreleased Automerge
 
 The [Automerge head workflow](.github/workflows/head.yml) builds the Rust and JavaScript adapters from Automerge `main` every night and runs them alone and paired with the pinned releases. Its job summary shows this table for head, with the exact commit in each version. It never runs on pull requests. A failure means that head behaves differently from the releases, or that a known failure is fixed.
