@@ -54,7 +54,7 @@ export function render(manifest, [behavior, interop, fixtures], { failures } = {
       if (r.status === "skipped") continue
       // Differences, rejections and crashes set error. Only an unexpected pass sets reason.
       const detail = (r.reason ?? r.error ?? "").replaceAll("<", "&lt;").replaceAll(/\s+/g, " ")
-      failed.push("* `" + r.reproduce + "` · " + r.status + (detail && ": " + detail))
+      failed.push("* `" + r.reproduce + "` · " + r.status + (r.basis ? " (" + r.basis + ")" : "") + (detail && ": " + detail))
       continue
     }
     if (!known.has(r.id)) known.set(r.id, new Map())

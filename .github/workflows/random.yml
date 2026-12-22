@@ -1,0 +1,51 @@
+name: Random schedules
+# Runs every generator profile on new seeds each night. Pull requests keep using fixed seeds, so they cannot fail by chance.
+on:
+  schedule:
+    - cron: '47 5 * * *'
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: First seed. By default, each run starts 1000 after the previous one.
+      count:
+        description: Seeds per profile
+        default: '300'
+
+permissions:
+  contents: read
+
+jobs:
+  random:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      RUSTUP_TOOLCHAIN: '1.91.1'
+      SEED: ${{ inputs.seed }}
+      COUNT: ${{ inputs.count || '300' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --prefix adapters/javascript
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - run: npm run build
+      - if: runner.os == 'macOS'
+        run: npm run build:swift
+      - name: Run new seeds
+        shell: bash
+        run: tests/random.sh "${SEED:-$((GITHUB_RUN_NUMBER * 1000))}" "$COUNT" | tee random.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: random-${{ matrix.os }}
+          path: |
+            random.md
+            failures/

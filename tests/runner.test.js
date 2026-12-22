@@ -60,6 +60,59 @@ test("malformed observations and version drift are infrastructure errors", async
   assert.equal((await probe(example(), { state: {} })).status, "infrastructure-error")
   assert.equal((await probe(example(), obs, ["core@1"], "other")).status, "infrastructure-error")
 })
+test("a crash or timeout ends only its own scenario", async () => {
+  const script = `
+    const rl=require("node:readline").createInterface({input:process.stdin})
+    rl.on("line",line=>{
+      const {op,do:edits}=JSON.parse(line)
+      if(JSON.stringify(edits)?.includes("die")) process.exit(9)
+      const ok=op==="hello"?{version:"test",protocol:1,capabilities:["core@1"]}:
+        op==="inspect"?${JSON.stringify(obs)}:null
+      console.log(JSON.stringify({ok}))
+    })`
+  const crashing = example()
+  crashing.steps.splice(1, 0, { op: "edit", doc: "a", do: [["put", ["x"], { str: "die" }]] })
+  const a = new Adapter({ version: "test", command: [process.execPath, "--input-type=commonjs", "-e", script] })
+  const pool = new Map([["wrong", a]])
+  const run = async (s) => await evaluate(validateScenario(s), ["wrong"], pool)
+  try {
+    assert.equal((await run(example())).status, "passed")
+    for (let i = 0; i < 2; i++) {
+      const crash = await run(crashing)
+      assert.equal(crash.status, "infrastructure-error")
+      assert.equal(crash.step, 2)
+      assert.match(crash.error, /exited 9/)
+      assert.equal(crash.basis, undefined)
+      assert.equal((await run(example())).status, "passed")
+    }
+  } finally {
+    a.stop()
+  }
+  // A closed adapter stays closed.
+  assert.equal((await run(example())).status, "infrastructure-error")
+})
+test("an adapter that never answers hello is not restarted", async () => {
+  const a = new Adapter({ version: "test", command: [process.execPath, "-e", "process.exit(3)"] })
+  const { child } = a
+  for (let i = 0; i < 2; i++) await assert.rejects(a.hello(), /exited 3|EPIPE/)
+  assert.equal(a.child, child)
+})
+test("failures state why the expectation is required", async () => {
+  const wrong = { ...obs, state: { a: { str: "-4" } } }
+  const s = { ...example(), basis: "reference", source: "release 1" }
+  let r = await probe(s, wrong)
+  assert.deepEqual([r.basis, r.source], ["reference", "release 1"])
+  // A check may state its own basis.
+  const check = s.steps.findIndex((step) => step.op === "check")
+  s.steps[check] = { ...s.steps[check], basis: "specified", source: "section 2" }
+  r = await probe(s, wrong)
+  assert.deepEqual([r.basis, r.source], ["specified", "section 2"])
+  // A malformed history breaks an invariant even when the check cites something else.
+  r = await probe(s, { ...obs, heads: ["a".repeat(64)] })
+  assert.equal(r.status, "failed")
+  assert.equal(r.basis, "invariant")
+  assert.equal((await probe(example())).basis, undefined)
+})
 test("a missing capability and a skip are distinct from a pass", async () => {
   assert.equal((await probe(example(), obs, [])).status, "unsupported")
   assert.equal((await probe({ ...example(), skip: "pending decision" })).status, "skipped")
@@ -133,6 +186,18 @@ test("seeds reproduce valid schedules", () => {
   assert.deepEqual(generate(42), generate(42))
   assert.notDeepEqual(generate(42).steps, generate(43).steps)
   for (let i = 0; i < 100; i++) validateScenario(generate(i))
+})
+test("nearby seeds vary the first replica's schedule", () => {
+  for (const profile of PROFILES) {
+    const lengths = new Map()
+    for (let seed = 42; seed < 142; seed++) {
+      const edits = generate(seed, { profile }).steps.filter((s) => s.op === "edit" && s.doc === "a")
+      lengths.set(edits.length, (lengths.get(edits.length) ?? 0) + 1)
+    }
+    // Each of the four lengths should appear about 25 times in 100 seeds.
+    assert.equal(lengths.size, 4, profile)
+    for (const n of lengths.values()) assert.ok(n >= 10, profile + " " + [...lengths])
+  }
 })
 test("report comparison ignores version labels and catches different graphs", () => {
   const dir = mkdtempSync(tmpdir() + "/automerge-eval-")
@@ -380,6 +445,8 @@ test("CLI --oracle fails when candidate diverges semantically from oracle", () =
   const res = JSON.parse(fail.stdout).results[0]
   assert.equal(res.status, "failed")
   assert.equal(res.path, "oracle/end/state/a/int")
+  assert.equal(res.basis, "reference")
+  assert.match(res.source, /^oracle@/)
 })
 
 test("tiered generator profiles produce valid capability-gated schedules", () => {
@@ -697,18 +764,20 @@ test("rich generator does not resend queued changes [1, 2] on recovery apply", (
   assert.ok(!applies[1].indices.includes(1) && !applies[1].indices.includes(2))
 })
 
-test("core generator guarantees effective mutations on seeds 51, 214 and 92502", async () => {
+test("core generator replaces repeated assignments so that every edit makes a change", async () => {
   const manifest = read(root + "versions.json")
   const js = new Adapter(manifest.adapters.javascript)
   const pool = new Map([["javascript", js]])
   try {
-    for (const [seed, disjoint] of [
-      [51, true],
-      [214, false],
-      [92502, true],
-      [92502, false],
-    ]) {
-      const s = validateScenario(generate(seed, { profile: "core", disjoint }))
+    // "#" marks a value that the generator substituted for a repeat of the current one.
+    const repeats = [true, false].flatMap((disjoint) =>
+      Array.from({ length: 200 }, (_, seed) => generate(seed, { profile: "core", disjoint }))
+        .filter((s) => JSON.stringify(s.steps).includes("#"))
+        .slice(0, 5),
+    )
+    assert.equal(repeats.length, 10)
+    for (const s of repeats) {
+      validateScenario(s)
       const r = await evaluate(s, ["javascript"], pool)
       assert.equal(r.status, "passed", JSON.stringify(r))
       const editsBeforeJoin = s.steps

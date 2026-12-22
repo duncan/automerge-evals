@@ -16,7 +16,7 @@ npm run build:swift
 adapters/swift/.build/debug/automerge-eval-swift --probe
 ```
 
-With the [Rust and JS adapters built](../../README.md#try-it), run `npm run --silent report:swift` to print the [coverage report](../../docs/swift-coverage.md). This reruns all three adapters with both generators for 100 seeds. To render an existing macOS CI artifact instead, run `node adapters/swift/report.js PATH_TO_EXTRACTED_ARTIFACT` at the matching project revision. CI uses ten seeds per schedule.
+With the [Rust and JS adapters built](../../README.md#try-it), run `npm run --silent report:swift` to print the coverage report. This reruns all three adapters with both generators for 100 seeds. To render an existing macOS CI artifact instead, run `node adapters/swift/report.js PATH_TO_EXTRACTED_ARTIFACT` at the matching project revision. CI uses ten seeds per schedule.
 
 ## What the public API permits
 
