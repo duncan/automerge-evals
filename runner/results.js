@@ -1,4 +1,5 @@
 // Run every pinned build and write the table in README.md. With --check, only compare it.
+// With --head, run the builds from adapters/build-head.js and print their table and failures.
 import { execFile } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
@@ -11,13 +12,15 @@ const END = "<!-- results:end -->"
 const labels = { rust: "Rust", javascript: "JavaScript", swift: "Swift" }
 const link = (url) => "[" + url.replace(/^https:\/\/github\.com\/(.+)\/issues\/(\d+)$/, "$1#$2") + "](" + url + ")"
 
-export function render(manifest, [behavior, interop, fixtures]) {
+export function render(manifest, [behavior, interop, fixtures], { failures } = {}) {
   const builds = { ...manifest.adapters, ...manifest.builds }
   const cell = (results, name) => {
     const own = results.filter((r) => r.adapters.includes(name))
     if (!own.length) throw Error("no results for " + name)
     const n = (status) => own.filter((r) => r.status === status).length
     const parts = [n("passed") + " passed"]
+    const failed = n("failed") + n("infrastructure-error")
+    if (failed) parts.push(failed + " **failed**")
     const known = n("expected-failure")
     if (known) parts.push(known + " known failure" + (known === 1 ? "" : "s"))
     if (n("unsupported")) parts.push(n("unsupported") + " unsupported")
@@ -42,10 +45,14 @@ export function render(manifest, [behavior, interop, fixtures]) {
     )
 
   const known = new Map()
+  const failed = []
   for (const r of [...behavior, ...interop, ...fixtures]) {
     if (r.status === "passed" || r.status === "unsupported") continue
-    if (r.status !== "expected-failure")
-      throw Error("cannot publish " + r.status + ": " + r.reproduce)
+    if (r.status !== "expected-failure") {
+      if (!failures) throw Error("cannot publish " + r.status + ": " + r.reproduce)
+      failed.push("* `" + r.reproduce + "` · " + r.status + (r.reason ? ": " + r.reason.replaceAll("<", "&lt;") : ""))
+      continue
+    }
     if (!known.has(r.id)) known.set(r.id, new Map())
     known.get(r.id).set(r.reason, r.issue)
   }
@@ -53,6 +60,7 @@ export function render(manifest, [behavior, interop, fixtures]) {
   for (const [id, reasons] of [...known].sort(([a], [b]) => (a < b ? -1 : 1)))
     for (const [reason, issue] of reasons)
       lines.push("* `" + id + "` · " + reason.replaceAll("<", "&lt;") + (issue ? " (" + link(issue) + ")" : ""))
+  if (failed.length) lines.push("", "Failures:", "", ...failed)
   return lines.join("\n")
 }
 
@@ -65,7 +73,8 @@ export function replaceTable(text, table) {
 }
 
 async function main() {
-  const manifest = read(root + "versions.json")
+  const head = process.argv.includes("--head")
+  const manifest = read(root + (head ? "head/versions.json" : "versions.json"))
   const missing = Object.entries(manifest.adapters).filter(
     ([, a]) => a.platforms && !a.platforms.includes(process.platform),
   )
@@ -75,7 +84,7 @@ async function main() {
     // Exit 1 still produces a report. render rejects the failures it contains.
     const { stdout } = await promisify(execFile)(
       process.execPath,
-      ["automerge-eval", ...args, "--versions", "--json"],
+      ["automerge-eval", ...args, "--versions", "--json", ...(head ? ["--manifest", "head/versions.json"] : [])],
       { cwd: root, maxBuffer: 512 * 1024 * 1024 },
     ).catch((e) => {
       if (e.code !== 1 || !e.stdout) throw e
@@ -83,7 +92,13 @@ async function main() {
     })
     return JSON.parse(stdout).results
   }
-  const table = render(manifest, await Promise.all([suite("run"), suite("interop"), suite("fixtures", "run")]))
+  const suites = await Promise.all([suite("run"), suite("interop"), suite("fixtures", "run")])
+  const table = render(manifest, suites, { failures: head })
+  if (head) {
+    console.log(table)
+    if (suites.flat().some((r) => ["failed", "infrastructure-error"].includes(r.status))) process.exitCode = 1
+    return
+  }
   const path = root + "README.md"
   const text = readFileSync(path, "utf8")
   const updated = replaceTable(text, table)

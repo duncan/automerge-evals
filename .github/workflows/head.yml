@@ -1,0 +1,48 @@
+name: Automerge head
+# Evaluates unreleased Automerge. It never runs on a pull request, so it cannot block one.
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Automerge branch, tag or full commit hash
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  head:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: '1.91.1'
+      # The nightly that Automerge pins for its WebAssembly build in flake.nix.
+      WASM_TOOLCHAIN: nightly-2026-04-25
+      REF: ${{ inputs.ref || 'main' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --prefix adapters/javascript
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - run: >-
+          rustup toolchain install "$WASM_TOOLCHAIN" --profile minimal
+          --component rust-src --target wasm32-unknown-unknown
+      - run: npm run build
+      - run: npm run build:head -- "$REF"
+      - name: Evaluate head
+        shell: bash
+        run: npm run --silent results:head | tee head.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: head
+          path: |
+            head.md
+            head/versions.json
