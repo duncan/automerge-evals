@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "update-spans-graphemes",
+  "category": "rich-text",
+  "description": "Replacing a character made of several scalars removes all of them, not only the first.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1, found by the spans generator profile",
+  "requires": ["core@1", "text@1", "spans@1"],
+  "xfail": {
+    "rust": {"path": "end/spans/~1t/0/text", "reason": "updateSpans deletes one scalar for each grapheme it removes, so text stays behind and later edits in the same call are misplaced", "issue": "https://github.com/automerge/automerge/issues/1840"},
+    "javascript": {"path": "end/spans/~1t/0/text", "reason": "updateSpans deletes one scalar for each grapheme it removes, so text stays behind and later edits in the same call are misplaced", "issue": "https://github.com/automerge/automerge/issues/1840"},
+    "swift-fork": {"path": "end/spans/~1t/0/text", "reason": "updateSpans deletes one scalar for each grapheme it removes, so text stays behind and later edits in the same call are misplaced", "issue": "https://github.com/automerge/automerge/issues/1840"}
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "I ❤️ tea"}]]},
+    {"op": "edit", "doc": "a", "do": [["updateSpans", ["t"], [{"text": "I like tea"}], {"default": "none"}]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"spans": {"/t": [{"text": "I like tea"}]}}}
+  ]
+}

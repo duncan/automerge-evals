@@ -412,6 +412,8 @@ export async function evaluateWithOracle(s, pair, pool, { oracle, oracleResult, 
   const matrix = s.category === "interop"
   const ref = oracleResult || (await evaluate(s, matrix ? [oracle, oracle] : [oracle], pool, work))
   if (r.status !== "passed") return r
+  // This pair met the scenario's own expectations where the oracle is known not to.
+  if (ref.status === "expected-failure") return r
   r.oracle = oracle + "@" + pool.get(oracle).version
   if (ref.status !== "passed") {
     r.status = "infrastructure-error"

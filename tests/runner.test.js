@@ -17,6 +17,7 @@ import {
 } from "../runner/evaluate.js"
 import { read, root, validate, validateScenario } from "../runner/schema.js"
 import { generate, PROFILES } from "../generators/random.js"
+import { shrinkScenario } from "../runner/shrink.js"
 import { verifyCoverageReport } from "./check-coverage.js"
 
 const example = () => read(root + "scenarios/core/map-lifecycle.json")
@@ -495,6 +496,81 @@ test("tiered generator profiles produce valid capability-gated schedules", () =>
       }
     }
   }
+})
+
+test("rich text profiles cover every edit and check each whole-text update", () => {
+  const used = { marks: new Set(), spans: new Set() }
+  for (const profile of ["marks", "spans"]) {
+    for (let seed = 0; seed < 50; seed++) {
+      const s = validateScenario(generate(seed, { profile, disjoint: seed % 2 === 0 }))
+      assert.ok(s.requires.includes("marks@1"))
+      assert.equal(s.requires.includes("spans@1"), profile === "spans")
+      s.steps.forEach((step, i) => {
+        for (const mutation of step.do ?? []) {
+          used[profile].add(mutation[0])
+          if (mutation[0] !== "updateSpans") continue
+          assert.deepEqual(s.steps[i + 1].expect, { spans: { "/line": mutation[2] } })
+        }
+      })
+    }
+  }
+  const blocks = ["splitBlock", "joinBlock", "updateSpans"]
+  for (const op of ["mark", "unmark", "splice"]) assert.ok(used.marks.has(op) && used.spans.has(op), op)
+  for (const op of blocks) assert.ok(used.spans.has(op) && !used.marks.has(op), op)
+})
+
+test("a known oracle failure does not count against a correct candidate, and shrink drops spans", async () => {
+  // Stand-ins that keep only the last updateSpans. The oracle always gets the text wrong.
+  // The candidate gets it wrong only if a "bad" span is written.
+  const fake = (name, observe) => {
+    let spans
+    return {
+      name,
+      version: "1",
+      hello: async () => ({ capabilities: ["core@1", "text@1", "spans@1"] }),
+      send: async ({ op, do: edits }) => {
+        if (op === "reset") spans = []
+        for (const m of edits ?? []) if (m[0] === "updateSpans") spans = m[2]
+        if (op !== "inspect") return null
+        return { state: {}, heads: [], graph: {}, actors: {}, conflicts: {}, spans: { "/t": observe(spans) } }
+      },
+    }
+  }
+  const text = (spans) => spans.map((s) => s.text).join("")
+  const scenario = (spans, expected) => ({
+    format: 1,
+    id: "known-oracle-failure",
+    category: "rich-text",
+    description: "test",
+    basis: "invariant",
+    source: "test",
+    requires: ["core@1", "text@1", "spans@1"],
+    steps: [
+      { op: "create", doc: "a", actor: "aa" },
+      { op: "edit", doc: "a", do: [["updateSpans", ["t"], spans, { default: "none" }]] },
+      { op: "check", doc: "a", as: "end", expect: { spans: { "/t": [{ text: expected }] } } },
+    ],
+  })
+  const right = fake("right", (spans) => [{ text: text(spans) }])
+  const wrong = fake("wrong", () => [{ text: "wrong" }])
+  const known = scenario([{ text: "ab" }], "ab")
+  known.xfail = { wrong: { path: "end/spans/~1t/0/text", reason: "known" } }
+  const pool = new Map([["right", right], ["wrong", wrong]])
+  assert.equal((await evaluate(known, ["wrong"], pool)).status, "expected-failure")
+  assert.equal((await evaluateWithOracle(known, ["right"], pool, { oracle: "wrong" })).status, "passed")
+  delete known.xfail
+  assert.equal(
+    (await evaluateWithOracle(known, ["right"], pool, { oracle: "wrong" })).status,
+    "infrastructure-error",
+  )
+
+  const picky = fake("picky", (spans) => [{ text: text(spans).includes("bad") ? "bad" : "good" }])
+  const failing = scenario(
+    [{ text: "one" }, { block: { type: { str: "p" } } }, { text: "bad" }, { block: {} }, { text: "two" }],
+    "good",
+  )
+  const shrunk = await shrinkScenario(failing, ["picky"], new Map([["picky", picky]]))
+  assert.deepEqual(shrunk.scenario.steps[1].do[0][2], [{ text: "bad" }])
 })
 
 test("CLI shrink minimizes a failing scenario while preserving the failure signature", () => {
