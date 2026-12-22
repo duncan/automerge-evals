@@ -13,7 +13,8 @@
     "swift": {
       "path": "end/conflictValues/~1x",
       "reason": "automerge-swift 0.7.2 getAll returns Set<Value> using Swift String canonical Unicode equivalence, collapsing NFC é and NFD e\\u0301 into one set element"
-    }
+    },
+    "swift-fork": null
   },
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
