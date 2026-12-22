@@ -1,4 +1,5 @@
-// Run every pinned build and write the table in README.md. With --check, only compare it.
+// Run every pinned build and write the table in README.md and the known failures in
+// docs/results.md. With --check, only compare them.
 // With --manifest FILE, run the builds in that manifest and print their table and failures.
 import { execFile } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
@@ -108,12 +109,13 @@ async function main() {
     if (suites.flat().some((r) => ["failed", "infrastructure-error"].includes(r.status))) process.exitCode = 1
     return
   }
-  const path = root + "README.md"
-  const text = readFileSync(path, "utf8")
-  const updated = replaceTable(text, table)
-  if (o.check) {
-    if (updated !== text) throw Error("README results are out of date. Run npm run results")
-  } else writeFileSync(path, updated)
+  const [counts, known = "None."] = table.split("\n\nKnown failures:\n\n")
+  for (const [file, content] of [["README.md", counts], ["docs/results.md", known]]) {
+    const text = readFileSync(root + file, "utf8")
+    const updated = replaceTable(text, content)
+    if (!o.check) writeFileSync(root + file, updated)
+    else if (updated !== text) throw Error(file + " is out of date. Run npm run results")
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href)
