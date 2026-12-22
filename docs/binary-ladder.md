@@ -1,9 +1,9 @@
 # Progressive atomic binary ladder
 
-When building an independent Automerge binary encoder and decoder in any language, bundled fixtures can fail for ten reasons at once. These twelve single-feature fixtures under [scenarios/binary-ladder](../scenarios/binary-ladder) isolate one binary-format layer at a time, each committed with both a Rust-authored document chunk (`payload.document`) and individual change chunks (`payload.changes`).
+When building an independent Automerge binary encoder and decoder in any language, bundled fixtures can fail for ten reasons at once. These fourteen single-feature fixtures under [scenarios/binary-ladder](../scenarios/binary-ladder) isolate one binary-format layer at a time, each committed with both a Rust-authored document chunk (`payload.document`) and individual change chunks (`payload.changes`).
 
 Each `fixtures run` check verifies:
-1. Decoding `payload.document` (`load`) produces exact state, object IDs, heads and change graph.
+1. Decoding `payload.document` (`load`) produces exact state, object IDs, heads, change graph and, for the last two rungs, marks or spans.
 2. Decoding `payload.changes` (`apply`) produces the exact same observation.
 3. Authoring a post-import boolean write (`__post_import: true`), saving (`save`), exporting changes (`changes`), and reloading both preserves all imported change hashes and dependencies.
 4. When run with `--oracle rust`, **Rust independently decodes** both the candidate's post-import `save` and `changes` outputs AND a from-scratch candidate encoding of the rung's scenario (both `save` and `changes`), preventing a mutually-consistent encode/decode bug from passing.
@@ -34,6 +34,8 @@ Scalar payloads (integers, unsigned integers, IEEE 754 floats, UTF-8 strings, ra
 | 10 | `atomic-10-text` | `core@1, text@1, binary@1, changes@1` | `makeText`, Unicode scalar character-run splice insertion and deletion |
 | 11 | `atomic-11-multi-actor` | `core@1, binary@1, changes@1` | Multi-actor table sorting, `deps` group/index columns, `seq` and `maxOp` Lamport clocks |
 | 12 | `atomic-12-compressed` | `core@1, text@1, binary@1, changes@1` | Deflate-compressed `0x5f` value column in a type-0 document chunk (540 B UTF-8 → 135 B column / 290 B doc) and 629 B raw change |
+| 13 | `atomic-13-marks` | `core@1, text@1, marks@1, binary@1, changes@1` | Mark begin and end operations with the mark name and `expand` columns, `null` as a removal |
+| 14 | `atomic-14-blocks` | `core@1, text@1, spans@1, binary@1, changes@1` | `makeMap` inserted as an element of a text sequence |
 
 ## Recommended bring-up workflow
 
@@ -43,7 +45,7 @@ Start from a copy of [versions.json](../versions.json) saved as `generated/local
 # 1. Climb the ladder one rung at a time (decoder + post-import self-check; no Rust build needed)
 ./automerge-eval fixtures run --manifest generated/local.json --adapter candidate --id atomic-01-empty
 ./automerge-eval fixtures run --manifest generated/local.json --adapter candidate --id atomic-02-null-bool
-# ...through atomic-12-compressed
+# ...through atomic-14-blocks
 
 # 2. Independently validate BOTH decoder and encoder (save + changes) against Rust on every rung
 ./automerge-eval fixtures run --manifest generated/local.json --adapter candidate --oracle rust --id atomic-01-empty

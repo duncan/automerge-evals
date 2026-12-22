@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "atomic-13-marks",
+  "category": "binary-ladder",
+  "description": "Marks with a boolean, a string and a removal isolate the mark name and expand columns.",
+  "basis": "invariant",
+  "source": "Original automerge-evals binary ladder, v1 (rung 13: mark operations)",
+  "requires": ["core@1", "text@1", "marks@1", "binary@1", "changes@1"],
+  "fixture": "a",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "formatted"}]]},
+    {"op": "edit", "doc": "a", "do": [["mark", ["t"], 0, 6, "bold", {"bool": true}, "after"]]},
+    {"op": "edit", "doc": "a", "do": [["mark", ["t"], 3, 9, "link", {"str": "u"}, "none"]]},
+    {"op": "edit", "doc": "a", "do": [["unmark", ["t"], 0, 2, "bold", "none"]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"t": {"text": "formatted"}}, "marks": {"/t": [{"name": "bold", "start": 2, "end": 6, "value": {"bool": true}}, {"name": "link", "start": 3, "end": 9, "value": {"str": "u"}}]}, "changeCount": 4}},
+    {"op": "save", "doc": "a", "as": "docBytes"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "docBytes"},
+    {"op": "check", "doc": "b", "as": "afterDoc", "same": "before"},
+    {"op": "changes", "doc": "a", "as": "batch", "count": 4},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "apply", "doc": "c", "data": "batch"},
+    {"op": "check", "doc": "c", "as": "afterChanges", "same": "before"}
+  ]
+}

@@ -101,7 +101,7 @@ async function main() {
   if (!["list", "validate", "run", "interop", "replay", "generate", "shrink", "fixtures"].includes(cmd))
     throw Error(help)
   const manifest = read(o.manifest || root + "versions.json")
-  if (manifest.protocol !== 1) throw Error("unsupported manifest")
+  if (manifest.protocol !== 2) throw Error("unsupported manifest")
   // Older builds take part only when named or with --versions.
   const builds = manifest.builds || {}
   const refs = { ...manifest.adapters }

@@ -8,11 +8,12 @@ import {
   compare,
   compareWithOracle,
   checkHistory,
-  dagsIsomorphic,
+  causalOrder,
+  canonicalMarks,
+  canonicalSpans,
   evaluate,
   evaluateWithOracle,
   Difference,
-  InconclusiveError,
 } from "../runner/evaluate.js"
 import { read, root, validate, validateScenario } from "../runner/schema.js"
 import { generate, PROFILES } from "../generators/random.js"
@@ -25,6 +26,7 @@ const obs = {
   conflicts: {},
   heads: ["b".repeat(64)],
   graph: { ["a".repeat(64)]: [], ["b".repeat(64)]: ["a".repeat(64)] },
+  actors: { ["a".repeat(64)]: "aa", ["b".repeat(64)]: "aa" },
 }
 
 // A deliberately incorrect protocol peer for runner tests only.
@@ -33,7 +35,7 @@ async function probe(s, observation = obs, caps = ["core@1"], version = "test") 
     const rl=require("node:readline").createInterface({input:process.stdin})
     rl.on("line",line=>{
       const {op}=JSON.parse(line)
-      const ok=op==="hello"?{version:"test",protocol:1,capabilities:${JSON.stringify(caps)}}:
+      const ok=op==="hello"?{version:"test",protocol:2,capabilities:${JSON.stringify(caps)}}:
         op==="inspect"?${JSON.stringify(observation)}:null
       console.log(JSON.stringify({ok}))
     })`
@@ -66,7 +68,7 @@ test("a crash or timeout ends only its own scenario", async () => {
     rl.on("line",line=>{
       const {op,do:edits}=JSON.parse(line)
       if(JSON.stringify(edits)?.includes("die")) process.exit(9)
-      const ok=op==="hello"?{version:"test",protocol:1,capabilities:["core@1"]}:
+      const ok=op==="hello"?{version:"test",protocol:2,capabilities:["core@1"]}:
         op==="inspect"?${JSON.stringify(obs)}:null
       console.log(JSON.stringify({ok}))
     })`
@@ -147,7 +149,7 @@ test("same checkpoint detects a dropped conflict even with unchanged state", asy
 test("missing dependencies, wrong heads and cyclic graphs fail", () => {
   checkHistory(obs)
   for (const graph of [{ a: ["b"] }, { a: [], b: [] }, { a: ["b"], b: ["c"], c: ["b"] }])
-    assert.throws(() => checkHistory({ heads: ["a"], graph }), Difference)
+    assert.throws(() => checkHistory({ heads: ["a"], graph, actors: { a: "aa", b: "aa", c: "aa" } }), Difference)
 })
 test("identity and DAG differences cannot hide behind equal state", () => {
   for (const changed of [{ objects: { "/x": "1@aa" } }, { graph: {} }, { heads: [] }])
@@ -239,7 +241,7 @@ test("all selects platform-compatible adapters and explicit selection stays expl
     local: { ...entry, platforms: [process.platform] },
     other: { ...entry, platforms: ["other"] },
   }
-  writeFileSync(manifest, JSON.stringify({ protocol: 1, adapters }))
+  writeFileSync(manifest, JSON.stringify({ protocol: 2, adapters }))
   writeFileSync(scenario, JSON.stringify({ ...example(), skip: "test selection only" }))
   const names = (...args) => {
     const run = spawnSync(process.execPath, [
@@ -286,7 +288,7 @@ test("expected failure rejects match exact step and substring, never crashes", a
     const rl=require("node:readline").createInterface({input:process.stdin})
     rl.on("line",line=>{
       const {op}=JSON.parse(line)
-      if(op==="hello") console.log(JSON.stringify({ok:{version:"test",protocol:1,capabilities:["core@1"]}}))
+      if(op==="hello") console.log(JSON.stringify({ok:{version:"test",protocol:2,capabilities:["core@1"]}}))
       else if(op==="inspect") console.log(JSON.stringify({error:"boom: missing ops"}))
       else console.log(JSON.stringify({ok:null}))
     })`
@@ -365,13 +367,19 @@ test("oracle comparison ignores hash labels and redundant transitive edges, catc
   // Linear chain h3 -> h2 -> h1 vs k3 -> [k2, k1], k2 -> [k1] (redundant transitive edge)
   const gA = { [h1]: [], [h2]: [h1], [h3]: [h2] }
   const gB = { [k1]: [], [k2]: [k1], [k3]: [k1, k2] }
-  assert.equal(dagsIsomorphic(gA, gB), true)
-  // Forked DAG k3 -> [k1], k2 -> [k1] is NOT isomorphic to a 3-chain
+  const chain = (...hashes) => Object.fromEntries(hashes.map((h) => [h, "aa"]))
+  assert.deepEqual(causalOrder({ graph: gA, actors: chain(h1, h2, h3) }), {
+    "1@aa": [],
+    "2@aa": ["1@aa"],
+    "3@aa": ["2@aa"],
+  })
+  // One actor's changes cannot fork
   const gFork = { [k1]: [], [k2]: [k1], [k3]: [k1] }
-  assert.equal(dagsIsomorphic(gA, gFork), false)
+  assert.throws(() => causalOrder({ graph: gFork, actors: chain(k1, k2, k3) }), Difference)
+  assert.throws(() => causalOrder({ graph: gA, actors: chain(h1, h2) }), Difference)
 
-  const oA = { end: { state: { x: { int: "3" } }, objects: { "/m": "1@aa" }, conflicts: {}, heads: [h3], graph: gA } }
-  const oB = { end: { state: { x: { int: "3" } }, objects: { "/m": "1@aa" }, conflicts: {}, heads: [k3], graph: gB } }
+  const oA = { end: { state: { x: { int: "3" } }, objects: { "/m": "1@aa" }, conflicts: {}, heads: [h3], graph: gA, actors: chain(h1, h2, h3) } }
+  const oB = { end: { state: { x: { int: "3" } }, objects: { "/m": "1@aa" }, conflicts: {}, heads: [k3], graph: gB, actors: chain(k1, k2, k3) } }
   compareWithOracle(oA, oB)
 
   // State mismatch fails
@@ -384,16 +392,31 @@ test("oracle comparison ignores hash labels and redundant transitive edges, catc
     () => compareWithOracle(oA, { end: { ...oB.end, objects: { "/m": "2@aa" } } }),
     (e) => e instanceof Difference && e.path === "oracle/end/objects/~1m",
   )
-  // Non-isomorphic DAG fails even with same changeCount and headCount
-  const gDiamond = { [h1]: [], [h2]: [h1], [h3]: [h1], ["4".repeat(64)]: [h2, h3] }
-  const gChain4 = { [k1]: [], [k2]: [k1], [k3]: [k2], ["d".repeat(64)]: [k3] }
+  // The same number of changes in a different causal order fails
+  const h4 = "4".repeat(64),
+    k4 = "d".repeat(64)
+  const end = (o, graph, actors, head) => ({ end: { ...o.end, heads: [head], graph, actors } })
+  const diamond = { [h1]: [], [h2]: [h1], [h3]: [h1], [h4]: [h2, h3] }
+  const line = { [k1]: [], [k2]: [k1], [k3]: [k2], [k4]: [k3] }
+  const differs = (e) => e instanceof Difference && e.path.startsWith("oracle/end/graph")
   assert.throws(
     () =>
       compareWithOracle(
-        { end: { ...oA.end, heads: ["4".repeat(64)], graph: gDiamond } },
-        { end: { ...oB.end, heads: ["d".repeat(64)], graph: gChain4 } },
+        end(oA, diamond, { ...chain(h1, h2, h4), [h3]: "bb" }, h4),
+        end(oB, line, { ...chain(k1, k2, k4), [k3]: "bb" }, k4),
       ),
-    (e) => e instanceof Difference && e.path === "oracle/end/graph",
+    differs,
+  )
+  // So does the same shape with two writers' parts exchanged, which only actors reveal
+  const [x, y] = [{ [h1]: [], [h2]: [h1], [h3]: [h1], [h4]: [h3] }, { [k1]: [], [k2]: [k1], [k3]: [k1], [k4]: [k3] }]
+  const heads = (o, hs) => ({ end: { ...o.end, heads: hs } })
+  assert.throws(
+    () =>
+      compareWithOracle(
+        heads(end(oA, x, { [h1]: "aa", [h2]: "bb", [h3]: "cc", [h4]: "cc" }, h4), [h2, h4]),
+        heads(end(oB, y, { [k1]: "aa", [k2]: "cc", [k3]: "bb", [k4]: "bb" }, k4), [k2, k4]),
+      ),
+    differs,
   )
 })
 
@@ -403,8 +426,8 @@ test("CLI --oracle fails when candidate diverges semantically from oracle", () =
   const peer = (val) =>
     `const rl=require("node:readline").createInterface({input:process.stdin});` +
     `rl.on("line",l=>{const {op}=JSON.parse(l);` +
-    `const ok=op==="hello"?{version:"1",protocol:1,capabilities:["core@1"]}:` +
-    `op==="inspect"?{state:{a:{int:${JSON.stringify(val)}}},objects:{},conflicts:{},heads:["${"a".repeat(64)}"],graph:{"${"a".repeat(64)}":[]}}:null;` +
+    `const ok=op==="hello"?{version:"1",protocol:2,capabilities:["core@1"]}:` +
+    `op==="inspect"?{state:{a:{int:${JSON.stringify(val)}}},objects:{},conflicts:{},heads:["${"a".repeat(64)}"],graph:{"${"a".repeat(64)}":[]},actors:{"${"a".repeat(64)}":"aa"}}:null;` +
     `console.log(JSON.stringify({ok}))})`
   const scenario = dir + "/case.json"
   writeFileSync(
@@ -420,7 +443,7 @@ test("CLI --oracle fails when candidate diverges semantically from oracle", () =
   writeFileSync(
     manifest,
     JSON.stringify({
-      protocol: 1,
+      protocol: 2,
       adapters: {
         oracle: { command: [process.execPath, "--input-type=commonjs", "-e", peer("1")], version: "1" },
         good: { command: [process.execPath, "--input-type=commonjs", "-e", peer("1")], version: "1" },
@@ -485,16 +508,16 @@ test("CLI shrink minimizes a failing scenario while preserving the failure signa
     let seen=false
     rl.on("line",l=>{
       const r=JSON.parse(l)
-      if(r.op==="hello") return console.log(JSON.stringify({ok:{version:"1",protocol:1,capabilities:["core@1"]}}))
+      if(r.op==="hello") return console.log(JSON.stringify({ok:{version:"1",protocol:2,capabilities:["core@1"]}}))
       if(r.op==="reset"){ seen=false; return console.log(JSON.stringify({ok:null})) }
       if(r.op==="edit"){ for(const [,p] of r.do) if(p[0]==="trigger") seen=true; return console.log(JSON.stringify({ok:null})) }
-      if(r.op==="inspect") return console.log(JSON.stringify({ok:{state:{x:{int:seen?"999":"1"}},objects:{},conflicts:{},heads:["${"a".repeat(64)}"],graph:{"${"a".repeat(64)}":[]}}}))
+      if(r.op==="inspect") return console.log(JSON.stringify({ok:{state:{x:{int:seen?"999":"1"}},objects:{},conflicts:{},heads:["${"a".repeat(64)}"],graph:{"${"a".repeat(64)}":[]},actors:{"${"a".repeat(64)}":"aa"}}}))
       console.log(JSON.stringify({ok:null}))
     })`
   writeFileSync(
     manifest,
     JSON.stringify({
-      protocol: 1,
+      protocol: 2,
       adapters: {
         buggy: { command: [process.execPath, "--input-type=commonjs", "-e", script], version: "1" },
       },
@@ -556,6 +579,7 @@ test("conflict-values@1 compares canonical value sets and derives them from conf
     state: { x: { int: "789" } },
     heads: ["a".repeat(64), "b".repeat(64)],
     graph: { ["a".repeat(64)]: [], ["b".repeat(64)]: [] },
+    actors: { ["a".repeat(64)]: "aa", ["b".repeat(64)]: "bb" },
     conflictValues: {},
   }
   const small = {
@@ -585,32 +609,62 @@ test("conflict-values@1 compares canonical value sets and derives them from conf
   assert.equal(pass.status, "passed")
 })
 
-test("DAG isomorphism handles 22-node reordered/renamed graphs and throws InconclusiveError on budget exhaustion", () => {
-  // Build a symmetric 22-node DAG (1 root + 3 parallel branches of 7 commits each).
-  const gA = { ["00".repeat(32)]: [] }
-  const gB = {}
-  const renamed = {}
-  const keys = ["00".repeat(32)]
-  for (let b = 0; b < 3; b++) {
-    let prev = "00".repeat(32)
-    for (let k = 1; k <= 7; k++) {
-      const h = (b * 10 + k).toString(16).padStart(2, "0").repeat(32)
-      gA[h] = [prev]
-      keys.push(h)
-      prev = h
-    }
-  }
-  // Identical graph with reversed JSON property insertion order.
-  for (const k of [...keys].reverse()) gB[k] = [...gA[k]]
-  assert.equal(dagsIsomorphic(gA, gB), true)
+test("marks and spans compare by meaning, not by how an adapter divides them", () => {
+  const yes = { bool: true }
+  const mark = (name, start, end, value = yes) => ({ name, start, end, value })
+  assert.deepEqual(
+    canonicalMarks([mark("em", 4, 6), mark("bold", 2, 4), mark("bold", 0, 2), mark("link", 0, 3, { null: null })]),
+    [mark("bold", 0, 4), mark("em", 4, 6)],
+  )
+  // Different values, gaps and other marks in between all stay distinct
+  const apart = [mark("c", 0, 2, { str: "red" }), mark("c", 2, 4, { str: "blue" }), mark("c", 5, 6, { str: "blue" })]
+  assert.deepEqual(canonicalMarks(apart), apart)
+  const block = { block: { type: { str: "p" }, gone: { null: null } } }
+  assert.deepEqual(
+    canonicalSpans([{ text: "a", marks: { em: { null: null } } }, { text: "b" }, block, { text: "c", marks: { em: yes } }]),
+    [{ text: "ab" }, block, { text: "c", marks: { em: yes } }],
+  )
+})
 
-  // Renamed hashes (every hash mapped to a distinct fresh hash).
-  const map = new Map(keys.map((k, i) => [k, (0xa0 + i).toString(16).padStart(2, "0").repeat(32)]))
-  for (const k of [...keys].reverse()) renamed[map.get(k)] = gA[k].map((d) => map.get(d))
-  assert.equal(dagsIsomorphic(gA, renamed), true)
+test("a wrong or missing mark, span or change actor fails", async () => {
+  const s = read(root + "scenarios/rich-text/block-split-join.json")
+  const caps = s.requires
+  const steps = [s.steps[0], { op: "check", doc: "a", as: "end" }]
+  const text = { ...obs, state: { t: { text: "hi" } }, objects: { "/t": "1@aa" } }
+  const bold = [{ name: "bold", start: 0, end: 2, value: { bool: true } }]
+  const spans = { "/t": [{ text: "hi", marks: { bold: { bool: true } } }] }
+  const good = { ...text, marks: { "/t": bold }, spans }
+  const run = (observation) =>
+    probe({ ...s, steps: [steps[0], { ...steps[1], expect: { marks: good.marks, spans } }] }, observation, caps)
+  assert.equal((await run(good)).status, "passed")
+  const noMarks = await run({ ...good, marks: {} })
+  assert.equal(noMarks.status, "failed")
+  assert.match(noMarks.path, /marks/)
+  const plain = await run({ ...good, spans: { "/t": [{ text: "hi" }] } })
+  assert.equal(plain.status, "failed")
+  assert.match(plain.path, /spans/)
+  const { spans: _, ...unreported } = good
+  assert.equal((await run(unreported)).status, "failed")
+  const anonymous = await run({ ...good, actors: { ["a".repeat(64)]: "aa" } })
+  assert.notEqual(anonymous.status, "passed")
+})
 
-  // Exhausted search budget throws InconclusiveError instead of returning false.
-  assert.throws(() => dagsIsomorphic(gA, renamed, { limit: 1 }), InconclusiveError)
+test("rich text edits imply their capabilities and reject bad values", () => {
+  const base = read(root + "scenarios/rich-text/block-split-join.json")
+  const edit = (...mutation) => ({ ...base, steps: [...base.steps, { op: "edit", doc: "a", do: [mutation] }] })
+  validateScenario(edit("mark", ["t"], 0, 1, "em", { bool: true }, "none"))
+  for (const missing of ["marks@1", "spans@1"])
+    assert.throws(() => validateScenario({ ...base, requires: base.requires.filter((c) => c !== missing) }), /missing requirement/)
+  for (const bad of [
+    ["mark", ["t"], 0, 1, "em", { bool: true }],
+    ["mark", ["t"], 0, 1, "em", { bool: true }, "sideways"],
+    ["mark", ["t"], 0, 1, "em", { text: "x" }, "none"],
+    ["splitBlock", ["t"], 0],
+    ["updateSpans", ["t"], [{ text: "" }], { default: "none" }],
+    ["updateSpans", ["t"], [{ text: "a", block: {} }], { default: "none" }],
+    ["updateSpans", ["t"], [{ text: "a" }], {}],
+  ])
+    assert.throws(() => validateScenario(edit(...bad)), JSON.stringify(bad))
 })
 
 test("JavaScript adapter preserves nested text vs str two maps deep inside conflicts", async () => {
@@ -664,10 +718,10 @@ test("shrink with --oracle keeps oracle passing and compares conflictValues iden
     let val=""
     rl.on("line",l=>{
       const r=JSON.parse(l)
-      if(r.op==="hello") return console.log(JSON.stringify({ok:{version:"1",protocol:1,capabilities:["core@1"]}}))
+      if(r.op==="hello") return console.log(JSON.stringify({ok:{version:"1",protocol:2,capabilities:["core@1"]}}))
       if(r.op==="reset"){ val=""; return console.log(JSON.stringify({ok:null})) }
       if(r.op==="edit"){ for(const [,p,v] of r.do) if(p[0]==="v") val=v.str; return console.log(JSON.stringify({ok:null})) }
-      if(r.op==="inspect") return console.log(JSON.stringify({ok:{state:val?{v:{str:${bad ? 'val==="hello"?"wrong":val' : "val"}}}:{},objects:{},conflicts:{},heads:["${"a".repeat(64)}"],graph:{"${"a".repeat(64)}":[]}}}))
+      if(r.op==="inspect") return console.log(JSON.stringify({ok:{state:val?{v:{str:${bad ? 'val==="hello"?"wrong":val' : "val"}}}:{},objects:{},conflicts:{},heads:["${"a".repeat(64)}"],graph:{"${"a".repeat(64)}":[]},actors:{"${"a".repeat(64)}":"aa"}}}))
       console.log(JSON.stringify({ok:null}))
     })`
   // Also test conflictValues divergence detected identically by shrink and replay.
@@ -675,22 +729,22 @@ test("shrink with --oracle keeps oracle passing and compares conflictValues iden
     const rl=require("node:readline").createInterface({input:process.stdin})
     rl.on("line",l=>{
       const r=JSON.parse(l)
-      if(r.op==="hello") return console.log(JSON.stringify({ok:{version:"1",protocol:1,capabilities:["core@1","conflicts@1","conflict-values@1"]}}))
-      if(r.op==="inspect") return console.log(JSON.stringify({ok:{state:{x:{int:"2"}},objects:{},conflicts:{"/x":{"1@aa":{int:"1"},"1@bb":{int:"2"}}},heads:["${"a".repeat(64)}"],graph:{"${"a".repeat(64)}":[]}}}))
+      if(r.op==="hello") return console.log(JSON.stringify({ok:{version:"1",protocol:2,capabilities:["core@1","conflicts@1","conflict-values@1"]}}))
+      if(r.op==="inspect") return console.log(JSON.stringify({ok:{state:{x:{int:"2"}},objects:{},conflicts:{"/x":{"1@aa":{int:"1"},"1@bb":{int:"2"}}},heads:["${"a".repeat(64)}"],graph:{"${"a".repeat(64)}":[]},actors:{"${"a".repeat(64)}":"aa"}}}))
       console.log(JSON.stringify({ok:null}))
     })`
   const cvCand = `
     const rl=require("node:readline").createInterface({input:process.stdin})
     rl.on("line",l=>{
       const r=JSON.parse(l)
-      if(r.op==="hello") return console.log(JSON.stringify({ok:{version:"1",protocol:1,capabilities:["core@1","conflict-values@1"]}}))
-      if(r.op==="inspect") return console.log(JSON.stringify({ok:{state:{x:{int:"2"}},objects:{},conflicts:{},conflictValues:{},heads:["${"a".repeat(64)}"],graph:{"${"a".repeat(64)}":[]}}}))
+      if(r.op==="hello") return console.log(JSON.stringify({ok:{version:"1",protocol:2,capabilities:["core@1","conflict-values@1"]}}))
+      if(r.op==="inspect") return console.log(JSON.stringify({ok:{state:{x:{int:"2"}},objects:{},conflicts:{},conflictValues:{},heads:["${"a".repeat(64)}"],graph:{"${"a".repeat(64)}":[]},actors:{"${"a".repeat(64)}":"aa"}}}))
       console.log(JSON.stringify({ok:null}))
     })`
   writeFileSync(
     manifest,
     JSON.stringify({
-      protocol: 1,
+      protocol: 2,
       adapters: {
         oracle: { command: [process.execPath, "--input-type=commonjs", "-e", peer(false)], version: "1" },
         cand: { command: [process.execPath, "--input-type=commonjs", "-e", peer(true)], version: "1" },
@@ -855,11 +909,11 @@ test(
     const bogus = `
       const rl=require("node:readline").createInterface({input:process.stdin})
       const docs=new Map()
-      const empty=()=>({state:{},objects:{},conflicts:{},heads:[],graph:{}})
-      const post=()=>({state:{__post_import:{bool:true}},objects:{},conflicts:{},heads:["${h}"],graph:{"${h}":[]}})
+      const empty=()=>({state:{},objects:{},conflicts:{},heads:[],graph:{},actors:{}})
+      const post=()=>({state:{__post_import:{bool:true}},objects:{},conflicts:{},heads:["${h}"],graph:{"${h}":[]},actors:{"${h}":"aa"}})
       rl.on("line",l=>{
         const r=JSON.parse(l)
-        if(r.op==="hello") return console.log(JSON.stringify({ok:{version:"1",protocol:1,capabilities:["core@1","binary@1","changes@1"]}}))
+        if(r.op==="hello") return console.log(JSON.stringify({ok:{version:"1",protocol:2,capabilities:["core@1","binary@1","changes@1"]}}))
         if(r.op==="reset"){ docs.clear(); return console.log(JSON.stringify({ok:null})) }
         if(r.op==="create"){ docs.set(r.doc,empty()); return console.log(JSON.stringify({ok:null})) }
         if(r.op==="load"){ docs.set(r.doc,r.data==="deadbeef"?post():empty()); return console.log(JSON.stringify({ok:null})) }
@@ -873,7 +927,7 @@ test(
     writeFileSync(
       manifest,
       JSON.stringify({
-        protocol: 1,
+        protocol: 2,
         adapters: {
           rust,
           bogus: { command: [process.execPath, "--input-type=commonjs", "-e", bogus], version: "1" },
@@ -946,7 +1000,7 @@ test(
     writeFileSync(
       manifest,
       JSON.stringify({
-        protocol: 1,
+        protocol: 2,
         adapters: {
           rust,
           reversed: { command: [process.execPath, proxyPath, "reverse"], version: "3.6.0" },
@@ -1327,7 +1381,7 @@ test(
     writeFileSync(
       manifest,
       JSON.stringify({
-        protocol: 1,
+        protocol: 2,
         adapters: {
           rust,
           rejSave: { command: [process.execPath, proxyPath, "reject-save"], version: "3.6.0" },

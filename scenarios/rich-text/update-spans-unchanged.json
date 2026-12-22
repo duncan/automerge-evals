@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "update-spans-unchanged",
+  "category": "rich-text",
+  "description": "Writing back the spans just read makes no change to the document.",
+  "basis": "reference",
+  "source": "automerge rust/automerge-0.13.0, rust/automerge/tests/block_tests.rs, update_blocks_noop",
+  "requires": ["core@1", "text@1", "marks@1", "spans@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": ""}]]},
+    {"op": "edit", "doc": "a", "do": [["updateSpans", ["t"], [{"block": {"type": {"str": "paragraph"}}}, {"text": "Hello "}, {"text": "world", "marks": {"bold": {"bool": true}}}], {"default": "after"}]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"changeCount": 2}},
+    {"op": "edit", "doc": "a", "do": [["updateSpans", ["t"], [{"block": {"type": {"str": "paragraph"}}}, {"text": "Hello "}, {"text": "world", "marks": {"bold": {"bool": true}}}], {"default": "after"}]]},
+    {"op": "check", "doc": "a", "as": "end", "same": "before"}
+  ]
+}

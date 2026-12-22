@@ -2,7 +2,7 @@
 
 An independent, executable behavioral contract for [Automerge](https://github.com/automerge/automerge). This project has no official affiliation or endorsement.
 
-A replica can show the right text today and still lose a concurrent edit tomorrow. These evaluations check visible typed values, hidden conflicts, object identities, historical reads, heads and dependency edges. They also move real documents and individual changes between processes, then keep editing.
+A replica can show the right text today and still lose a concurrent edit tomorrow. These evaluations check visible typed values, formatting, hidden conflicts, object identities, historical reads, heads and dependency edges. They also move real documents and individual changes between processes, then keep editing.
 
 The idea is to share small, reviewable examples across languages. Maintainers can preserve regressions and investigate release changes. Independent implementers can run the same cases without linking the reference core. Upstream tests remain essential for implementation details such as patch logs, storage layout and performance.
 
@@ -63,11 +63,11 @@ Each implementation runs at its current pin, plus selected older releases. Inter
 <!-- results:start -->
 | Implementation | Version | Scenarios | Interop pairs | Fixture imports |
 | --- | --- | --- | --- | --- |
-| Rust | 0.13.0 | 67 passed | 111 passed, 2 known failures, 4 unsupported | 16 passed |
-| Rust | 0.12.0 | 67 passed | 111 passed, 2 known failures, 4 unsupported | 16 passed |
-| JavaScript | 3.6.0 | 57 passed, 5 known failures, 5 unsupported | 107 passed, 6 known failures, 4 unsupported | 14 passed, 2 unsupported |
-| JavaScript | 3.5.0 | 56 passed, 6 known failures, 5 unsupported | 107 passed, 6 known failures, 4 unsupported | 14 passed, 2 unsupported |
-| Swift | 0.7.2 | 48 passed, 2 known failures, 17 unsupported | 97 passed, 2 known failures, 18 unsupported | 14 passed, 2 unsupported |
+| Rust | 0.13.0 | 84 passed | 127 passed, 2 known failures, 6 unsupported | 18 passed |
+| Rust | 0.12.0 | 83 passed, 1 known failure | 127 passed, 2 known failures, 6 unsupported | 18 passed |
+| JavaScript | 3.6.0 | 74 passed, 5 known failures, 5 unsupported | 123 passed, 6 known failures, 6 unsupported | 16 passed, 2 unsupported |
+| JavaScript | 3.5.0 | 72 passed, 7 known failures, 5 unsupported | 123 passed, 6 known failures, 6 unsupported | 16 passed, 2 unsupported |
+| Swift | 0.7.2 | 55 passed, 2 known failures, 27 unsupported | 106 passed, 2 known failures, 27 unsupported | 15 passed, 3 unsupported |
 
 Known failures:
 
@@ -80,6 +80,7 @@ Known failures:
 * `list-integer-types` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 and -1 as float64 instead of int ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
 * `list-resolve` · @automerge/automerge 3.5.0: view at earlier heads omits conflicts that a later edit resolved. Fixed in 3.6.0
 * `mixed-increment` · @automerge/automerge 3.5.0 and 3.6.0: returns visible counter 5 before reload and 15 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
+* `update-spans-shorten-parents` · Core 0.12.0 removes the first parents rather than the last when updateSpans shortens the list; fixed in 0.13.0
 <!-- results:end -->
 
 Rust and JavaScript share core source, so their agreement is not independent evidence. On macOS, `npm run results` rebuilds this table from the built adapters, and CI checks that it is current.
@@ -125,14 +126,14 @@ Pull requests replay fixed seeds, so they never fail by chance. The [random sche
 
 ## Current scope
 
-[80 hand-authored scenarios](scenarios) include [upstream regression and interoperability cases](docs/upstream-candidates.md), a [12-rung atomic binary ladder](docs/binary-ladder.md), scalar-index Unicode edits, offline Markdown collaboration, duplicate and reordered delivery, static upstream binary fixtures, a rejected unknown chunk and a release-sensitive dependency chain. [Binding observations](docs/results.md) record behavior that the pass counts do not show.
+[99 hand-authored scenarios](scenarios) include [upstream regression and interoperability cases](docs/upstream-candidates.md), a [14-rung atomic binary ladder](docs/binary-ladder.md), scalar-index Unicode edits, rich text marks and blocks, offline Markdown collaboration, duplicate and reordered delivery, static upstream binary fixtures, a rejected unknown chunk and a release-sensitive dependency chain. [Binding observations](docs/results.md) record behavior that the pass counts do not show.
 
 [The pins](versions.json) include native Rust 0.13.0 and JavaScript 3.6.0 via its public API. These two use the same Rust core source. JavaScript lacks two capabilities in this harness, full numeric fidelity and text object identity directly inside a list. The macOS [Swift adapter](adapters/swift/README.md) uses unmodified upstream Automerge Swift 0.7.2. Its public API exposes conflict values without the scalar operation IDs required by `conflicts@1`. Cursors, rich text, patches, streaming incremental files, network sync, experimental extensions and performance measurement are [future work](docs/roadmap.md).
 
 ## Contribute
 
 * [Write an evaluation](docs/writing-evals.md) with a source and an explicit basis for its assertions. Start with [overlapping deletion](scenarios/text/overlap.json) or [a return trip](scenarios/interop/document-return.json).
-* [Implement an adapter](docs/implementing-an-adapter.md) speaking [JSON Lines v1](docs/protocol.md). The runner's only runtime dependency outside Node is a JSON Schema validator and its dependencies.
+* [Implement an adapter](docs/implementing-an-adapter.md) speaking [JSON Lines v2](docs/protocol.md). The runner's only runtime dependency outside Node is a JSON Schema validator and its dependencies.
 * Read the [research](docs/research.md), [architecture](docs/architecture.md) and [contribution guide](CONTRIBUTING.md) before changing contracts or regenerating reference fixtures.
 
 [MIT license](LICENSE). See [NOTICE](NOTICE) for upstream Automerge attribution.

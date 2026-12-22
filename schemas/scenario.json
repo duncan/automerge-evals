@@ -461,6 +461,146 @@
           ],
           "minItems": 5,
           "maxItems": 5
+        },
+        {
+          "type": "array",
+          "items": [
+            {
+              "const": "mark"
+            },
+            {
+              "$ref": "#/definitions/path"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "$ref": "#/definitions/scalar"
+            },
+            {
+              "$ref": "#/definitions/expand"
+            }
+          ],
+          "minItems": 7,
+          "maxItems": 7
+        },
+        {
+          "type": "array",
+          "items": [
+            {
+              "const": "unmark"
+            },
+            {
+              "$ref": "#/definitions/path"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "$ref": "#/definitions/expand"
+            }
+          ],
+          "minItems": 6,
+          "maxItems": 6
+        },
+        {
+          "type": "array",
+          "items": [
+            {
+              "const": "splitBlock"
+            },
+            {
+              "$ref": "#/definitions/path"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            {
+              "$ref": "#/definitions/block"
+            }
+          ],
+          "minItems": 4,
+          "maxItems": 4
+        },
+        {
+          "type": "array",
+          "items": [
+            {
+              "const": "joinBlock"
+            },
+            {
+              "$ref": "#/definitions/path"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            }
+          ],
+          "minItems": 3,
+          "maxItems": 3
+        },
+        {
+          "type": "array",
+          "items": [
+            {
+              "const": "updateSpans"
+            },
+            {
+              "$ref": "#/definitions/path"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/span"
+              },
+              "minItems": 0
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "default": {
+                  "$ref": "#/definitions/expand"
+                },
+                "marks": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/definitions/expand"
+                  }
+                }
+              },
+              "required": [
+                "default"
+              ]
+            }
+          ],
+          "minItems": 4,
+          "maxItems": 4
         }
       ]
     },
@@ -529,6 +669,44 @@
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
           }
+        },
+        "marks": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/mark"
+            },
+            "minItems": 1
+          },
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^/"
+          }
+        },
+        "spans": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/span"
+            },
+            "minItems": 1
+          },
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^/"
+          }
+        },
+        "actors": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/actor"
+          },
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
         }
       },
       "required": [
@@ -536,7 +714,8 @@
         "objects",
         "conflicts",
         "heads",
-        "graph"
+        "graph",
+        "actors"
       ]
     },
     "expect": {
@@ -614,6 +793,34 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 2147483647
+        },
+        "marks": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/mark"
+            },
+            "minItems": 1
+          },
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^/"
+          }
+        },
+        "spans": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/span"
+            },
+            "minItems": 1
+          },
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^/"
+          }
         }
       },
       "required": [],
@@ -1174,7 +1381,7 @@
           "minLength": 1
         },
         "protocol": {
-          "const": 1
+          "const": 2
         },
         "capabilities": {
           "type": "array",
@@ -1239,6 +1446,85 @@
             "ok"
           ]
         }
+      ]
+    },
+    "expand": {
+      "enum": [
+        "before",
+        "after",
+        "both",
+        "none"
+      ]
+    },
+    "block": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/value"
+      }
+    },
+    "span": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1
+            },
+            "marks": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/definitions/scalar"
+              },
+              "minProperties": 1
+            }
+          },
+          "required": [
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "block": {
+              "$ref": "#/definitions/block"
+            }
+          },
+          "required": [
+            "block"
+          ]
+        }
+      ]
+    },
+    "mark": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "value": {
+          "$ref": "#/definitions/scalar"
+        }
+      },
+      "required": [
+        "name",
+        "start",
+        "end",
+        "value"
       ]
     }
   }

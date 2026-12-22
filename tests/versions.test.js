@@ -16,7 +16,7 @@ test("older builds share a known failure unless they have their own entry", asyn
     require("node:readline").createInterface({input:process.stdin}).on("line",line=>{
       const {op}=JSON.parse(line)
       console.log(JSON.stringify(op==="inspect"?{error:"missing ops"}:
-        {ok:op==="hello"?{version:"1",protocol:1,capabilities:["core@1"]}:null}))
+        {ok:op==="hello"?{version:"1",protocol:2,capabilities:["core@1"]}:null}))
     })`
   const command = [process.execPath, "--input-type=commonjs", "-e", peer]
   const pool = new Map([
@@ -49,7 +49,7 @@ test("an interop entry for one build covers every build on the other side", asyn
     require("node:readline").createInterface({input:process.stdin}).on("line",line=>{
       const {op}=JSON.parse(line)
       console.log(JSON.stringify(op==="inspect"?{error:"missing ops"}:
-        {ok:op==="hello"?{version:"1",protocol:1,capabilities:["core@1"]}:null}))
+        {ok:op==="hello"?{version:"1",protocol:2,capabilities:["core@1"]}:null}))
     })`
   const command = [process.execPath, "--input-type=commonjs", "-e", peer]
   const pool = new Map(
@@ -78,7 +78,7 @@ test("older builds run only when named or with --versions", () => {
   const dir = mkdtempSync(tmpdir() + "/automerge-versions-")
   const entry = { command: [process.execPath, "-e", ""], version: "test" }
   const run = (manifest, ...args) => {
-    writeFileSync(dir + "/manifest.json", JSON.stringify({ protocol: 1, ...manifest }))
+    writeFileSync(dir + "/manifest.json", JSON.stringify({ protocol: 2, ...manifest }))
     writeFileSync(dir + "/case.json", JSON.stringify({ ...example(), skip: "test selection only" }))
     return spawnSync(
       process.execPath,

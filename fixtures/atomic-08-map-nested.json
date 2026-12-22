@@ -21,6 +21,10 @@
     ]
   },
   "observation": {
+    "actors": {
+      "f2ad1d6474f9ba733dd28638b625466f9c42e242a51e81318747bae93a059ff6": "aa",
+      "f7a43c7868070207a0542115453ac45958cccd1bb2ab0436a193b0ca5457f041": "aa"
+    },
     "conflicts": {},
     "graph": {
       "f2ad1d6474f9ba733dd28638b625466f9c42e242a51e81318747bae93a059ff6": [],

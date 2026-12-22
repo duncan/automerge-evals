@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "concurrent-marks",
+  "category": "rich-text",
+  "description": "Two writers format overlapping ranges, a third types inside one, and all formatting survives the merge.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1, after example 2 of the Peritext paper (Litt et al., 2022)",
+  "requires": ["core@1", "text@1", "marks@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "The fox jumped."}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "fork", "doc": "c", "actor": "cc", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["mark", ["t"], 0, 7, "bold", {"bool": true}, "after"]]},
+    {"op": "edit", "doc": "b", "do": [["mark", ["t"], 4, 14, "italic", {"bool": true}, "after"]]},
+    {"op": "edit", "doc": "c", "do": [["splice", ["t"], 4, 0, "quick "]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "merge", "doc": "a", "from": "c"},
+    {"op": "merge", "doc": "c", "from": "b"},
+    {"op": "merge", "doc": "c", "from": "a"},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"t": {"text": "The quick fox jumped."}}, "marks": {"/t": [{"name": "bold", "start": 0, "end": 13, "value": {"bool": true}}, {"name": "italic", "start": 10, "end": 20, "value": {"bool": true}}]}, "headCount": 3}},
+    {"op": "check", "doc": "c", "as": "other", "same": "end"}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "block-split-join",
+  "category": "rich-text",
+  "description": "Splitting a bold word adds a block marker inside it, and joining restores the text.",
+  "basis": "reference",
+  "source": "automerge rust/automerge-0.13.0, rust/automerge/tests/block_tests.rs, marks_in_spans_cross_block_markers",
+  "requires": ["core@1", "text@1", "marks@1", "spans@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "lix"}]]},
+    {"op": "edit", "doc": "a", "do": [["mark", ["t"], 0, 3, "bold", {"bool": true}, "after"]]},
+    {"op": "check", "doc": "a", "as": "before"},
+    {"op": "edit", "doc": "a", "do": [["splitBlock", ["t"], 1, {"type": {"str": "paragraph"}}]]},
+    {"op": "check", "doc": "a", "as": "split", "expect": {"state": {"t": {"text": "l￼ix"}}, "spans": {"/t": [{"text": "l", "marks": {"bold": {"bool": true}}}, {"block": {"type": {"str": "paragraph"}}}, {"text": "ix", "marks": {"bold": {"bool": true}}}]}}},
+    {"op": "edit", "doc": "a", "do": [["joinBlock", ["t"], 1]]},
+    {"op": "check", "doc": "a", "as": "joined", "expect": {"state": {"t": {"text": "lix"}}, "marks": {"/t": [{"name": "bold", "start": 0, "end": 3, "value": {"bool": true}}]}, "spans": {"/t": [{"text": "lix", "marks": {"bold": {"bool": true}}}]}}}
+  ]
+}

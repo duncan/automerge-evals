@@ -78,6 +78,17 @@ export function validateScenario(s) {
     if (tag === "map") for (const child of Object.values(x)) checkTaggedValue(child, false)
     if (tag === "list") for (const child of x) checkTaggedValue(child, true)
   }
+  function checkMark(v) {
+    if (Object.hasOwn(v, "text")) throw Error("mark values are scalars, not text")
+    checkTaggedValue(v)
+  }
+  function checkBlock(block) {
+    for (const v of Object.values(block)) checkTaggedValue(v)
+  }
+  function checkSpan({ block, marks }) {
+    if (block) checkBlock(block)
+    for (const v of Object.values(marks ?? {})) checkMark(v)
+  }
   for (const step of s.steps) {
     const { op, doc, actor, from, side } = step
     if (side && s.category !== "interop") throw Error("reader role requires interop category")
@@ -107,6 +118,14 @@ export function validateScenario(s) {
         for (const val of candidates) checkTaggedValue(val, inList)
       }
     }
+    if (step.expect?.marks) {
+      need.add("marks@1")
+      for (const list of Object.values(step.expect.marks)) for (const m of list) checkMark(m.value)
+    }
+    if (step.expect?.spans) {
+      need.add("spans@1")
+      for (const list of Object.values(step.expect.spans)) list.forEach(checkSpan)
+    }
     if (step.expect?.state) {
       for (const val of Object.values(step.expect.state)) checkTaggedValue(val, false)
     }
@@ -123,7 +142,8 @@ export function validateScenario(s) {
       if (names.has(step.as)) throw Error("duplicate binding " + step.as)
       names.set(step.as, op)
     }
-    for (const [action, path, v] of step.do || []) {
+    for (const mutation of step.do || []) {
+      const [action, path, v] = mutation
       const [tag, x] = Object.entries(v ?? {})[0] || []
       if (action === "insert" && typeof path.at(-1) !== "number")
         throw Error("insert needs an index")
@@ -134,6 +154,11 @@ export function validateScenario(s) {
       if (tag === "text" && typeof path.at(-1) === "number") need.add("list-text@1")
       if (action === "splice") need.add("text@1")
       if (action === "inc") need.add("counter@1")
+      if (["mark", "unmark"].includes(action)) need.add("text@1").add("marks@1")
+      if (["splitBlock", "joinBlock", "updateSpans"].includes(action)) need.add("text@1").add("spans@1")
+      if (action === "mark") checkMark(mutation[5])
+      if (action === "splitBlock") checkBlock(mutation[3])
+      if (action === "updateSpans") v.forEach(checkSpan)
       if (path.some((x) => typeof x === "number")) need.add("list@1")
     }
   }

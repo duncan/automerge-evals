@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "update-spans-concurrent",
+  "category": "rich-text",
+  "description": "A service rewrites a note from its spans while someone types in a paragraph it left alone. Both edits survive.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": ["core@1", "text@1", "marks@1", "spans@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": ""}]]},
+    {"op": "edit", "doc": "a", "do": [["updateSpans", ["t"], [{"block": {"type": {"str": "heading"}}}, {"text": "Plan"}, {"block": {"type": {"str": "paragraph"}}}, {"text": "Ship the app"}], {"default": "after"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 15, 0, "new "]]},
+    {"op": "edit", "doc": "b", "do": [["updateSpans", ["t"], [{"block": {"type": {"str": "heading"}}}, {"text": "Plan", "marks": {"bold": {"bool": true}}}, {"block": {"type": {"str": "paragraph"}}}, {"text": "Ship the app"}, {"block": {"type": {"str": "paragraph"}}}, {"text": "Done"}], {"default": "none"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "merge", "doc": "b", "from": "a"},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"spans": {"/t": [{"block": {"type": {"str": "heading"}}}, {"text": "Plan", "marks": {"bold": {"bool": true}}}, {"block": {"type": {"str": "paragraph"}}}, {"text": "Ship the new app"}, {"block": {"type": {"str": "paragraph"}}}, {"text": "Done"}]}}},
+    {"op": "check", "doc": "b", "as": "other", "same": "end"}
+  ]
+}

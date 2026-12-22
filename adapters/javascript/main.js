@@ -38,7 +38,23 @@ function unpack(v) {
       throw Error("unsupported value " + tag)
   }
 }
-function mutate(root, [op, path, a, b, text]) {
+// The contents of a block, which can nest.
+function content(v) {
+  if (v.map) return block(v.map)
+  if (v.list) return v.list.map(content)
+  return unpack(v)
+}
+const block = (map) => Object.fromEntries(Object.entries(map).map(([k, v]) => [k, content(v)]))
+// Mark values are always scalars, so their strings need no wrapper.
+const markValue = (v) => v.str ?? unpack(v)
+const markValues = (marks = {}) =>
+  Object.fromEntries(Object.entries(marks).map(([k, v]) => [k, markValue(v)]))
+function utf16(text, index) {
+  const scalars = Array.from(text)
+  if (index > scalars.length) throw Error("index outside text")
+  return scalars.slice(0, index).join("").length
+}
+function mutate(root, [op, path, a, b, ...rest]) {
   const parent = path.slice(0, -1).reduce((o, k) => o[k], root)
   const k = path.at(-1)
   switch (op) {
@@ -56,15 +72,30 @@ function mutate(root, [op, path, a, b, text]) {
       else delete parent[k]
       break
     case "splice": {
-      const scalars = Array.from(parent[k])
-      if (a + b > scalars.length) throw Error("splice outside text")
-      A.splice(
-        root,
-        path,
-        scalars.slice(0, a).join("").length,
-        scalars.slice(a, a + b).join("").length,
-        text,
+      const start = utf16(parent[k], a)
+      A.splice(root, path, start, utf16(parent[k], a + b) - start, rest[0])
+      break
+    }
+    case "mark":
+    case "unmark": {
+      const range = { start: utf16(parent[k], a), end: utf16(parent[k], b), expand: rest.at(-1) }
+      if (op === "mark") A.mark(root, path, range, rest[0], markValue(rest[1]))
+      else A.unmark(root, path, range, rest[0])
+      break
+    }
+    case "splitBlock":
+      A.splitBlock(root, path, utf16(parent[k], a), block(b))
+      break
+    case "joinBlock":
+      A.joinBlock(root, path, utf16(parent[k], a))
+      break
+    case "updateSpans": {
+      const spans = a.map((s) =>
+        s.block
+          ? { type: "block", value: block(s.block) }
+          : { type: "text", value: s.text, marks: markValues(s.marks) },
       )
+      A.updateSpans(root, path, spans, { defaultExpand: b.default, perMarkExpand: b.marks ?? {} })
       break
     }
     default:
@@ -75,9 +106,29 @@ function mutate(root, [op, path, a, b, text]) {
 function inspect(doc) {
   const objects = {},
     conflicts = {},
-    graph = {}
+    marks = {},
+    spans = {},
+    graph = {},
+    actors = {}
   const textIds = new Set()
   const conflictPaths = []
+  const packMark = (v) => (typeof v === "string" ? { str: v } : pack(v, "", false))
+  function richText(text, ptr, keys) {
+    const scalars = (index) => Array.from(text.slice(0, index)).length
+    const found = A.marks(doc, keys).map(({ name, start, end, value }) => ({
+      name,
+      start: scalars(start),
+      end: scalars(end),
+      value: packMark(value),
+    }))
+    if (found.length) marks[ptr] = found
+    const parts = A.spans(doc, keys).map(({ type, value, marks }) => {
+      if (type === "block") return { block: pack(value, "", false).map }
+      const names = Object.entries(marks ?? {}).map(([k, v]) => [k, packMark(v)])
+      return { text: value, ...(names.length && { marks: Object.fromEntries(names) }) }
+    })
+    if (parts.length) spans[ptr] = parts
+  }
   function pack(v, path, visible, parent, key, keys = []) {
     if (v === null) return { null: null }
     if (typeof v === "boolean") return { bool: v }
@@ -88,7 +139,10 @@ function inspect(doc) {
     if (v instanceof Date) return { time: String(v.getTime()) }
     if (typeof v === "string") {
       if (visible && key === 0) throw Error("cannot observe text identity at list index zero")
-      if (visible) objects[path] = A.getObjectId(parent, key)
+      if (visible) {
+        objects[path] = A.getObjectId(parent, key)
+        richText(v, path, keys)
+      }
       return { text: v }
     }
     if (visible && path) objects[path] = A.getObjectId(v)
@@ -109,6 +163,7 @@ function inspect(doc) {
       if (op.action === "makeText") textIds.add(startOp + i + "@" + actor)
     })
     graph[hash] = deps.sort()
+    actors[hash] = actor
   }
   // Read visible state directly from doc (never via clone) so live-document bugs remain observable.
   const state = pack(doc, "", true).map
@@ -134,8 +189,11 @@ function inspect(doc) {
     state,
     objects,
     conflicts,
+    marks,
+    spans,
     heads: A.getHeads(doc).sort(),
     graph,
+    actors,
   }
 }
 
@@ -145,7 +203,7 @@ function request(r) {
   switch (op) {
     case "hello":
       return {
-        protocol: 1,
+        protocol: 2,
         version,
         capabilities: [
           "core@1",
@@ -158,6 +216,8 @@ function request(r) {
           "conflicts@1",
           "conflict-values@1",
           "queue@1",
+          "marks@1",
+          "spans@1",
         ],
       }
     case "reset":

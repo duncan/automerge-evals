@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "concurrent-blocks",
+  "category": "rich-text",
+  "description": "One writer splits a paragraph while another splits elsewhere and a third types, and every edit survives.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": ["core@1", "text@1", "spans@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "onetwothree"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "fork", "doc": "c", "actor": "cc", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["splitBlock", ["t"], 3, {"type": {"str": "paragraph"}}]]},
+    {"op": "edit", "doc": "b", "do": [["splitBlock", ["t"], 6, {"type": {"str": "heading"}}]]},
+    {"op": "edit", "doc": "c", "do": [["splice", ["t"], 11, 0, "!"]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "merge", "doc": "a", "from": "c"},
+    {"op": "merge", "doc": "c", "from": "b"},
+    {"op": "merge", "doc": "c", "from": "a"},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"spans": {"/t": [{"text": "one"}, {"block": {"type": {"str": "paragraph"}}}, {"text": "two"}, {"block": {"type": {"str": "heading"}}}, {"text": "three!"}]}, "headCount": 3}},
+    {"op": "check", "doc": "c", "as": "other", "same": "end"}
+  ]
+}

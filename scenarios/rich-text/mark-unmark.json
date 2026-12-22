@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "mark-unmark",
+  "category": "rich-text",
+  "description": "Removing bold from the middle of a bold phrase, counted in Unicode scalars, leaves it on both sides.",
+  "basis": "specified",
+  "source": "docs/protocol.md — scalar-index mark contract",
+  "requires": ["core@1", "text@1", "marks@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "one 👩‍💻 two"}]]},
+    {"op": "edit", "doc": "a", "do": [["mark", ["t"], 0, 11, "bold", {"bool": true}, "after"]]},
+    {"op": "edit", "doc": "a", "do": [["unmark", ["t"], 4, 7, "bold", "none"]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"t": {"text": "one 👩‍💻 two"}}, "marks": {"/t": [{"name": "bold", "start": 0, "end": 4, "value": {"bool": true}}, {"name": "bold", "start": 7, "end": 11, "value": {"bool": true}}]}}}
+  ]
+}

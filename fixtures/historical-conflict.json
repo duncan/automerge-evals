@@ -23,6 +23,12 @@
     ]
   },
   "observation": {
+    "actors": {
+      "77c8bd40fbe41f929ef65d25bd0deba488d37b1278ef2f422a44ffa48ccaaf30": "bb",
+      "df29619a92e27cce49e5fd9be76a96f34c7eba71d5f087e513c200b388510fd8": "aa",
+      "f3f446c7e66f5331c090bf87ea6062d27caa9246e6e8b9994598a966fda197d9": "aa",
+      "fdf5a5f25065842e156182f49710ea349c1fedfe693de35d37372de28a2cced4": "aa"
+    },
     "conflicts": {},
     "graph": {
       "77c8bd40fbe41f929ef65d25bd0deba488d37b1278ef2f422a44ffa48ccaaf30": [

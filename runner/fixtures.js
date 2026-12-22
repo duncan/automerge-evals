@@ -5,20 +5,20 @@ import {
   checkHistory,
   compare,
   compareWithOracle,
-  Difference,
   execute,
-  InconclusiveError,
+  relevant,
 } from "./evaluate.js"
 
 const digest = (data) => createHash("sha256").update(data).digest("hex")
 const path = (id) => root + "fixtures/" + id + ".json"
+const inspect = async (s, adapter, doc) => relevant(s, await adapter.send({ op: "inspect", doc }))
 const provenance = ({ command, platforms, ...rest }) => rest
 
 export function generateFixture(reference, file) {
   return async (s, writer, reader, result) => {
     await execute(s, writer, reader, result)
     const doc = s.fixture
-    const observation = await writer.send({ op: "inspect", doc })
+    const observation = await inspect(s, writer, doc)
     checkHistory(observation)
     const payload = {
       document: await writer.send({ op: "save", doc }),
@@ -52,23 +52,23 @@ export function verifyFixture(reference, file) {
     compare(provenance(reference), provenance(f.reference), "provenance")
     compare(digest(readFileSync(file)), f.sourceHash, "scenario digest")
     await execute(s, writer, reader, result)
-    compare(f.observation, await writer.send({ op: "inspect", doc: s.fixture }), "pinned writer")
+    compare(f.observation, await inspect(s, writer, s.fixture), "pinned writer")
     await writer.send({ op: "reset" })
     await evaluateFixture(s, writer, reader, result)
   }
 }
-async function applyOrderedChanges(adapter, doc, actor, changes, pathPrefix) {
+async function applyOrderedChanges(s, adapter, doc, actor, changes, pathPrefix) {
   await adapter.send({ op: "create", doc, actor })
   let obs
   for (const [i, change] of changes.entries()) {
     await adapter.send({ op: "apply", doc, data: [change] })
-    obs = await adapter.send({ op: "inspect", doc })
+    obs = await inspect(s, adapter, doc)
     checkHistory(obs)
     // Dependencies-first without duplicates requires each change to add exactly one reachable node.
     compare(i + 1, Object.keys(obs.graph).length, pathPrefix + "/order/" + i)
   }
   if (!obs) {
-    obs = await adapter.send({ op: "inspect", doc })
+    obs = await inspect(s, adapter, doc)
     checkHistory(obs)
   }
   return obs
@@ -85,7 +85,7 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
       await reader.send({ op: "create", doc, actor })
       await reader.send({ op: "apply", doc, data: payload.changes })
     }
-    const actual = await reader.send({ op: "inspect", doc })
+    const actual = await inspect(s, reader, doc)
     checkHistory(actual)
     result.observations[doc] = actual
     compare(observation, actual, doc)
@@ -94,11 +94,13 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
     const key = "__post_import"
     result.operation = { op: "post-import-edit", doc }
     await reader.send({ op: "edit", doc, do: [["put", [key], { bool: true }]] })
-    const edited = await reader.send({ op: "inspect", doc })
+    const edited = await inspect(s, reader, doc)
     checkHistory(edited)
     compare({ ...observation.state, [key]: { bool: true } }, edited.state, doc + "/post-edit/state")
     compare(observation.objects, edited.objects, doc + "/post-edit/objects")
     compare(observation.conflicts, edited.conflicts, doc + "/post-edit/conflicts")
+    compare(observation.marks, edited.marks, doc + "/post-edit/marks")
+    compare(observation.spans, edited.spans, doc + "/post-edit/spans")
     for (const [hash, deps] of Object.entries(observation.graph)) {
       compare(deps, edited.graph[hash], doc + "/post-edit/graph/" + hash)
     }
@@ -114,7 +116,7 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
     const bytes = await reader.send({ op: "save", doc })
     const reloadDoc = doc + "_reloaded"
     await reader.send({ op: "load", doc: reloadDoc, actor: index === 0 ? "fffe" : "ffff", data: bytes })
-    const reloaded = await reader.send({ op: "inspect", doc: reloadDoc })
+    const reloaded = await inspect(s, reader, reloadDoc)
     checkHistory(reloaded)
     compare(edited, reloaded, doc + "/post-edit/reload")
 
@@ -124,7 +126,7 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
     const changesDoc = doc + "_changes"
     await reader.send({ op: "create", doc: changesDoc, actor: index === 0 ? "fffc" : "fffd" })
     await reader.send({ op: "apply", doc: changesDoc, data: exportedChanges })
-    const reapplied = await reader.send({ op: "inspect", doc: changesDoc })
+    const reapplied = await inspect(s, reader, changesDoc)
     checkHistory(reapplied)
     compare(edited, reapplied, doc + "/post-edit/changes-reload")
 
@@ -133,12 +135,13 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
       result.operation = { op: "oracle-verify-post-import-document", doc }
       await oracle.send({ op: "reset" })
       await oracle.send({ op: "load", doc: "from_doc", actor: "f001", data: bytes })
-      const oracleFromDoc = await oracle.send({ op: "inspect", doc: "from_doc" })
+      const oracleFromDoc = await inspect(s, oracle, "from_doc")
       checkHistory(oracleFromDoc)
       compare(edited, oracleFromDoc, "oracle/" + doc + "/post-edit/document")
 
       result.operation = { op: "oracle-verify-post-import-changes", doc }
       const oracleFromChanges = await applyOrderedChanges(
+        s,
         oracle,
         "from_changes",
         "f002",
@@ -156,7 +159,7 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
     await execute(s, reader, reader, result)
     delete result.step
     result.operation = { op: "oracle-verify-fresh-observation", doc: s.fixture }
-    const authored = await reader.send({ op: "inspect", doc: s.fixture })
+    const authored = await inspect(s, reader, s.fixture)
     checkHistory(authored)
     const oracleCaps = (await oracle.hello()).capabilities
     const readerCaps = (await reader.hello()).capabilities
@@ -177,13 +180,14 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
     result.operation = { op: "oracle-verify-fresh-document", doc: s.fixture }
     await oracle.send({ op: "reset" })
     await oracle.send({ op: "load", doc: "fresh_doc", actor: "f003", data: freshDoc })
-    const oracleFreshDoc = await oracle.send({ op: "inspect", doc: "fresh_doc" })
+    const oracleFreshDoc = await inspect(s, oracle, "fresh_doc")
     checkHistory(oracleFreshDoc)
     compare(authored, oracleFreshDoc, "oracle/fresh/document")
 
     result.operation = { op: "oracle-verify-fresh-changes", doc: s.fixture }
     compare(Object.keys(authored.graph).length, freshChanges.length, "oracle/fresh/changes/count")
     const oracleFreshChanges = await applyOrderedChanges(
+      s,
       oracle,
       "fresh_changes",
       "f004",
@@ -200,12 +204,7 @@ export function evaluateFixtureWithOracle(oracle) {
     const missing = s.requires.filter((c) => !info.capabilities.includes(c))
     if (missing.length) throw Error("oracle lacks required capabilities: " + missing.join(", "))
     result.oracle = oracle.name + "@" + oracle.version
-    try {
-      await evaluateFixture(s, writer, reader, result, oracle)
-    } catch (e) {
-      if (e instanceof Difference || e instanceof InconclusiveError) throw e
-      throw e
-    }
+    await evaluateFixture(s, writer, reader, result, oracle)
   }
 }
 

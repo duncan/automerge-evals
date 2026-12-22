@@ -11,7 +11,7 @@ import { generate, PROFILES } from "../generators/random.js"
 const expectedMissingCapabilities = {
   rust: new Set(),
   javascript: new Set(["numeric64@1", "list-text@1"]),
-  swift: new Set(["conflicts@1"]),
+  swift: new Set(["conflicts@1", "spans@1"]),
 }
 
 function loadScenarioMetadata() {
