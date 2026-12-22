@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "id": "formatted-text",
+  "category": "interop",
+  "description": "Merged formatting reaches another implementation intact, which then removes some of it.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": ["core@1", "text@1", "marks@1", "binary@1", "changes@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "Read the docs 📖 first"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["mark", ["t"], 9, 13, "link", {"str": "https://example.com"}, "none"]]},
+    {"op": "edit", "doc": "b", "do": [["mark", ["t"], 0, 15, "bold", {"bool": true}, "after"]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "written", "expect": {"marks": {"/t": [{"name": "bold", "start": 0, "end": 15, "value": {"bool": true}}, {"name": "link", "start": 9, "end": 13, "value": {"str": "https://example.com"}}]}}},
+    {"op": "changes", "doc": "a", "as": "batch"},
+    {"op": "create", "doc": "c", "actor": "cc", "side": "reader"},
+    {"op": "apply", "doc": "c", "data": "batch"},
+    {"op": "check", "doc": "c", "as": "received", "same": "written"},
+    {"op": "save", "doc": "a", "as": "bytes"},
+    {"op": "load", "doc": "d", "actor": "dd", "data": "bytes", "side": "reader"},
+    {"op": "check", "doc": "d", "as": "loaded", "same": "written"},
+    {"op": "edit", "doc": "d", "do": [["unmark", ["t"], 0, 5, "bold", "none"], ["splice", ["t"], 15, 0, "!"]]},
+    {"op": "check", "doc": "d", "as": "edited", "expect": {"state": {"t": {"text": "Read the docs 📖! first"}}, "marks": {"/t": [{"name": "bold", "start": 5, "end": 16, "value": {"bool": true}}, {"name": "link", "start": 9, "end": 13, "value": {"str": "https://example.com"}}]}}}
+  ]
+}

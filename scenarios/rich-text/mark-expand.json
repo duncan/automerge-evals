@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "mark-expand",
+  "category": "rich-text",
+  "description": "Text typed at either edge of a mark joins it only on the sides that its expand setting names.",
+  "basis": "specified",
+  "source": "Automerge ExpandMark documentation, rust/automerge/src/marks.rs at rust/automerge-0.13.0",
+  "requires": ["core@1", "text@1", "marks@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "abcdef"}]]},
+    {"op": "edit", "doc": "a", "do": [["mark", ["t"], 2, 4, "before", {"bool": true}, "before"], ["mark", ["t"], 2, 4, "after", {"bool": true}, "after"], ["mark", ["t"], 2, 4, "both", {"bool": true}, "both"], ["mark", ["t"], 2, 4, "none", {"bool": true}, "none"]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 4, 0, "Y"]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 2, 0, "X"]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"t": {"text": "abXcdYef"}}, "marks": {"/t": [{"name": "before", "start": 2, "end": 5, "value": {"bool": true}}, {"name": "both", "start": 2, "end": 6, "value": {"bool": true}}, {"name": "after", "start": 3, "end": 6, "value": {"bool": true}}, {"name": "none", "start": 3, "end": 5, "value": {"bool": true}}]}}}
+  ]
+}

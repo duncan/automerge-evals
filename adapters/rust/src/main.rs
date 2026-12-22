@@ -1,12 +1,15 @@
 use automerge::{
+    hydrate,
+    marks::{ExpandMark, Mark, UpdateSpansConfig},
     transaction::{CommitOptions, Transactable},
-    ActorId, AutoCommit, Change, ChangeHash, ObjId, ObjType, Prop, ReadDoc, ScalarValue as S,
-    Value, ROOT,
+    ActorId, AutoCommit, Change, ChangeHash, ObjId, ObjType, Prop, ReadDoc, ScalarValue as S, Span,
+    TextEncoding, Value, ROOT,
 };
 use serde_json::{json, Value as J};
 use std::{
     collections::HashMap,
     io::{self, BufRead},
+    sync::Arc,
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -43,6 +46,100 @@ fn scalar(key: &str, v: &J) -> Result<S> {
         _ => return Err("unsupported scalar".into()),
     })
 }
+fn tagged(s: &S) -> Result<J> {
+    Ok(match s {
+        S::Null => json!({"null":null}),
+        S::Boolean(b) => json!({"bool":b}),
+        S::Int(i) => json!({"int":i.to_string()}),
+        S::Uint(i) => json!({"uint":i.to_string()}),
+        S::F64(f) => json!({"f64":format!("{:016x}",f.to_bits())}),
+        S::Timestamp(t) => json!({"time":t.to_string()}),
+        S::Counter(c) => json!({"counter":i64::from(c).to_string()}),
+        S::Bytes(b) => json!({"bytes":hex::encode(b)}),
+        S::Str(t) => json!({"str":t.as_str()}),
+        S::Unknown { .. } => return Err("unsupported scalar type".into()),
+    })
+}
+fn entry(j: &J) -> Result<(&String, &J)> {
+    let entry = j.as_object().and_then(|o| o.iter().next());
+    entry.ok_or("expected value".into())
+}
+fn object(j: &J) -> Result<&serde_json::Map<String, J>> {
+    j.as_object().ok_or("expected object".into())
+}
+fn expand(j: &J) -> Result<ExpandMark> {
+    Ok(match string(j)? {
+        "before" => ExpandMark::Before,
+        "after" => ExpandMark::After,
+        "both" => ExpandMark::Both,
+        "none" => ExpandMark::None,
+        _ => return Err("unknown expand".into()),
+    })
+}
+// The contents of a block, which can nest.
+fn content(j: &J) -> Result<hydrate::Value> {
+    let (tag, v) = entry(j)?;
+    Ok(match tag.as_str() {
+        "map" => hydrate::Value::Map(block(v)?),
+        "list" => array(v)?
+            .iter()
+            .map(content)
+            .collect::<Result<Vec<_>>>()?
+            .into(),
+        "text" => hydrate::Value::Text(hydrate::Text::new(
+            TextEncoding::UnicodeCodePoint,
+            string(v)?,
+        )),
+        _ => scalar(tag, v)?.into(),
+    })
+}
+fn block(j: &J) -> Result<hydrate::Map> {
+    let entries = object(j)?.iter();
+    let entries = entries.map(|(k, v)| Ok((k.clone(), content(v)?)));
+    Ok(entries.collect::<Result<HashMap<_, _>>>()?.into())
+}
+fn packed(v: &hydrate::Value) -> Result<J> {
+    Ok(match v {
+        hydrate::Value::Scalar(s) => tagged(s)?,
+        hydrate::Value::Map(m) => json!({"map":packed_map(m)?}),
+        hydrate::Value::List(l) => {
+            json!({"list":l.iter().map(|x| packed(&x.value)).collect::<Result<Vec<_>>>()?})
+        }
+        hydrate::Value::Text(t) => json!({"text":String::from(t)}),
+    })
+}
+fn packed_map(m: &hydrate::Map) -> Result<J> {
+    let entries = m.iter().map(|(k, v)| Ok((k.clone(), packed(&v.value)?)));
+    Ok(J::Object(entries.collect::<Result<_>>()?))
+}
+fn span(j: &J) -> Result<Span> {
+    if !j["block"].is_null() {
+        return Ok(Span::Block(block(&j["block"])?));
+    }
+    let mut marks = Vec::new();
+    if !j["marks"].is_null() {
+        for (name, value) in object(&j["marks"])? {
+            let (tag, v) = entry(value)?;
+            marks.push((name.clone(), scalar(tag, v)?));
+        }
+    }
+    Ok(Span::Text {
+        text: string(&j["text"])?.into(),
+        marks: (!marks.is_empty()).then(|| Arc::new(marks.into_iter().collect())),
+    })
+}
+fn packed_span(s: &Span) -> Result<J> {
+    Ok(match s {
+        Span::Block(b) => json!({"block":packed_map(b)?}),
+        Span::Text { text, marks } => {
+            let mut out = json!({"text":text});
+            for (name, value) in marks.iter().flat_map(|m| m.iter()) {
+                out["marks"][name] = tagged(value)?;
+            }
+            out
+        }
+    })
+}
 fn mutate(d: &mut AutoCommit, m: &J) -> Result<()> {
     let (last, path) = array(&m[1])?.split_last().ok_or("empty path")?;
     let mut obj = ROOT;
@@ -53,10 +150,7 @@ fn mutate(d: &mut AutoCommit, m: &J) -> Result<()> {
     let op = string(&m[0])?;
     match op {
         "put" | "insert" => {
-            let (tag, v) = m[2]
-                .as_object()
-                .and_then(|o| o.iter().next())
-                .ok_or("expected value")?;
+            let (tag, v) = entry(&m[2])?;
             let ty = match tag.as_str() {
                 "map" => Some(ObjType::Map),
                 "list" => Some(ObjType::List),
@@ -89,6 +183,40 @@ fn mutate(d: &mut AutoCommit, m: &J) -> Result<()> {
                 string(&m[4])?,
             )?;
         }
+        "mark" | "unmark" | "splitBlock" | "joinBlock" | "updateSpans" => {
+            let id = d.get(obj, p)?.ok_or("missing text")?.1;
+            match op {
+                "mark" => {
+                    let (tag, v) = entry(&m[5])?;
+                    let (start, end) = (number(&m[2])?, number(&m[3])?);
+                    let mark = Mark::new(string(&m[4])?.into(), scalar(tag, v)?, start, end);
+                    d.mark(id, mark, expand(&m[6])?)?
+                }
+                "unmark" => d.unmark(
+                    id,
+                    string(&m[4])?,
+                    number(&m[2])?,
+                    number(&m[3])?,
+                    expand(&m[5])?,
+                )?,
+                "splitBlock" => {
+                    let marker = d.split_block(id, number(&m[2])?)?;
+                    d.update_object(marker, &hydrate::Value::Map(block(&m[3])?))?
+                }
+                "joinBlock" => d.join_block(id, number(&m[2])?)?,
+                _ => {
+                    let mut config =
+                        UpdateSpansConfig::default().with_default_expand(expand(&m[3]["default"])?);
+                    if !m[3]["marks"].is_null() {
+                        for (name, e) in object(&m[3]["marks"])? {
+                            config = config.with_mark_expand(name, expand(e)?);
+                        }
+                    }
+                    let spans = array(&m[2])?.iter().map(span).collect::<Result<Vec<_>>>()?;
+                    d.update_spans(id, config, spans)?
+                }
+            }
+        }
         _ => return Err("unknown mutation".into()),
     }
     Ok(())
@@ -97,22 +225,29 @@ struct Observation<'a> {
     doc: &'a AutoCommit,
     objects: J,
     conflicts: J,
+    marks: J,
+    spans: J,
 }
 impl Observation<'_> {
+    fn rich_text(&mut self, id: &ObjId, path: &str) -> Result<()> {
+        let marks = self.doc.marks(id)?;
+        let marks = marks.iter().map(|m| {
+            Ok(json!({"name":m.name(),"start":m.start,"end":m.end,"value":tagged(m.value())?}))
+        });
+        let marks = marks.collect::<Result<Vec<_>>>()?;
+        if !marks.is_empty() {
+            self.marks[path] = json!(marks);
+        }
+        let spans = self.doc.spans(id)?.map(|s| packed_span(&s));
+        let spans = spans.collect::<Result<Vec<_>>>()?;
+        if !spans.is_empty() {
+            self.spans[path] = json!(spans);
+        }
+        Ok(())
+    }
     fn value(&mut self, v: Value<'_>, id: ObjId, path: &str, visible: bool) -> Result<J> {
         if let Value::Scalar(s) = v {
-            return Ok(match s.as_ref() {
-                S::Null => json!({"null":null}),
-                S::Boolean(b) => json!({"bool":b}),
-                S::Int(i) => json!({"int":i.to_string()}),
-                S::Uint(i) => json!({"uint":i.to_string()}),
-                S::F64(f) => json!({"f64":format!("{:016x}",f.to_bits())}),
-                S::Timestamp(t) => json!({"time":t.to_string()}),
-                S::Counter(c) => json!({"counter":i64::from(c).to_string()}),
-                S::Bytes(b) => json!({"bytes":hex::encode(b)}),
-                S::Str(t) => json!({"str":t.as_str()}),
-                S::Unknown { .. } => return Err("unsupported scalar type".into()),
-            });
+            return tagged(s.as_ref());
         }
         if visible && !path.is_empty() {
             self.objects[path] = json!(id.to_string());
@@ -120,6 +255,9 @@ impl Observation<'_> {
         let doc = self.doc;
         let list = v == Value::Object(ObjType::List);
         if v == Value::Object(ObjType::Text) {
+            if visible {
+                self.rich_text(&id, path)?;
+            }
             return Ok(json!({"text":doc.text(id)?}));
         }
         let keys: Vec<Prop> = if list {
@@ -162,19 +300,30 @@ fn hashes(h: &[ChangeHash]) -> Vec<String> {
 }
 fn inspect(d: &mut AutoCommit) -> Result<J> {
     let mut graph = json!({});
+    let mut actors = json!({});
     for change in d.get_changes(&[]) {
         graph[change.hash().to_string()] = json!(hashes(change.deps()));
+        actors[change.hash().to_string()] = json!(change.actor_id().to_hex_string());
     }
     let tips = hashes(&d.get_heads());
     let mut obs = Observation {
         doc: d,
         objects: json!({}),
         conflicts: json!({}),
+        marks: json!({}),
+        spans: json!({}),
     };
     let root = obs.value(Value::Object(ObjType::Map), ROOT, "", true)?;
-    Ok(
-        json!({"state":root["map"],"objects":obs.objects,"conflicts":obs.conflicts,"heads":tips,"graph":graph}),
-    )
+    Ok(json!({
+        "state": root["map"],
+        "objects": obs.objects,
+        "conflicts": obs.conflicts,
+        "marks": obs.marks,
+        "spans": obs.spans,
+        "heads": tips,
+        "graph": graph,
+        "actors": actors
+    }))
 }
 
 // Pin actor IDs for reproducible unattested test histories.
@@ -183,12 +332,12 @@ fn request(docs: &mut HashMap<String, AutoCommit>, r: J) -> Result<J> {
     let op = string(&r["op"])?;
     if op == "hello" {
         return Ok(json!({
-            "protocol": 1,
+            "protocol": 2,
             "version": env!("CARGO_PKG_VERSION"),
             "capabilities": [
                 "core@1", "list@1", "text@1", "counter@1", "binary@1", "changes@1",
                 "history@1", "conflicts@1", "conflict-values@1", "queue@1", "numeric64@1",
-                "list-text@1"
+                "list-text@1", "marks@1", "spans@1"
             ]
         }));
     }

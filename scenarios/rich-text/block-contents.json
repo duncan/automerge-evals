@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "block-contents",
+  "category": "rich-text",
+  "description": "Block markers keep nested parents and attributes through save, load and a further edit.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": ["core@1", "text@1", "list@1", "binary@1", "spans@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "Title"}]]},
+    {"op": "edit", "doc": "a", "do": [["splitBlock", ["t"], 0, {"type": {"str": "paragraph"}, "parents": {"list": []}, "attrs": {"map": {}}}]]},
+    {"op": "edit", "doc": "a", "do": [["splitBlock", ["t"], 6, {"type": {"str": "unordered-list-item"}, "parents": {"list": [{"str": "blockquote"}]}, "attrs": {"map": {"level": {"int": "2"}}}}]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 7, 0, "Item"]]},
+    {"op": "check", "doc": "a", "as": "written", "expect": {"state": {"t": {"text": "￼Title￼Item"}}, "spans": {"/t": [{"block": {"type": {"str": "paragraph"}, "parents": {"list": []}, "attrs": {"map": {}}}}, {"text": "Title"}, {"block": {"type": {"str": "unordered-list-item"}, "parents": {"list": [{"str": "blockquote"}]}, "attrs": {"map": {"level": {"int": "2"}}}}}, {"text": "Item"}]}}},
+    {"op": "save", "doc": "a", "as": "bytes"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "bytes"},
+    {"op": "check", "doc": "b", "as": "loaded", "same": "written"},
+    {"op": "edit", "doc": "b", "do": [["joinBlock", ["t"], 0]]},
+    {"op": "check", "doc": "b", "as": "end", "expect": {"spans": {"/t": [{"text": "Title"}, {"block": {"type": {"str": "unordered-list-item"}, "parents": {"list": [{"str": "blockquote"}]}, "attrs": {"map": {"level": {"int": "2"}}}}}, {"text": "Item"}]}}}
+  ]
+}

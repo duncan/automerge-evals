@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "id": "formatted-blocks",
+  "category": "interop",
+  "description": "Merged headings, list items and formatting reach another implementation intact, which then rewrites them from spans.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": ["core@1", "text@1", "list@1", "marks@1", "spans@1", "binary@1", "changes@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "Shopping"}]]},
+    {"op": "edit", "doc": "a", "do": [["splitBlock", ["t"], 0, {"type": {"str": "heading"}, "parents": {"list": []}}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["splitBlock", ["t"], 9, {"type": {"str": "item"}, "parents": {"list": [{"str": "list"}]}}], ["splice", ["t"], 10, 0, "Milk"]]},
+    {"op": "edit", "doc": "b", "do": [["mark", ["t"], 1, 9, "bold", {"bool": true}, "none"]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "written", "expect": {"spans": {"/t": [{"block": {"type": {"str": "heading"}, "parents": {"list": []}}}, {"text": "Shopping", "marks": {"bold": {"bool": true}}}, {"block": {"type": {"str": "item"}, "parents": {"list": [{"str": "list"}]}}}, {"text": "Milk"}]}}},
+    {"op": "changes", "doc": "a", "as": "batch"},
+    {"op": "create", "doc": "c", "actor": "cc", "side": "reader"},
+    {"op": "apply", "doc": "c", "data": "batch"},
+    {"op": "check", "doc": "c", "as": "received", "same": "written"},
+    {"op": "save", "doc": "a", "as": "bytes"},
+    {"op": "load", "doc": "d", "actor": "dd", "data": "bytes", "side": "reader"},
+    {"op": "check", "doc": "d", "as": "loaded", "same": "written"},
+    {"op": "edit", "doc": "d", "do": [["updateSpans", ["t"], [{"block": {"type": {"str": "heading"}, "parents": {"list": []}}}, {"text": "Shopping", "marks": {"bold": {"bool": true}}}, {"block": {"type": {"str": "item"}, "parents": {"list": [{"str": "list"}]}}}, {"text": "Oat milk"}, {"block": {"type": {"str": "item"}, "parents": {"list": [{"str": "list"}]}}}, {"text": "Eggs", "marks": {"em": {"bool": true}}}], {"default": "after"}]]},
+    {"op": "check", "doc": "d", "as": "edited", "expect": {"spans": {"/t": [{"block": {"type": {"str": "heading"}, "parents": {"list": []}}}, {"text": "Shopping", "marks": {"bold": {"bool": true}}}, {"block": {"type": {"str": "item"}, "parents": {"list": [{"str": "list"}]}}}, {"text": "Oat milk"}, {"block": {"type": {"str": "item"}, "parents": {"list": [{"str": "list"}]}}}, {"text": "Eggs", "marks": {"em": {"bool": true}}}]}}}
+  ]
+}

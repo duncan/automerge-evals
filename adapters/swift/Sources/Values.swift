@@ -77,6 +77,18 @@ extension ScalarValue {
     }
 }
 
+extension ExpandMark {
+    init(named name: Any?) throws {
+        switch name as? String {
+        case "before": self = .before
+        case "after": self = .after
+        case "both": self = .both
+        case "none": self = .none
+        default: throw Invalid("Unknown expand")
+        }
+    }
+}
+
 extension Document {
     func read(_ obj: ObjId, _ prop: Prop) throws -> Value {
         let value: Value?
@@ -119,6 +131,19 @@ extension Document {
                 let value = mutation[4] as? String
             else { throw Invalid("Invalid text splice") }
             try spliceText(obj: text, start: start, delete: count, value: value)
+        case "mark", "unmark":
+            guard case .Object(let text, .Text) = try read(obj, prop), mutation.count >= 6,
+                let start = mutation[2] as? UInt64, let end = mutation[3] as? UInt64,
+                let name = mutation[4] as? String
+            else { throw Invalid("Invalid mark") }
+            // This release has no unmark. Its documentation says to mark with null instead.
+            var value = ScalarValue.Null
+            if action == "mark" {
+                guard let (tag, payload) = (mutation[5] as? JSON)?.first else { throw Invalid("Expected tagged value") }
+                value = try ScalarValue(tag: tag, payload: payload)
+            }
+            let expand = try ExpandMark(named: mutation.last)
+            try mark(obj: text, start: start, end: end, expand: expand, name: name, value: value)
         case "put", "insert":
             guard let item = mutation.last as? JSON, let (tag, payload) = item.first else {
                 throw Invalid("Expected tagged value")

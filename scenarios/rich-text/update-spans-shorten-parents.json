@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "update-spans-shorten-parents",
+  "category": "rich-text",
+  "description": "Moving a list item out to its enclosing quote keeps the outer parent, not the inner one.",
+  "basis": "reference",
+  "source": "automerge rust/automerge-0.13.0, rust/automerge/tests/block_tests.rs, update_spans_keeps_the_prefix_when_shortening_block_parents",
+  "requires": ["core@1", "text@1", "list@1", "spans@1"],
+  "xfail": {"rust-0.12.0": {"path": "end/spans/~1t/0/block/parents/list/0/str", "reason": "Core 0.12.0 removes the first parents rather than the last when updateSpans shortens the list; fixed in 0.13.0"}, "javascript-3.5.0": {"path": "end/spans/~1t/0/block/parents/list/0/str", "reason": "Core 0.12.0 removes the first parents rather than the last when updateSpans shortens the list; fixed in 0.13.0"}},
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": ""}]]},
+    {"op": "edit", "doc": "a", "do": [["updateSpans", ["t"], [{"block": {"parents": {"list": [{"str": "blockquote"}, {"str": "unordered-list-item"}]}}}, {"text": "Milk"}], {"default": "after"}]]},
+    {"op": "edit", "doc": "a", "do": [["updateSpans", ["t"], [{"block": {"parents": {"list": [{"str": "blockquote"}]}}}, {"text": "Milk"}], {"default": "after"}]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"spans": {"/t": [{"block": {"parents": {"list": [{"str": "blockquote"}]}}}, {"text": "Milk"}]}}}
+  ]
+}

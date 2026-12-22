@@ -8,7 +8,6 @@ export class Difference extends Error {
     Object.assign(this, { path, expected, actual })
   }
 }
-export class InconclusiveError extends Error {}
 const escapeSegment = (k) => String(k).replaceAll("~", "~0").replaceAll("/", "~1")
 
 export function compare(expected, actual, path = "$") {
@@ -56,7 +55,7 @@ export function checkHistory(observation) {
 }
 
 // In a complete history, tips are precisely the changes no other change depends on.
-function verifyHistory({ heads, graph }) {
+function verifyHistory({ heads, graph, actors }) {
   const tips = new Set(Object.keys(graph))
   const children = new Map([...tips].map((k) => [k, 0]))
   for (const [hash, deps] of Object.entries(graph)) {
@@ -79,158 +78,94 @@ function verifyHistory({ heads, graph }) {
     }
   }
   compare(Object.keys(graph).length, reached.size, "reachable changes")
+  changeNames({ graph, actors })
 }
 
-// Reduce a finite DAG to its transitive reduction (identical causal partial order,
-// independent of redundant same-actor dependency edges across releases).
-export function transitiveReduction(graph) {
-  const nodes = Object.keys(graph)
-  const ancestors = new Map()
+function ancestors(graph) {
+  const found = new Map()
   function reach(u) {
-    if (ancestors.has(u)) return ancestors.get(u)
+    if (found.has(u)) return found.get(u)
     const set = new Set()
+    found.set(u, set)
     for (const v of graph[u]) {
       set.add(v)
       for (const a of reach(v)) set.add(a)
     }
-    ancestors.set(u, set)
     return set
   }
-  for (const u of nodes) reach(u)
-  const reduced = {}
-  for (const u of nodes) {
-    const deps = graph[u]
-    reduced[u] = deps.filter((v) => !deps.some((w) => w !== v && reach(w).has(v)))
-  }
-  return reduced
+  for (const u of Object.keys(graph)) reach(u)
+  return found
 }
 
-// Check whether two finite DAGs have isomorphic causal partial orders, ignoring hash labels.
-// Throws InconclusiveError if the backtracking search budget is exhausted.
-export function dagsIsomorphic(graphA, graphB, { limit = 100000 } = {}) {
-  const a = transitiveReduction(graphA)
-  const b = transitiveReduction(graphB)
-  const nodesA = Object.keys(a),
-    nodesB = Object.keys(b)
-  if (nodesA.length !== nodesB.length) return false
+// Name each change by its actor and its place among that actor's changes, such as 2@aa. Unlike
+// hashes, these names agree between independent executions of the same scenario.
+export function changeNames({ graph, actors }) {
+  compare(Object.keys(graph).sort(), Object.keys(actors).sort(), "actors")
+  const before = ancestors(graph)
+  const names = new Map()
+  for (const [hash, actor] of Object.entries(actors)) {
+    const seq = 1 + [...before.get(hash)].filter((h) => actors[h] === actor).length
+    names.set(hash, seq + "@" + actor)
+  }
+  // An actor's changes form a chain, so no two share a place.
+  if (new Set(names.values()).size !== names.size)
+    throw new Difference("actors", "each actor's changes in sequence", Object.fromEntries(names))
+  return names
+}
 
-  // Fast path: identical node hashes and dependency sets regardless of key insertion order.
-  let exact = true
-  for (const u of nodesA) {
-    if (!Object.hasOwn(b, u) || a[u].length !== b[u].length) {
-      exact = false
-      break
-    }
-    const da = [...a[u]].sort(),
-      db = [...b[u]].sort()
-    for (let i = 0; i < da.length; i++) {
-      if (da[i] !== db[i]) {
-        exact = false
-        break
-      }
-    }
-    if (!exact) break
-  }
-  if (exact) return true
+// The causal order in terms of change names. Releases differ in whether they record dependencies
+// that others already imply, so drop those.
+export function causalOrder(observation) {
+  const { graph } = observation
+  const names = changeNames(observation)
+  const before = ancestors(graph)
+  return Object.fromEntries(
+    Object.entries(graph).map(([hash, deps]) => [
+      names.get(hash),
+      deps.filter((v) => !deps.some((w) => before.get(w).has(v))).map((v) => names.get(v)).sort(),
+    ]),
+  )
+}
 
-  const edges = (g) => {
-    const out = new Map(),
-      rev = new Map()
-    for (const u of Object.keys(g)) {
-      out.set(u, new Set(g[u]))
-      rev.set(u, new Set())
-    }
-    for (const [u, deps] of Object.entries(g)) for (const v of deps) rev.get(v).add(u)
-    return { out, rev }
+const mapValues = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]))
+const isNull = (v) => Object.hasOwn(v, "null")
+
+// Implementations may split a run of equally marked text, or report a removed mark as null.
+// Neither changes the document, so settle on the fewest runs and no null marks.
+export function canonicalMarks(marks) {
+  const out = []
+  const order = (a, b) => a.start - b.start || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+  for (const mark of marks.filter((m) => !isNull(m.value) && m.start < m.end).sort(order)) {
+    const last = out.findLast((m) => m.name === mark.name)
+    if (last?.end === mark.start && canonicalJson(last.value) === canonicalJson(mark.value))
+      last.end = mark.end
+    else out.push({ ...mark })
   }
-  const ea = edges(a),
-    eb = edges(b)
-  // Re-canonicalize colors jointly across both graphs so color IDs match between a and b.
-  const refineJoint = () => {
-    const sigA = new Map(),
-      sigB = new Map()
-    const init = (g, e, sig) => {
-      const depth = new Map()
-      const d = (u) => {
-        if (depth.has(u)) return depth.get(u)
-        const v = g[u].length ? 1 + Math.max(...g[u].map(d)) : 0
-        depth.set(u, v)
-        return v
-      }
-      for (const u of Object.keys(g)) sig.set(u, `${d(u)}:${e.out.get(u).size}:${e.rev.get(u).size}`)
+  return out
+}
+export function canonicalSpans(spans) {
+  const out = []
+  for (const span of spans) {
+    if (span.block) {
+      out.push(span)
+      continue
     }
-    init(a, ea, sigA)
-    init(b, eb, sigB)
-    let prevCount = 0
-    for (let iter = 0; iter < nodesA.length; iter++) {
-      const nextA = new Map(),
-        nextB = new Map()
-      const distinct = new Set()
-      for (const [e, sig, next] of [
-        [ea, sigA, nextA],
-        [eb, sigB, nextB],
-      ]) {
-        for (const u of sig.keys()) {
-          const outs = [...e.out.get(u)].map((v) => sig.get(v)).sort().join(",")
-          const ins = [...e.rev.get(u)].map((v) => sig.get(v)).sort().join(",")
-          const color = `${sig.get(u)}|${outs}|${ins}`
-          next.set(u, color)
-          distinct.add(color)
-        }
-      }
-      const id = new Map([...distinct].sort().map((c, i) => [c, String(i)]))
-      for (const [u, c] of nextA) sigA.set(u, id.get(c))
-      for (const [u, c] of nextB) sigB.set(u, id.get(c))
-      if (distinct.size === prevCount) break
-      prevCount = distinct.size
-    }
-    return [sigA, sigB]
+    const marks = Object.fromEntries(Object.entries(span.marks ?? {}).filter(([, v]) => !isNull(v)))
+    const last = out.at(-1)
+    if (last && !last.block && canonicalJson(last.marks ?? {}) === canonicalJson(marks))
+      last.text += span.text
+    else out.push({ text: span.text, ...(Object.keys(marks).length && { marks }) })
   }
-  const [sigA, sigB] = refineJoint()
-  const buckets = (nodes, sig) => {
-    const m = new Map()
-    for (const u of nodes) {
-      const k = sig.get(u)
-      if (!m.has(k)) m.set(k, [])
-      m.get(k).push(u)
-    }
-    return m
-  }
-  const ba = buckets(nodesA, sigA),
-    bb = buckets(nodesB, sigB)
-  if (ba.size !== bb.size) return false
-  for (const [k, list] of ba) if ((bb.get(k)?.length ?? 0) !== list.length) return false
-  const order = [...nodesA].sort((x, y) => ba.get(sigA.get(x)).length - ba.get(sigA.get(y)).length)
-  const mapAB = new Map(),
-    usedB = new Set()
-  let steps = 0
-  function search(idx) {
-    if (idx === order.length) return true
-    if (++steps > limit) throw new InconclusiveError("DAG isomorphism search budget exceeded")
-    const u = order[idx]
-    for (const v of bb.get(sigA.get(u))) {
-      if (usedB.has(v)) continue
-      let ok = true
-      for (const [u2, v2] of mapAB) {
-        if (ea.out.get(u).has(u2) !== eb.out.get(v).has(v2)) {
-          ok = false
-          break
-        }
-        if (ea.out.get(u2).has(u) !== eb.out.get(v2).has(v)) {
-          ok = false
-          break
-        }
-      }
-      if (!ok) continue
-      mapAB.set(u, v)
-      usedB.add(v)
-      if (search(idx + 1)) return true
-      mapAB.delete(u)
-      usedB.delete(v)
-    }
-    return false
-  }
-  return search(0)
+  return out
+}
+
+// Marks and spans matter only to scenarios that require them. Then they are always present.
+export function relevant(s, observation) {
+  const { marks = {}, spans = {}, ...rest } = observation
+  const nonEmpty = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v.length))
+  if (s.requires.includes("marks@1")) rest.marks = nonEmpty(mapValues(marks, canonicalMarks))
+  if (s.requires.includes("spans@1")) rest.spans = mapValues(spans, canonicalSpans)
+  return rest
 }
 
 // Canonical JSON string with sorted object keys for deterministic value-set comparison.
@@ -283,6 +218,8 @@ export function compareWithOracle(
       c = candidateObs[as]
     compare(o.state, c.state, "oracle/" + as + "/state")
     compare(o.objects, c.objects, "oracle/" + as + "/objects")
+    compare(o.marks, c.marks, "oracle/" + as + "/marks")
+    compare(o.spans, c.spans, "oracle/" + as + "/spans")
     if (compareConflicts) compare(o.conflicts, c.conflicts, "oracle/" + as + "/conflicts")
     else if (compareConflictValues)
       compare(
@@ -296,8 +233,7 @@ export function compareWithOracle(
       Object.keys(c.graph).length,
       "oracle/" + as + "/changeCount",
     )
-    if (!dagsIsomorphic(o.graph, c.graph))
-      throw new Difference("oracle/" + as + "/graph", transitiveReduction(o.graph), transitiveReduction(c.graph))
+    compare(causalOrder(o), causalOrder(c), "oracle/" + as + "/graph")
   }
 }
 
@@ -354,17 +290,14 @@ export async function execute(s, writer, reader, result) {
         break
       }
       case "check":
-        value = await send("inspect", at ? { at: bindings.get(at).heads } : {})
+        value = relevant(s, await send("inspect", at ? { at: bindings.get(at).heads } : {}))
         result.observations[step.as] = value
         checkHistory(value)
         if (same) {
           const prior = bindings.get(same)
           if (s.requires.includes("conflict-values@1") && !s.requires.includes("conflicts@1")) {
-            compare(prior.state, value.state, step.as + "/state")
-            compare(prior.objects, value.objects, step.as + "/objects")
-            compare(extractConflictValues(prior), extractConflictValues(value), step.as + "/conflictValues")
-            compare(prior.heads, value.heads, step.as + "/heads")
-            compare(prior.graph, value.graph, step.as + "/graph")
+            const byValue = (o) => ({ ...o, conflicts: {}, conflictValues: extractConflictValues(o) })
+            compare(byValue(prior), byValue(value), step.as)
           } else {
             compare(prior, value, step.as)
           }
@@ -517,9 +450,6 @@ export async function evaluateWithOracle(s, pair, pool, { oracle, oracleResult, 
       }
       r.error = e.message
       Object.assign(r, e, requirement(s, r, e, work))
-    } else if (e instanceof InconclusiveError) {
-      r.status = "infrastructure-error"
-      r.error = e.message
     } else {
       throw e
     }

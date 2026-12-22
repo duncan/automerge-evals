@@ -81,7 +81,7 @@ writeFileSync(
   head + "versions.json",
   JSON.stringify(
     {
-      protocol: 1,
+      protocol: 2,
       repository,
       adapters: { rust: adapters.rust, javascript: adapters.javascript },
       builds: {

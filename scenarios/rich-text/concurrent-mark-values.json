@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "concurrent-mark-values",
+  "category": "rich-text",
+  "description": "Two writers set different colors on overlapping ranges. Replicas agree on one color where they overlap and keep both elsewhere.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1, after example 5 of the Peritext paper (Litt et al., 2022)",
+  "requires": ["core@1", "text@1", "marks@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "The fox jumped."}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["mark", ["t"], 0, 7, "color", {"str": "red"}, "none"]]},
+    {"op": "edit", "doc": "b", "do": [["mark", ["t"], 4, 14, "color", {"str": "blue"}, "none"]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "merge", "doc": "b", "from": "a"},
+    {"op": "check", "doc": "a", "as": "end", "basis": "reference", "source": "automerge 0.13.0, where the mark with the greater operation ID wins", "expect": {"marks": {"/t": [{"name": "color", "start": 0, "end": 4, "value": {"str": "red"}}, {"name": "color", "start": 4, "end": 14, "value": {"str": "blue"}}]}}},
+    {"op": "check", "doc": "b", "as": "other", "same": "end"}
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "protocol": 1,
+  "protocol": 2,
   "repository": "https://github.com/automerge/automerge",
   "adapters": {
     "rust": {

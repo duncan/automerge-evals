@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "update-spans-blocks",
+  "category": "rich-text",
+  "description": "Changing a block's type, adding a parent and dropping an attribute leaves only the new contents.",
+  "basis": "reference",
+  "source": "automerge rust/automerge-0.13.0, rust/automerge/tests/block_tests.rs, update_blocks_change_block_properties and update_spans_delete_attribute",
+  "requires": ["core@1", "text@1", "list@1", "spans@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": ""}]]},
+    {"op": "edit", "doc": "a", "do": [["updateSpans", ["t"], [{"block": {"type": {"str": "unordered-list-item"}, "parents": {"list": [{"str": "blockquote"}]}, "checked": {"bool": true}}}, {"text": "Buy milk"}], {"default": "after"}]]},
+    {"op": "edit", "doc": "a", "do": [["updateSpans", ["t"], [{"block": {"type": {"str": "paragraph"}, "parents": {"list": [{"str": "blockquote"}, {"str": "div"}]}}}, {"text": "Buy oat milk"}], {"default": "after"}]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"spans": {"/t": [{"block": {"type": {"str": "paragraph"}, "parents": {"list": [{"str": "blockquote"}, {"str": "div"}]}}}, {"text": "Buy oat milk"}]}}}
+  ]
+}

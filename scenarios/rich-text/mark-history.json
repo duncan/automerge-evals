@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "mark-history",
+  "category": "rich-text",
+  "description": "A past version shows the formatting it had, not later formatting.",
+  "basis": "invariant",
+  "source": "automerge rust/automerge-0.13.0, rust/automerge/tests/block_tests.rs, marks_on_spans_respect_heads",
+  "requires": ["core@1", "text@1", "marks@1", "history@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "hello world"}]]},
+    {"op": "edit", "doc": "a", "do": [["mark", ["t"], 0, 5, "bold", {"bool": true}, "after"]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"marks": {"/t": [{"name": "bold", "start": 0, "end": 5, "value": {"bool": true}}]}}},
+    {"op": "edit", "doc": "a", "do": [["mark", ["t"], 5, 11, "italic", {"bool": true}, "after"], ["unmark", ["t"], 0, 2, "bold", "none"]]},
+    {"op": "check", "doc": "a", "as": "after", "expect": {"marks": {"/t": [{"name": "bold", "start": 2, "end": 5, "value": {"bool": true}}, {"name": "italic", "start": 5, "end": 11, "value": {"bool": true}}]}}},
+    {"op": "check", "doc": "a", "as": "past", "same": "before", "at": "before"}
+  ]
+}

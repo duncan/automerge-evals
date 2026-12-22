@@ -39,21 +39,24 @@ struct Observation {
     let doc: Document
     private var objects: [String: String] = [:]
     private var conflictValues: [String: [JSON]] = [:]
+    private var marks: [String: [JSON]] = [:]
 
     init(_ doc: Document) { self.doc = doc }
 
     mutating func inspect() throws -> JSON {
         let state = try map(.ROOT, "", visible: true)
         var graph: [String: [String]] = [:]
+        var actors: [String: String] = [:]
         for hash in doc.getHistory() {
             let change = try required(doc.change(hash: hash), "Missing change")
             graph[hash.debugDescription] = change.deps.map(\.debugDescription).sorted()
+            actors[hash.debugDescription] = change.actorId.description.lowercased()
         }
         // getAll returns Set<Value> without scalar operation IDs. Report distinct
         // candidate values via conflictValues while leaving conflicts@1 omitted.
         var out: JSON = [
-            "state": state, "objects": objects, "conflicts": JSON(),
-            "graph": graph, "heads": doc.heads().map(\.debugDescription).sorted(),
+            "state": state, "objects": objects, "conflicts": JSON(), "marks": marks,
+            "graph": graph, "actors": actors, "heads": doc.heads().map(\.debugDescription).sorted(),
         ]
         if !conflictValues.isEmpty { out["conflictValues"] = conflictValues }
         return out
@@ -100,7 +103,14 @@ struct Observation {
         case .Object(let id, let kind):
             if visible { objects[path] = try id.portableID() }
             switch kind {
-            case .Text: return ["text": try doc.text(obj: id)]
+            case .Text:
+                if visible {
+                    let found = try doc.marks(obj: id).map { mark -> JSON in
+                        ["name": mark.name, "start": mark.start, "end": mark.end, "value": try mark.value.tagged()]
+                    }
+                    if !found.isEmpty { marks[path] = found }
+                }
+                return ["text": try doc.text(obj: id)]
             case .Map: return ["map": try map(id, path, visible: visible)]
             case .List:
                 var list: [JSON] = []

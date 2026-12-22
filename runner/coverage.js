@@ -126,7 +126,7 @@ export function report(name, directory) {
   }
   if (name === "swift" && gaps.has("conflicts@1")) {
     console.log(
-      "Swift getAll returns a set of values. It cannot attach operation IDs to scalar candidates or distinguish equal assignments. Even an assertion that no hidden candidates remain requires this capability. The separate disjoint schedule keeps concurrent text, list and counter edits while giving each writer its own scalar key.\n",
+      "Swift 0.7.2 has marks but no spans or block markers. Swift getAll returns a set of values. It cannot attach operation IDs to scalar candidates or distinguish equal assignments. Even an assertion that no hidden candidates remain requires this capability. The separate disjoint schedule keeps concurrent text, list and counter edits while giving each writer its own scalar key.\n",
     )
   }
   for (const [reason, ids] of gaps) {

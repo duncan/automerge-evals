@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "atomic-14-blocks",
+  "category": "binary-ladder",
+  "description": "A block marker isolates a map inserted as an element of a text sequence.",
+  "basis": "invariant",
+  "source": "Original automerge-evals binary ladder, v1 (rung 14: block markers in text)",
+  "requires": ["core@1", "text@1", "spans@1", "binary@1", "changes@1"],
+  "fixture": "a",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "ab"}]]},
+    {"op": "edit", "doc": "a", "do": [["splitBlock", ["t"], 1, {"type": {"str": "p"}}]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"t": {"text": "a￼b"}}, "spans": {"/t": [{"text": "a"}, {"block": {"type": {"str": "p"}}}, {"text": "b"}]}, "changeCount": 2}},
+    {"op": "save", "doc": "a", "as": "docBytes"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "docBytes"},
+    {"op": "check", "doc": "b", "as": "afterDoc", "same": "before"},
+    {"op": "changes", "doc": "a", "as": "batch", "count": 2},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "apply", "doc": "c", "data": "batch"},
+    {"op": "check", "doc": "c", "as": "afterChanges", "same": "before"}
+  ]
+}

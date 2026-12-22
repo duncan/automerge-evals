@@ -18,6 +18,7 @@
     "changes": []
   },
   "observation": {
+    "actors": {},
     "conflicts": {},
     "graph": {},
     "heads": [],
