@@ -75,10 +75,7 @@ jobs:
       - run: npm run build:swift
       - name: Evaluate the fork
         shell: bash
-        # SwiftPM prints its progress on stdout too. Keep the report, which starts at the table.
-        run: >-
-          head/automerge-swift/scripts/evals.sh . | tee /dev/stderr
-          | sed -n '/^| Implementation/,$p' | tee swift-fork.md >> "$GITHUB_STEP_SUMMARY"
+        run: head/automerge-swift/scripts/evals.sh . | tee swift-fork.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
