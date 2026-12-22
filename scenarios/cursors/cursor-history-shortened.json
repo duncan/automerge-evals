@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "id": "cursor-history-shortened",
+  "category": "cursors",
+  "description": "Make a cursor from a past version that was longer than the current text. It stays on its character, not at the end.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": ["core@1", "text@1", "history@1", "cursors@1"],
+  "xfail": {
+    "swift": {"path": "then", "reason": "Compares the position with the current length, so a position past it makes a cursor at the end."},
+    "swift-fork": null
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "one two three"}]]},
+    {"op": "check", "doc": "a", "as": "long"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 3, 10, ""]]},
+    {"op": "check", "doc": "a", "as": "short", "expect": {"state": {"t": {"text": "one"}}}},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 8, "at": "long", "as": "three"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "three", "at": "long", "as": "then", "expect": 8},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "three", "as": "now", "expect": 3},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 3, 0, " more"]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "three", "as": "after_more", "expect": 8},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "three", "at": "long", "as": "still_then", "expect": 8}
+  ]
+}

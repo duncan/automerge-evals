@@ -22,7 +22,7 @@ ajv.addSchema(schema, "scenario")
 export function validate(type, data) {
   const check = ajv.getSchema(type === "scenario" ? type : "scenario#/definitions/" + type)
   if (!check(data)) {
-    const errors = check.errors.filter((e) => e.keyword !== "const" && e.keyword !== "oneOf")
+    const errors = check.errors.filter((e) => !["const", "oneOf", "anyOf"].includes(e.keyword))
     throw Error(type + " invalid: " + ajv.errorsText(errors.slice(0, 6)))
   }
 }
@@ -85,10 +85,26 @@ export function validateScenario(s) {
   function checkBlock(block) {
     for (const v of Object.values(block)) checkTaggedValue(v)
   }
+  function checkAnchor({ op, path, cursor, element, move, as }, side) {
+    if (path.some((k) => typeof k === "number")) need.add("list@1")
+    if (op === "elements" || element) need.add("elements@1")
+    else need.add("cursors@1")
+    if (move === "before") need.add("cursor-before@1")
+    if (op !== "elements" && !element && lists.has(JSON.stringify(path))) need.add("list-cursors@1")
+    if (op === "cursor") cursorSides.set(as, side)
+    if (element) requireName(element[0], "elements")
+    if (cursor) {
+      requireName(cursor, "cursor")
+      // Each side can be a different implementation, so the cursor crosses as a string.
+      if (cursorSides.get(cursor) !== side) need.add("cursor-exchange@1")
+    }
+  }
   function checkSpan({ block, marks }) {
     if (block) checkBlock(block)
     for (const v of Object.values(marks ?? {})) checkMark(v)
   }
+  const cursorSides = new Map(),
+    lists = new Set()
   for (const step of s.steps) {
     const { op, doc, actor, from, side } = step
     if (side && s.category !== "interop") throw Error("reader role requires interop category")
@@ -103,7 +119,8 @@ export function validateScenario(s) {
       throw Error("invalid local fork/merge")
     if (step.at || step.since) requireName(step.at || step.since, "check")
     if (step.at) need.add("history@1")
-    if (step.same) requireName(step.same, "check")
+    if (step.same) requireName(step.same, op)
+    if (["cursor", "position", "elements"].includes(op)) checkAnchor(step, docs.get(doc))
     if (step.expect?.conflicts) {
       need.add("conflicts@1")
       for (const [ptr, candidates] of Object.entries(step.expect.conflicts)) {
@@ -151,6 +168,7 @@ export function validateScenario(s) {
       if (["int", "uint", "time", "counter"].includes(tag)) numeric(tag, x)
       if (["uint", "f64"].includes(tag)) need.add("numeric64@1")
       if (["list", "text", "counter"].includes(tag)) need.add(tag + "@1")
+      if (tag === "list") lists.add(JSON.stringify(path))
       if (tag === "text" && typeof path.at(-1) === "number") need.add("list-text@1")
       if (action === "splice") need.add("text@1")
       if (action === "inc") need.add("counter@1")
@@ -168,7 +186,7 @@ export function validateScenario(s) {
     need.add("changes@1")
   }
   if (s.fixture && !docs.has(s.fixture)) throw Error("missing fixture document")
-  if (!s.steps.some((x) => x.expect || x.same)) throw Error("missing assertion")
+  if (!s.steps.some((x) => x.expect !== undefined || x.same)) throw Error("missing assertion")
   for (const cap of need) if (!s.requires.includes(cap)) throw Error("missing requirement " + cap)
   return s
 }

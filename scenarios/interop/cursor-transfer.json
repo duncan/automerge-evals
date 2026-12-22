@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "id": "cursor-transfer",
+  "category": "interop",
+  "description": "Share a caret with another implementation. It resolves to the same place there, also after its character is deleted.",
+  "basis": "reference",
+  "source": "Cursor string format, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/cursor.rs#L179",
+  "requires": ["core@1", "text@1", "binary@1", "cursors@1", "cursor-before@1", "cursor-exchange@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "a💡b cd"}]]},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 2, "as": "after"},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 2, "move": "before", "as": "before"},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": "end", "as": "end"},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "side": "reader", "data": "file"},
+    {"op": "position", "doc": "b", "path": ["t"], "cursor": "after", "as": "open_after", "expect": 2},
+    {"op": "position", "doc": "b", "path": ["t"], "cursor": "before", "as": "open_before", "expect": 2},
+    {"op": "position", "doc": "b", "path": ["t"], "cursor": "end", "as": "open_end", "expect": 6},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 2, 1, "XY"]]},
+    {"op": "position", "doc": "b", "path": ["t"], "cursor": "after", "as": "replaced_after", "expect": 4},
+    {"op": "position", "doc": "b", "path": ["t"], "cursor": "before", "as": "replaced_before", "expect": 1},
+    {"op": "position", "doc": "b", "path": ["t"], "cursor": "end", "as": "replaced_end", "expect": 7},
+    {"op": "cursor", "doc": "b", "path": ["t"], "index": 0, "as": "back"},
+    {"op": "save", "doc": "b", "as": "return"},
+    {"op": "load", "doc": "c", "actor": "cc", "data": "return"},
+    {"op": "edit", "doc": "c", "do": [["splice", ["t"], 0, 0, "💡"]]},
+    {"op": "position", "doc": "c", "path": ["t"], "cursor": "back", "as": "returned", "expect": 1},
+    {"op": "position", "doc": "c", "path": ["t"], "cursor": "before", "as": "returned_before", "expect": 2}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "element-ids-list",
+  "category": "cursors",
+  "description": "Replacing a list item's value gives it a new ID. The old ID is found only in the version that held it.",
+  "basis": "reference",
+  "source": "automerge 0.13.0",
+  "requires": ["core@1", "list@1", "history@1", "elements@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["items"], {"list": []}], ["insert", ["items", 0], {"str": "a"}], ["insert", ["items", 1], {"map": {}}]]},
+    {"op": "elements", "doc": "a", "path": ["items"], "expect": ["2@aa", "3@aa"], "as": "ids"},
+    {"op": "check", "doc": "a", "as": "first"},
+    {"op": "edit", "doc": "a", "do": [["put", ["items", 0], {"str": "A"}], ["insert", ["items", 0], {"str": "z"}]]},
+    {"op": "elements", "doc": "a", "path": ["items"], "expect": ["5@aa", "4@aa", "3@aa"], "as": "after"},
+    {"op": "position", "doc": "a", "path": ["items"], "element": ["ids", 0], "as": "old", "expect": null},
+    {"op": "position", "doc": "a", "path": ["items"], "element": ["after", 1], "as": "new", "expect": 1},
+    {"op": "position", "doc": "a", "path": ["items"], "element": ["ids", 1], "as": "map", "expect": 2},
+    {"op": "position", "doc": "a", "path": ["items"], "element": ["ids", 0], "at": "first", "as": "old_then", "expect": 0}
+  ]
+}

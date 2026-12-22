@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "id": "cursor-blocks",
+  "category": "cursors",
+  "description": "Keep a caret in place while paragraphs are split and joined before it, and put cursors on a block marker itself.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": ["core@1", "text@1", "spans@1", "cursors@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "title body"}]]},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 6, "as": "body"},
+    {"op": "edit", "doc": "a", "do": [["splitBlock", ["t"], 6, {"type": {"str": "paragraph"}}]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "body", "as": "split", "expect": 7},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 6, "as": "marker"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "marker", "as": "marker_start", "expect": 6},
+    {"op": "edit", "doc": "a", "do": [["splitBlock", ["t"], 0, {"type": {"str": "paragraph"}}]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "body", "as": "split_start", "expect": 8},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "marker", "as": "marker_moved", "expect": 7},
+    {"op": "edit", "doc": "a", "do": [["joinBlock", ["t"], 7]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "body", "as": "joined", "expect": 7},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "marker", "as": "marker_deleted", "expect": 7},
+    {"op": "edit", "doc": "a", "do": [["updateSpans", ["t"], [{"block": {"type": {"str": "paragraph"}}}, {"text": "new title body"}], {"default": "none"}]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "body", "as": "updated", "expect": 11}
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "cursor-reload",
+  "category": "cursors",
+  "description": "Close and reopen a note. A cursor made before still resolves, also in a later version and after its character is deleted.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": ["core@1", "text@1", "binary@1", "history@1", "cursors@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "hello world"}]]},
+    {"op": "check", "doc": "a", "as": "made"},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 6, "as": "world"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 0, 0, "oh, "]]},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file"},
+    {"op": "position", "doc": "b", "path": ["t"], "cursor": "world", "as": "reopened", "expect": 10},
+    {"op": "position", "doc": "b", "path": ["t"], "cursor": "world", "at": "made", "as": "past", "expect": 6},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 10, 1, ""]]},
+    {"op": "position", "doc": "b", "path": ["t"], "cursor": "world", "as": "deleted", "expect": 10},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 0, 4, ""]]},
+    {"op": "position", "doc": "b", "path": ["t"], "cursor": "world", "as": "shifted", "expect": 6}
+  ]
+}

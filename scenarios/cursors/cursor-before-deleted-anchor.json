@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "cursor-before-deleted-anchor",
+  "category": "cursors",
+  "description": "Replace the character that the end of a selection is on. A cursor that moves backward goes to the previous character that was there when the cursor was made, or else to the start.",
+  "basis": "specified",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/javascript/test/cursors.ts#L198",
+  "requires": ["core@1", "text@1", "cursors@1", "cursor-before@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "aaa@bbb"}]]},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 3, "move": "before", "as": "at"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "at", "as": "present", "expect": 3},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 3, 1, "~~~"]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "at", "as": "replaced", "expect": 2},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 2, 1, ""]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "at", "as": "previous_deleted", "expect": 1},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 0, 2, ""]]},
+    {"op": "check", "doc": "a", "as": "text", "expect": {"state": {"t": {"text": "~~~bbb"}}}},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "at", "as": "none_before", "expect": 0}
+  ]
+}

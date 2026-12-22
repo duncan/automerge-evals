@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "element-ids-reload",
+  "category": "cursors",
+  "description": "Element IDs stay the same after a document is saved, opened again and edited.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": ["core@1", "text@1", "binary@1", "elements@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "bb"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "ab"}]]},
+    {"op": "elements", "doc": "a", "path": ["t"], "expect": ["2@bb", "3@bb"], "as": "ids"},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "aa", "data": "file"},
+    {"op": "elements", "doc": "b", "path": ["t"], "same": "ids", "as": "opened"},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 0, 0, "x"]]},
+    {"op": "elements", "doc": "b", "path": ["t"], "expect": ["4@aa", "2@bb", "3@bb"], "as": "edited"},
+    {"op": "position", "doc": "b", "path": ["t"], "element": ["ids", 1], "as": "found", "expect": 2}
+  ]
+}

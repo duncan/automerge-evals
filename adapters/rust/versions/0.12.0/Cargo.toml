@@ -17,3 +17,8 @@ infallible-actor = []
 automerge = "=0.12.0"
 serde_json = "1"
 hex = "0.4"
+
+# A debug check in this release compares current cursor positions with a slower lookup that fails
+# after a trailing deletion. Released builds, such as JavaScript's, leave the check out.
+[profile.dev.package.automerge]
+debug-assertions = false

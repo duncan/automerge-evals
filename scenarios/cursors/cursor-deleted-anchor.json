@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "cursor-deleted-anchor",
+  "category": "cursors",
+  "description": "Replace the character a cursor is on. The cursor moves past the new text to the next character that was there when the cursor was made.",
+  "basis": "specified",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/javascript/test/cursors.ts#L198",
+  "requires": ["core@1", "text@1", "cursors@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "aaa@bbb"}]]},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 3, "as": "at"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 3, 1, "~~~"]]},
+    {"op": "check", "doc": "a", "as": "text", "expect": {"state": {"t": {"text": "aaa~~~bbb"}}}},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "at", "as": "replaced", "expect": 6},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 6, 3, ""]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "at", "as": "no_later_text", "expect": 6},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 0, 6, ""]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "at", "as": "empty", "expect": 0}
+  ]
+}

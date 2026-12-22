@@ -3,6 +3,14 @@ import { createInterface } from "node:readline"
 import { root, validate } from "./schema.js"
 
 export class Rejection extends Error {}
+const REPLIES = {
+  hello: "hello",
+  inspect: "observation",
+  save: "hex",
+  cursor: "cursor",
+  position: "position",
+  elements: "operationIds",
+}
 export class Adapter {
   constructor({ command, version, family }) {
     this.command = command
@@ -30,7 +38,7 @@ export class Adapter {
         validate("reply", reply)
         if ("error" in reply) call.reject(new Rejection(reply.error))
         else {
-          const type = { hello: "hello", inspect: "observation", save: "hex" }[call.op]
+          const type = REPLIES[call.op]
           if (type) validate(type, reply.ok)
           else if (call.op === "changes" ? !Array.isArray(reply.ok) : reply.ok !== null)
             throw Error("wrong response type for " + call.op)

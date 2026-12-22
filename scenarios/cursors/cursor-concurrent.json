@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "cursor-concurrent",
+  "category": "cursors",
+  "description": "Hold a cursor while someone else types before it, replaces its character and deletes around it. After the merge, both replicas resolve it to the same place.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": ["core@1", "text@1", "cursors@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "buy milk today"}]]},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 4, "as": "milk"},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 4, 0, "oat "]]},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 0, 3, "get"], ["splice", ["t"], 4, 1, "M"]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "milk", "as": "a_alone", "expect": 8},
+    {"op": "position", "doc": "b", "path": ["t"], "cursor": "milk", "as": "b_alone", "expect": 5},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "merge", "doc": "b", "from": "a"},
+    {"op": "check", "doc": "a", "as": "joined"},
+    {"op": "check", "doc": "b", "as": "other", "same": "joined"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "milk", "as": "a_joined", "expect": 9},
+    {"op": "position", "doc": "b", "path": ["t"], "cursor": "milk", "as": "b_joined", "expect": 9}
+  ]
+}

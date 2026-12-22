@@ -10,8 +10,14 @@ import { generate, PROFILES } from "../generators/random.js"
 // Dropping any other capability causes CI to fail immediately.
 const expectedMissingCapabilities = {
   rust: new Set(),
-  javascript: new Set(["numeric64@1", "list-text@1"]),
-  swift: new Set(["conflicts@1", "spans@1"]),
+  javascript: new Set(["numeric64@1", "list-text@1", "list-cursors@1", "elements@1"]),
+  swift: new Set([
+    "conflicts@1",
+    "spans@1",
+    "cursor-before@1",
+    "cursor-exchange@1",
+    "elements@1",
+  ]),
 }
 
 function loadScenarioMetadata() {

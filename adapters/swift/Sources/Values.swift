@@ -99,6 +99,23 @@ extension Document {
         return try required(value, "Missing property \(prop)")
     }
 
+    // Follow a path to a list or text, as it was at the given heads.
+    func sequence(_ path: Any?, at heads: Set<ChangeHash>?) throws -> ObjId {
+        var obj = ObjId.ROOT
+        for part in try required(path as? [Any], "Missing path") {
+            let value: Value?
+            if let key = part as? String {
+                value = try heads.map { try getAt(obj: obj, key: key, heads: $0) } ?? get(obj: obj, key: key)
+            } else {
+                let i = try required(part as? UInt64, "Invalid index")
+                value = try heads.map { try getAt(obj: obj, index: i, heads: $0) } ?? get(obj: obj, index: i)
+            }
+            guard case .Object(let child, _) = value else { throw Invalid("Expected object") }
+            obj = child
+        }
+        return obj
+    }
+
     func edit(_ mutation: [Any]) throws {
         guard mutation.count >= 2, let action = mutation[0] as? String,
             let path = mutation[1] as? [Any], !path.isEmpty

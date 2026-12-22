@@ -8,6 +8,8 @@ func heads(_ field: Any?) throws -> Set<ChangeHash> {
 
 struct Adapter {
     private var docs: [String: Document] = [:]
+    // The API cannot rebuild a cursor from its description, so keep each one for later requests.
+    private var cursors: [String: Cursor] = [:]
 
     mutating func request(_ r: JSON) throws -> Any {
         let op = try required(r["op"] as? String)
@@ -17,12 +19,13 @@ struct Adapter {
                 "capabilities": [
                     "core@1", "list@1", "text@1", "list-text@1", "counter@1", "numeric64@1",
                     "binary@1", "changes@1", "queue@1", "history@1", "conflict-values@1",
-                    "marks@1",
+                    "marks@1", "cursors@1", "list-cursors@1",
                 ],
             ] as JSON
         }
         if op == "reset" {
             docs.removeAll()
+            cursors.removeAll()
             return NSNull()
         }
         let name = try required(r["doc"] as? String)
@@ -53,6 +56,21 @@ struct Adapter {
             let view = try r["at"].map { try doc.forkAt(heads: heads($0)) } ?? doc
             var observation = Observation(view)
             return try observation.inspect()
+        case "cursor":
+            let at = try r["at"].map(heads)
+            let obj = try doc.sequence(r["path"], at: at)
+            // A position past the end makes a cursor that stays at the end.
+            let index = r["index"] as? UInt64 ?? UInt64(Int64.max)
+            let cursor = try at.map { try doc.cursor(obj: obj, position: index, heads: $0) }
+                ?? doc.cursor(obj: obj, position: index)
+            cursors[cursor.description] = cursor
+            return cursor.description
+        case "position":
+            let at = try r["at"].map(heads)
+            let obj = try doc.sequence(r["path"], at: at)
+            let cursor = try required(cursors[r["cursor"] as? String ?? ""], "Unknown cursor")
+            return try at.map { try doc.position(obj: obj, cursor: cursor, heads: $0) }
+                ?? doc.position(obj: obj, cursor: cursor)
         case "changes":
             // The public suffix API returns one concatenated buffer. Keep individual
             // change boundaries by subtracting the history at the requested frontier.

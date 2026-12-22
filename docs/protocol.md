@@ -28,6 +28,9 @@ Version is the implementation release string checked against the manifest. Reset
 | edit | do | Commit ordered mutations together, time 0, message absent |
 | merge | from | Integrate source into doc locally |
 | inspect | optional at, an array of hashes | Complete observation at that frontier or current heads |
+| cursor | path, index, optional move, optional at | A cursor on that element, as a nonempty string |
+| position | path, cursor or element, optional at | Current index of that cursor or element ID |
+| elements | path, optional at | Array of the operation IDs of all elements, in order |
 | save | none | Full document as lowercase hex |
 | load | actor, data | Open hex document as a fresh writable handle |
 | changes | since, an array of hashes | Array of individual hex changes since heads, dependencies first. Empty heads mean all |
@@ -86,6 +89,23 @@ A block is an object of tagged values. Unlike other edits, it can hold filled ma
 ]
 ```
 
+## Cursors and element IDs
+
+These reads take the path of a visible list or text. With `at`, they follow the path and count positions as they were at those heads. Indices count list items or Unicode scalars, and a block marker takes one position.
+
+`cursor` attaches to the element at an index below the current length, or to `"end"`, which always resolves to the length. While its element exists, the cursor resolves to that element's index. Afterwards `move` decides. With `"after"`, the default, it goes to the next surviving element, or else to the length. With `"before"` it goes to the previous surviving element, or else to 0. The string can be anything the adapter recognizes until the next reset. Adapters with `cursor-exchange@1` use Automerge's own string form, such as `3@aa`, `-3@aa` for `"before"` and `e` for the end, and accept strings from other adapters.
+
+`elements` names each element by the operation that made its value, in the same form as an object ID. Giving a list item a new value gives it a new ID. `position` returns null for an element that is not there, because it was deleted, replaced or not yet made.
+
+```jsonl
+{"op":"cursor","doc":"a","path":["title"],"index":4,"move":"before"}
+{"ok":"-6@aa"}
+{"op":"position","doc":"a","path":["title"],"cursor":"-6@aa"}
+{"ok":4}
+{"op":"position","doc":"a","path":["title"],"element":"6@aa"}
+{"ok":4}
+```
+
 ## Observation
 
 * `state` contains all visible entries. A missing key differs from `{"null":null}`.
@@ -98,13 +118,14 @@ A block is an object of tagged values. Unlike other edits, it can hold filled ma
 
 ## Capability gates
 
-Both participants must declare all requirements of a case. `core@1` includes the lifecycle, map edits, null, booleans, safe signed integers, millisecond dates within the JS Date range, bytes, scalar strings and the complete observation shape. `list@1`, `counter@1`, `text@1` extend mutations and reads. `list-text@1` adds collaborative text directly in lists. `numeric64@1` adds wide integers, unsigned and binary64 values and wider timestamps. Keep counter arithmetic within the declared range. `marks@1` covers mark, unmark and the `marks` field. `spans@1` covers the other rich text mutations and the `spans` field. The runner ignores either field in cases that do not require it. `history@1` enables at, `conflicts@1` requires all conflict candidates keyed by operation ID, `conflict-values@1` requires distinct candidate values (without operation IDs or equal-value multiplicity), `binary@1` covers save/load, `changes@1` covers export/apply and `queue@1` adds out-of-order buffering. Without `conflicts@1`, only cases not requiring it can run, with an empty `conflicts` map.
+Both participants must declare all requirements of a case. `core@1` includes the lifecycle, map edits, null, booleans, safe signed integers, millisecond dates within the JS Date range, bytes, scalar strings and the complete observation shape. `list@1`, `counter@1`, `text@1` extend mutations and reads. `list-text@1` adds collaborative text directly in lists. `numeric64@1` adds wide integers, unsigned and binary64 values and wider timestamps. Keep counter arithmetic within the declared range. `marks@1` covers mark, unmark and the `marks` field. `spans@1` covers the other rich text mutations and the `spans` field. The runner ignores either field in cases that do not require it. `cursors@1` covers cursors that move after, on text. `cursor-before@1` adds `"move":"before"`, `list-cursors@1` adds cursors on lists and `cursor-exchange@1` adds passing cursors between implementations. `elements@1` covers element IDs. `history@1` enables at, `conflicts@1` requires all conflict candidates keyed by operation ID, `conflict-values@1` requires distinct candidate values (without operation IDs or equal-value multiplicity), `binary@1` covers save/load, `changes@1` covers export/apply and `queue@1` adds out-of-order buffering. Without `conflicts@1`, only cases not requiring it can run, with an empty `conflicts` map.
 
 ## Scenario-only notation
 
 `format: 1` plus id, category, description, source, basis, requires and steps are mandatory. Optional issue, seed, skip, xfail and fixture are described in [writing evaluations](writing-evals.md). Named documents persist across steps. Fork inherits the source role. Create and load default to the writer, with optional `"side":"reader"` in interop scenarios. Local merge cannot cross roles.
 
 * `check` becomes inspect. Bind the observation with `as`. Optional `at` names a prior checkpoint whose heads to read. `same` names a checkpoint for full equality. `expect` selects exact fields and can include headCount and changeCount.
+* `cursor` binds a cursor with `as`. `position` takes that name as `cursor`, or `["NAME",index]` as `element` to look up an entry of an earlier `elements` step. It asserts `expect`, which is null for a missing element. `elements` binds its array and can assert `expect` or `same`. As in `check`, `at` names a checkpoint, and `basis` and `source` can override the scenario's.
 * `save` and `changes` bind results with `as`. Optional `since` names a checkpoint, defaulting to empty heads. Optional `count` asserts batch length.
 * Load and apply take a binding name as `data`. Load may alternatively supply `file` (relative to `fixtures/upstream/`) and `sha256` to import a static upstream binary without regenerating it. Optional apply `indices` selects zero-based entries in the given order, permitting repeats. `rejectLoad` supplies literal `hex` (or `file` and `sha256`) and a fresh name and actor. It requires a load error. A crash or malformed response fails the run.
 * Names are resolved by the runner before sending requests. No adapter needs a scenario parser.

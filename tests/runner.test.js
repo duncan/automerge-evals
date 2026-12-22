@@ -743,6 +743,91 @@ test("rich text edits imply their capabilities and reject bad values", () => {
     assert.throws(() => validateScenario(edit(...bad)), JSON.stringify(bad))
 })
 
+test("cursor and element steps imply their capabilities and check positions", async () => {
+  const at = (op, fields) => ({ op, doc: "a", path: ["t"], ...fields })
+  const scenario = (steps, requires, category = "cursors") => ({
+    format: 1,
+    id: "positions",
+    category,
+    description: "test",
+    basis: "invariant",
+    source: "test",
+    requires: ["core@1", "text@1", ...requires],
+    steps: [
+      { op: "create", doc: "a", actor: "aa" },
+      { op: "edit", doc: "a", do: [["put", ["t"], { text: "ab" }]] },
+      ...steps,
+    ],
+  })
+  const cursor = at("cursor", { index: 1, as: "c" })
+  const found = at("position", { cursor: "c", as: "p", expect: 1 })
+  const ids = at("elements", { as: "ids" })
+  const gone = at("position", { element: ["ids", 0], as: "gone", expect: null })
+  validateScenario(scenario([cursor, found], ["cursors@1"]))
+  validateScenario(scenario([ids, gone], ["elements@1"]))
+  for (const [steps, missing] of [
+    [[cursor, found], "cursors@1"],
+    [[ids, gone], "elements@1"],
+    [[{ ...cursor, move: "before" }, found], "cursor-before@1"],
+    [[{ op: "edit", doc: "a", do: [["put", ["l"], { list: [] }]] }, { ...cursor, path: ["l"] }, found], "list-cursors@1"],
+  ]) {
+    const others = ["cursors@1", "elements@1", "list@1"].filter((c) => c !== missing)
+    assert.throws(() => validateScenario(scenario(steps, others)), new RegExp("missing requirement " + missing))
+  }
+  const crossed = [cursor, { op: "create", doc: "b", actor: "bb", side: "reader" }, { ...found, doc: "b" }]
+  assert.throws(() => validateScenario(scenario(crossed, ["cursors@1"], "interop")), /cursor-exchange@1/)
+  for (const bad of [
+    [cursor],
+    [found],
+    [cursor, { ...found, expect: null }],
+    [cursor, { ...found, expect: undefined }],
+    [{ ...cursor, index: "start" }, found],
+    [cursor, { ...found, cursor: undefined, element: ["c", 0] }],
+  ])
+    assert.throws(() => validateScenario(JSON.parse(JSON.stringify(scenario(bad, ["cursors@1", "elements@1"])))))
+
+  // A stand-in that always answers with these positions.
+  const run = (steps, requires, answer) => {
+    const fake = {
+      version: "1",
+      hello: async () => ({ capabilities: ["core@1", "text@1", ...requires] }),
+      send: async ({ op, ...r }) => ({ cursor: "3@aa", elements: ["2@aa"], position: answer(r) })[op] ?? null,
+    }
+    return evaluate(scenario(steps, requires), ["fake"], new Map([["fake", fake]]))
+  }
+  assert.equal((await run([cursor, found], ["cursors@1"], (r) => (r.cursor === "3@aa" ? 1 : 0))).status, "passed")
+  const off = await run([cursor, found], ["cursors@1"], () => 0)
+  assert.deepEqual([off.status, off.path, off.expected, off.actual], ["failed", "p", 1, 0])
+  assert.equal((await run([ids, gone], ["elements@1"], (r) => (r.element === "2@aa" ? null : 0))).status, "passed")
+  assert.equal((await run([ids, gone], ["elements@1"], () => 0)).path, "gone")
+  const short = await run([ids, { ...gone, element: ["ids", 1] }], ["elements@1"], () => null)
+  assert.equal(short.path, "ids")
+})
+
+test("adapters must answer cursor requests with the right type", async () => {
+  const program = (reply) =>
+    `require("node:readline").createInterface({input:process.stdin}).on("line",()=>console.log(${JSON.stringify(JSON.stringify({ ok: reply }))}))`
+  const path = ["t"]
+  for (const [request, reply, valid] of [
+    [{ op: "cursor", index: "end" }, "e", true],
+    [{ op: "cursor", index: 0 }, 0, false],
+    [{ op: "position", cursor: "e" }, 0, true],
+    [{ op: "position", element: "2@aa" }, null, true],
+    [{ op: "position", cursor: "e" }, "0", false],
+    [{ op: "elements" }, [], true],
+    [{ op: "elements" }, ["2"], false],
+  ]) {
+    const adapter = new Adapter({ command: [process.execPath, "-e", program(reply)], version: "1" })
+    try {
+      const sent = adapter.send({ ...request, doc: "a", path })
+      if (valid) assert.deepEqual(await sent, reply)
+      else await assert.rejects(sent)
+    } finally {
+      adapter.stop()
+    }
+  }
+})
+
 test("JavaScript adapter preserves nested text vs str two maps deep inside conflicts", async () => {
   const manifest = read(root + "versions.json")
   const js = new Adapter(manifest.adapters.javascript)
