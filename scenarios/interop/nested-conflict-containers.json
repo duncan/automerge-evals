@@ -5,15 +5,6 @@
   "source": "Original automerge-evals scenario, v1 (nested maps and lists containing text, scalar strings and counters inside conflicts)",
   "description": "Conflicting nested lists and maps preserve collaborative text vs scalar string types and counter values across save/load and change transfer.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "list@1",
-    "text@1",
-    "counter@1",
-    "binary@1",
-    "changes@1",
-    "conflicts@1"
-  ],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "fork", "doc": "b", "from": "a", "actor": "bb"},

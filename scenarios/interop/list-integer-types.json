@@ -5,11 +5,6 @@
   "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge-wasm/test/test.mts lists have insert, set, splice, and push ops (derived numeric control)",
   "description": "List and map integer encodings must both survive import.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "list@1",
-    "binary@1"
-  ],
   "xfail": {
     "javascript->rust": {
       "step": 3,

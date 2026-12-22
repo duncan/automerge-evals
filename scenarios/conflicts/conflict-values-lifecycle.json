@@ -5,11 +5,6 @@
   "source": "Original automerge-evals scenario, v1 (value-only conflict projection for bindings without scalar operation IDs)",
   "description": "Distinct concurrent conflict values appear on merge, clear on resolution and remain readable at the historical conflict frontier.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "history@1",
-    "conflict-values@1"
-  ],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},

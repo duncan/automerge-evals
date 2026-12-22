@@ -2,108 +2,41 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "format": {
-      "const": 1
-    },
-    "id": {
-      "type": "string",
-      "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-    },
-    "description": {
-      "type": "string",
-      "minLength": 1
-    },
-    "category": {
-      "type": "string",
-      "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-    },
-    "source": {
-      "type": "string",
-      "minLength": 1
-    },
-    "basis": {
-      "$ref": "#/definitions/basis"
-    },
-    "requires": {
-      "type": "array",
-      "items": {
-        "type": "string",
-        "pattern": "^[a-z][a-z0-9-]*@[1-9][0-9]*$"
-      },
-      "minItems": 1,
-      "uniqueItems": true
-    },
-    "seed": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 2147483647
-    },
-    "issue": {
-      "type": "string",
-      "minLength": 1
-    },
-    "fixture": {
-      "type": "string",
-      "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-    },
-    "skip": {
-      "type": "string",
-      "minLength": 1
-    },
+    "format": {"const": 1},
+    "id": {"$ref": "#/definitions/name"},
+    "description": {"$ref": "#/definitions/text"},
+    "category": {"$ref": "#/definitions/name"},
+    "source": {"$ref": "#/definitions/text"},
+    "basis": {"$ref": "#/definitions/basis"},
+    "requires": {"type": "array", "items": {"$ref": "#/definitions/capability"}, "minItems": 1, "uniqueItems": true},
+    "seed": {"$ref": "#/definitions/index"},
+    "issue": {"$ref": "#/definitions/text"},
+    "fixture": {"$ref": "#/definitions/name"},
+    "skip": {"$ref": "#/definitions/text"},
     "xfail": {
       "type": "object",
       "additionalProperties": {
         "oneOf": [
-          {
-            "type": "null"
-          },
+          {"type": "null"},
           {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "path",
-              "reason"
-            ],
+            "required": ["path", "reason"],
             "properties": {
-              "path": {
-                "type": "string",
-                "minLength": 1
-              },
-              "reason": {
-                "type": "string",
-                "minLength": 1
-              },
-              "issue": {
-                "type": "string",
-                "pattern": "^https://"
-              }
+              "path": {"$ref": "#/definitions/text"},
+              "reason": {"$ref": "#/definitions/text"},
+              "issue": {"$ref": "#/definitions/issueUrl"}
             }
           },
           {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "step",
-              "reject",
-              "reason"
-            ],
+            "required": ["step", "reject", "reason"],
             "properties": {
-              "step": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "reject": {
-                "type": "string",
-                "minLength": 1
-              },
-              "reason": {
-                "type": "string",
-                "minLength": 1
-              },
-              "issue": {
-                "type": "string",
-                "pattern": "^https://"
-              }
+              "step": {"type": "integer", "minimum": 1},
+              "reject": {"$ref": "#/definitions/text"},
+              "reason": {"$ref": "#/definitions/text"},
+              "issue": {"$ref": "#/definitions/issueUrl"}
             }
           }
         ]
@@ -111,357 +44,155 @@
     },
     "steps": {
       "type": "array",
-      "items": {
-        "$ref": "#/definitions/step"
-      },
+      "items": {"$ref": "#/definitions/step"},
       "minItems": 1,
       "contains": {
         "type": "object",
-        "required": [
-          "op"
-        ],
-        "properties": {
-          "op": {
-            "enum": [
-              "check",
-              "position",
-              "elements"
-            ]
-          }
-        }
+        "required": ["op"],
+        "properties": {"op": {"enum": ["check", "position", "elements"]}}
       }
     }
   },
-  "required": [
-    "format",
-    "id",
-    "description",
-    "source",
-    "category",
-    "basis",
-    "requires",
-    "steps"
-  ],
+  "required": ["format", "id", "description", "source", "category", "basis", "steps"],
   "$schema": "http://json-schema.org/draft-07/schema#",
   "definitions": {
-    "name": {
-      "type": "string",
-      "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-    },
-    "actor": {
-      "type": "string",
-      "pattern": "^([0-9a-f]{2})+$"
-    },
-    "hex": {
-      "type": "string",
-      "pattern": "^([0-9a-f]{2})+$"
-    },
-    "sha256": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{64}$"
-    },
-    "upstreamFile": {
-      "type": "string",
-      "pattern": "^[a-zA-Z0-9._-]+(?:/[a-zA-Z0-9._-]+)*$"
-    },
+    "name": {"type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"},
+    "actor": {"type": "string", "pattern": "^([0-9a-f]{2})+$"},
+    "hex": {"type": "string", "pattern": "^([0-9a-f]{2})+$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "upstreamFile": {"type": "string", "pattern": "^[a-zA-Z0-9._-]+(?:/[a-zA-Z0-9._-]+)*$"},
     "scalar": {
       "oneOf": [
         {
           "type": "object",
           "additionalProperties": false,
-          "properties": {
-            "int": {
-              "type": "string",
-              "pattern": "^(0|-?[1-9][0-9]*)$"
-            }
-          },
-          "required": [
-            "int"
-          ]
+          "properties": {"int": {"$ref": "#/definitions/integer"}},
+          "required": ["int"]
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "properties": {
-            "uint": {
-              "type": "string",
-              "pattern": "^(0|[1-9][0-9]*)$"
-            }
-          },
-          "required": [
-            "uint"
-          ]
+          "properties": {"uint": {"type": "string", "pattern": "^(0|[1-9][0-9]*)$"}},
+          "required": ["uint"]
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "properties": {
-            "counter": {
-              "type": "string",
-              "pattern": "^(0|-?[1-9][0-9]*)$"
-            }
-          },
-          "required": [
-            "counter"
-          ]
+          "properties": {"counter": {"$ref": "#/definitions/integer"}},
+          "required": ["counter"]
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "properties": {
-            "time": {
-              "type": "string",
-              "pattern": "^(0|-?[1-9][0-9]*)$"
-            }
-          },
-          "required": [
-            "time"
-          ]
+          "properties": {"time": {"$ref": "#/definitions/integer"}},
+          "required": ["time"]
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "properties": {
-            "f64": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{16}$"
-            }
-          },
-          "required": [
-            "f64"
-          ]
+          "properties": {"f64": {"type": "string", "pattern": "^[0-9a-f]{16}$"}},
+          "required": ["f64"]
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "properties": {
-            "bool": {
-              "type": "boolean"
-            }
-          },
-          "required": [
-            "bool"
-          ]
+          "properties": {"bool": {"type": "boolean"}},
+          "required": ["bool"]
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "properties": {
-            "bytes": {
-              "type": "string",
-              "pattern": "^([0-9a-f]{2})*$"
-            }
-          },
-          "required": [
-            "bytes"
-          ]
+          "properties": {"bytes": {"type": "string", "pattern": "^([0-9a-f]{2})*$"}},
+          "required": ["bytes"]
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "properties": {
-            "str": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "str"
-          ]
+          "properties": {"str": {"type": "string"}},
+          "required": ["str"]
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "properties": {
-            "text": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "text"
-          ]
+          "properties": {"text": {"type": "string"}},
+          "required": ["text"]
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "properties": {
-            "null": {
-              "const": null
-            }
-          },
-          "required": [
-            "null"
-          ]
+          "properties": {"null": {"const": null}},
+          "required": ["null"]
         }
       ]
     },
     "value": {
       "oneOf": [
+        {"$ref": "#/definitions/scalar"},
         {
-          "$ref": "#/definitions/scalar"
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"map": {"$ref": "#/definitions/state"}},
+          "required": ["map"]
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "properties": {
-            "map": {
-              "type": "object",
-              "additionalProperties": {
-                "$ref": "#/definitions/value"
-              }
-            }
-          },
-          "required": [
-            "map"
-          ]
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "list": {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/value"
-              },
-              "minItems": 0
-            }
-          },
-          "required": [
-            "list"
-          ]
+          "properties": {"list": {"type": "array", "items": {"$ref": "#/definitions/value"}, "minItems": 0}},
+          "required": ["list"]
         }
       ]
     },
     "input": {
       "oneOf": [
+        {"$ref": "#/definitions/scalar"},
         {
-          "$ref": "#/definitions/scalar"
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"map": {"const": {}}},
+          "required": ["map"]
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "properties": {
-            "map": {
-              "const": {}
-            }
-          },
-          "required": [
-            "map"
-          ]
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "list": {
-              "const": []
-            }
-          },
-          "required": [
-            "list"
-          ]
+          "properties": {"list": {"const": []}},
+          "required": ["list"]
         }
       ]
     },
     "path": {
       "type": "array",
-      "items": {
-        "oneOf": [
-          {
-            "type": "string",
-            "minLength": 1
-          },
-          {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 2147483647
-          }
-        ]
-      },
+      "items": {"oneOf": [{"$ref": "#/definitions/text"}, {"$ref": "#/definitions/index"}]},
       "minItems": 1
     },
-    "heads": {
-      "type": "array",
-      "items": {
-        "type": "string",
-        "pattern": "^[0-9a-f]{64}$"
-      },
-      "minItems": 0,
-      "uniqueItems": true
-    },
+    "heads": {"type": "array", "items": {"$ref": "#/definitions/hash"}, "minItems": 0, "uniqueItems": true},
     "mutation": {
       "oneOf": [
         {
           "type": "array",
-          "items": [
-            {
-              "enum": [
-                "put",
-                "insert"
-              ]
-            },
-            {
-              "$ref": "#/definitions/path"
-            },
-            {
-              "$ref": "#/definitions/input"
-            }
-          ],
+          "items": [{"enum": ["put", "insert"]}, {"$ref": "#/definitions/path"}, {"$ref": "#/definitions/input"}],
           "minItems": 3,
           "maxItems": 3
         },
         {
           "type": "array",
-          "items": [
-            {
-              "const": "del"
-            },
-            {
-              "$ref": "#/definitions/path"
-            }
-          ],
+          "items": [{"const": "del"}, {"$ref": "#/definitions/path"}],
           "minItems": 2,
           "maxItems": 2
         },
         {
           "type": "array",
-          "items": [
-            {
-              "const": "inc"
-            },
-            {
-              "$ref": "#/definitions/path"
-            },
-            {
-              "type": "string",
-              "pattern": "^(0|-?[1-9][0-9]*)$"
-            }
-          ],
+          "items": [{"const": "inc"}, {"$ref": "#/definitions/path"}, {"$ref": "#/definitions/integer"}],
           "minItems": 3,
           "maxItems": 3
         },
         {
           "type": "array",
           "items": [
-            {
-              "const": "splice"
-            },
-            {
-              "$ref": "#/definitions/path"
-            },
-            {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 2147483647
-            },
-            {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 2147483647
-            },
-            {
-              "type": "string"
-            }
+            {"const": "splice"},
+            {"$ref": "#/definitions/path"},
+            {"$ref": "#/definitions/index"},
+            {"$ref": "#/definitions/index"},
+            {"type": "string"}
           ],
           "minItems": 5,
           "maxItems": 5
@@ -469,32 +200,13 @@
         {
           "type": "array",
           "items": [
-            {
-              "const": "mark"
-            },
-            {
-              "$ref": "#/definitions/path"
-            },
-            {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 2147483647
-            },
-            {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 2147483647
-            },
-            {
-              "type": "string",
-              "minLength": 1
-            },
-            {
-              "$ref": "#/definitions/scalar"
-            },
-            {
-              "$ref": "#/definitions/expand"
-            }
+            {"const": "mark"},
+            {"$ref": "#/definitions/path"},
+            {"$ref": "#/definitions/index"},
+            {"$ref": "#/definitions/index"},
+            {"$ref": "#/definitions/text"},
+            {"$ref": "#/definitions/scalar"},
+            {"$ref": "#/definitions/expand"}
           ],
           "minItems": 7,
           "maxItems": 7
@@ -502,29 +214,12 @@
         {
           "type": "array",
           "items": [
-            {
-              "const": "unmark"
-            },
-            {
-              "$ref": "#/definitions/path"
-            },
-            {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 2147483647
-            },
-            {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 2147483647
-            },
-            {
-              "type": "string",
-              "minLength": 1
-            },
-            {
-              "$ref": "#/definitions/expand"
-            }
+            {"const": "unmark"},
+            {"$ref": "#/definitions/path"},
+            {"$ref": "#/definitions/index"},
+            {"$ref": "#/definitions/index"},
+            {"$ref": "#/definitions/text"},
+            {"$ref": "#/definitions/expand"}
           ],
           "minItems": 6,
           "maxItems": 6
@@ -532,75 +227,34 @@
         {
           "type": "array",
           "items": [
-            {
-              "const": "splitBlock"
-            },
-            {
-              "$ref": "#/definitions/path"
-            },
-            {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 2147483647
-            },
-            {
-              "$ref": "#/definitions/block"
-            }
+            {"const": "splitBlock"},
+            {"$ref": "#/definitions/path"},
+            {"$ref": "#/definitions/index"},
+            {"$ref": "#/definitions/block"}
           ],
           "minItems": 4,
           "maxItems": 4
         },
         {
           "type": "array",
-          "items": [
-            {
-              "const": "joinBlock"
-            },
-            {
-              "$ref": "#/definitions/path"
-            },
-            {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 2147483647
-            }
-          ],
+          "items": [{"const": "joinBlock"}, {"$ref": "#/definitions/path"}, {"$ref": "#/definitions/index"}],
           "minItems": 3,
           "maxItems": 3
         },
         {
           "type": "array",
           "items": [
-            {
-              "const": "updateSpans"
-            },
-            {
-              "$ref": "#/definitions/path"
-            },
-            {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/span"
-              },
-              "minItems": 0
-            },
+            {"const": "updateSpans"},
+            {"$ref": "#/definitions/path"},
+            {"type": "array", "items": {"$ref": "#/definitions/span"}, "minItems": 0},
             {
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "default": {
-                  "$ref": "#/definitions/expand"
-                },
-                "marks": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "$ref": "#/definitions/expand"
-                  }
-                }
+                "default": {"$ref": "#/definitions/expand"},
+                "marks": {"type": "object", "additionalProperties": {"$ref": "#/definitions/expand"}}
               },
-              "required": [
-                "default"
-              ]
+              "required": ["default"]
             }
           ],
           "minItems": 4,
@@ -612,738 +266,247 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "state": {
-          "type": "object",
-          "additionalProperties": {
-            "$ref": "#/definitions/value"
-          }
-        },
-        "objects": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string",
-            "pattern": "^[1-9][0-9]*@([0-9a-f]{2})+$"
-          },
-          "propertyNames": {
-            "type": "string",
-            "pattern": "^/"
-          }
-        },
-        "conflicts": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "object",
-            "additionalProperties": {
-              "$ref": "#/definitions/value"
-            },
-            "propertyNames": {
-              "type": "string",
-              "pattern": "^[1-9][0-9]*@([0-9a-f]{2})+$"
-            },
-            "minProperties": 2
-          },
-          "propertyNames": {
-            "type": "string",
-            "pattern": "^/"
-          }
-        },
-        "conflictValues": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "array",
-            "items": {
-              "$ref": "#/definitions/value"
-            },
-            "minItems": 2
-          },
-          "propertyNames": {
-            "type": "string",
-            "pattern": "^/"
-          }
-        },
-        "heads": {
-          "$ref": "#/definitions/heads"
-        },
-        "graph": {
-          "type": "object",
-          "additionalProperties": {
-            "$ref": "#/definitions/heads"
-          },
-          "propertyNames": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          }
-        },
-        "marks": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "array",
-            "items": {
-              "$ref": "#/definitions/mark"
-            },
-            "minItems": 1
-          },
-          "propertyNames": {
-            "type": "string",
-            "pattern": "^/"
-          }
-        },
-        "spans": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "array",
-            "items": {
-              "$ref": "#/definitions/span"
-            },
-            "minItems": 1
-          },
-          "propertyNames": {
-            "type": "string",
-            "pattern": "^/"
-          }
-        },
+        "state": {"$ref": "#/definitions/state"},
+        "objects": {"$ref": "#/definitions/objects"},
+        "conflicts": {"$ref": "#/definitions/conflicts"},
+        "conflictValues": {"$ref": "#/definitions/conflictValues"},
+        "heads": {"$ref": "#/definitions/heads"},
+        "graph": {"$ref": "#/definitions/graph"},
+        "marks": {"$ref": "#/definitions/marks"},
+        "spans": {"$ref": "#/definitions/spans"},
         "actors": {
           "type": "object",
-          "additionalProperties": {
-            "$ref": "#/definitions/actor"
-          },
-          "propertyNames": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          }
+          "additionalProperties": {"$ref": "#/definitions/actor"},
+          "propertyNames": {"$ref": "#/definitions/hash"}
         }
       },
-      "required": [
-        "state",
-        "objects",
-        "conflicts",
-        "heads",
-        "graph",
-        "actors"
-      ]
+      "required": ["state", "objects", "conflicts", "heads", "graph", "actors"]
     },
     "expect": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "state": {
-          "type": "object",
-          "additionalProperties": {
-            "$ref": "#/definitions/value"
-          }
-        },
-        "objects": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string",
-            "pattern": "^[1-9][0-9]*@([0-9a-f]{2})+$"
-          },
-          "propertyNames": {
-            "type": "string",
-            "pattern": "^/"
-          }
-        },
-        "conflicts": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "object",
-            "additionalProperties": {
-              "$ref": "#/definitions/value"
-            },
-            "propertyNames": {
-              "type": "string",
-              "pattern": "^[1-9][0-9]*@([0-9a-f]{2})+$"
-            },
-            "minProperties": 2
-          },
-          "propertyNames": {
-            "type": "string",
-            "pattern": "^/"
-          }
-        },
-        "conflictValues": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "array",
-            "items": {
-              "$ref": "#/definitions/value"
-            },
-            "minItems": 2
-          },
-          "propertyNames": {
-            "type": "string",
-            "pattern": "^/"
-          }
-        },
-        "heads": {
-          "$ref": "#/definitions/heads"
-        },
-        "graph": {
-          "type": "object",
-          "additionalProperties": {
-            "$ref": "#/definitions/heads"
-          },
-          "propertyNames": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          }
-        },
-        "headCount": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 2147483647
-        },
-        "changeCount": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 2147483647
-        },
-        "marks": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "array",
-            "items": {
-              "$ref": "#/definitions/mark"
-            },
-            "minItems": 1
-          },
-          "propertyNames": {
-            "type": "string",
-            "pattern": "^/"
-          }
-        },
-        "spans": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "array",
-            "items": {
-              "$ref": "#/definitions/span"
-            },
-            "minItems": 1
-          },
-          "propertyNames": {
-            "type": "string",
-            "pattern": "^/"
-          }
-        }
+        "state": {"$ref": "#/definitions/state"},
+        "objects": {"$ref": "#/definitions/objects"},
+        "conflicts": {"$ref": "#/definitions/conflicts"},
+        "conflictValues": {"$ref": "#/definitions/conflictValues"},
+        "heads": {"$ref": "#/definitions/heads"},
+        "graph": {"$ref": "#/definitions/graph"},
+        "headCount": {"$ref": "#/definitions/index"},
+        "changeCount": {"$ref": "#/definitions/index"},
+        "marks": {"$ref": "#/definitions/marks"},
+        "spans": {"$ref": "#/definitions/spans"}
       },
       "required": [],
       "minProperties": 1
     },
-    "basis": {
-      "enum": [
-        "specified",
-        "invariant",
-        "reference"
-      ]
-    },
+    "basis": {"enum": ["specified", "invariant", "reference"]},
     "step": {
       "oneOf": [
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "create"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "actor": {
-              "$ref": "#/definitions/actor"
-            },
-            "side": {
-              "const": "reader"
-            }
+            "op": {"const": "create"},
+            "doc": {"$ref": "#/definitions/name"},
+            "actor": {"$ref": "#/definitions/actor"},
+            "side": {"const": "reader"}
           },
-          "required": [
-            "op",
-            "doc",
-            "actor"
-          ]
+          "required": ["op", "doc", "actor"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "fork"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "actor": {
-              "$ref": "#/definitions/actor"
-            },
-            "from": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            }
+            "op": {"const": "fork"},
+            "doc": {"$ref": "#/definitions/name"},
+            "actor": {"$ref": "#/definitions/actor"},
+            "from": {"$ref": "#/definitions/name"}
           },
-          "required": [
-            "op",
-            "doc",
-            "from",
-            "actor"
-          ]
+          "required": ["op", "doc", "from", "actor"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "merge"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "from": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            }
+            "op": {"const": "merge"},
+            "doc": {"$ref": "#/definitions/name"},
+            "from": {"$ref": "#/definitions/name"}
           },
-          "required": [
-            "op",
-            "doc",
-            "from"
-          ]
+          "required": ["op", "doc", "from"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "edit"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "do": {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/mutation"
-              },
-              "minItems": 1
-            }
+            "op": {"const": "edit"},
+            "doc": {"$ref": "#/definitions/name"},
+            "do": {"type": "array", "items": {"$ref": "#/definitions/mutation"}, "minItems": 1}
           },
-          "required": [
-            "op",
-            "doc",
-            "do"
-          ]
+          "required": ["op", "doc", "do"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "load"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "actor": {
-              "$ref": "#/definitions/actor"
-            },
-            "data": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            },
-            "side": {
-              "const": "reader"
-            }
+            "op": {"const": "load"},
+            "doc": {"$ref": "#/definitions/name"},
+            "actor": {"$ref": "#/definitions/actor"},
+            "data": {"$ref": "#/definitions/name"},
+            "side": {"const": "reader"}
           },
-          "required": [
-            "op",
-            "doc",
-            "actor",
-            "data"
-          ]
+          "required": ["op", "doc", "actor", "data"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "load"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "actor": {
-              "$ref": "#/definitions/actor"
-            },
-            "file": {
-              "$ref": "#/definitions/upstreamFile"
-            },
-            "sha256": {
-              "$ref": "#/definitions/sha256"
-            },
-            "side": {
-              "const": "reader"
-            }
+            "op": {"const": "load"},
+            "doc": {"$ref": "#/definitions/name"},
+            "actor": {"$ref": "#/definitions/actor"},
+            "file": {"$ref": "#/definitions/upstreamFile"},
+            "sha256": {"$ref": "#/definitions/sha256"},
+            "side": {"const": "reader"}
           },
-          "required": [
-            "op",
-            "doc",
-            "actor",
-            "file",
-            "sha256"
-          ]
+          "required": ["op", "doc", "actor", "file", "sha256"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "save"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "as": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            }
+            "op": {"const": "save"},
+            "doc": {"$ref": "#/definitions/name"},
+            "as": {"$ref": "#/definitions/name"}
           },
-          "required": [
-            "op",
-            "doc",
-            "as"
-          ]
+          "required": ["op", "doc", "as"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "changes"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "since": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            },
-            "as": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            },
-            "count": {
-              "type": "integer",
-              "minimum": 0
-            }
+            "op": {"const": "changes"},
+            "doc": {"$ref": "#/definitions/name"},
+            "since": {"$ref": "#/definitions/name"},
+            "as": {"$ref": "#/definitions/name"},
+            "count": {"type": "integer", "minimum": 0}
           },
-          "required": [
-            "op",
-            "doc",
-            "as"
-          ]
+          "required": ["op", "doc", "as"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "apply"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "data": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            },
-            "indices": {
-              "type": "array",
-              "items": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 2147483647
-              },
-              "minItems": 1
-            }
+            "op": {"const": "apply"},
+            "doc": {"$ref": "#/definitions/name"},
+            "data": {"$ref": "#/definitions/name"},
+            "indices": {"type": "array", "items": {"$ref": "#/definitions/index"}, "minItems": 1}
           },
-          "required": [
-            "op",
-            "doc",
-            "data"
-          ]
+          "required": ["op", "doc", "data"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "check"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "same": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            },
-            "at": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            },
-            "expect": {
-              "$ref": "#/definitions/expect"
-            },
-            "basis": {
-              "$ref": "#/definitions/basis"
-            },
-            "source": {
-              "type": "string",
-              "minLength": 1
-            },
-            "as": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            }
+            "op": {"const": "check"},
+            "doc": {"$ref": "#/definitions/name"},
+            "same": {"$ref": "#/definitions/name"},
+            "at": {"$ref": "#/definitions/name"},
+            "expect": {"$ref": "#/definitions/expect"},
+            "basis": {"$ref": "#/definitions/basis"},
+            "source": {"$ref": "#/definitions/text"},
+            "as": {"$ref": "#/definitions/name"}
           },
-          "required": [
-            "op",
-            "doc",
-            "as"
-          ]
+          "required": ["op", "doc", "as"]
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "op",
-            "actor",
-            "doc",
-            "hex"
-          ],
+          "required": ["op", "actor", "doc", "hex"],
           "properties": {
-            "op": {
-              "const": "rejectLoad"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "actor": {
-              "$ref": "#/definitions/actor"
-            },
-            "hex": {
-              "$ref": "#/definitions/hex"
-            }
+            "op": {"const": "rejectLoad"},
+            "doc": {"$ref": "#/definitions/name"},
+            "actor": {"$ref": "#/definitions/actor"},
+            "hex": {"$ref": "#/definitions/hex"}
           }
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "op",
-            "actor",
-            "doc",
-            "file",
-            "sha256"
-          ],
+          "required": ["op", "actor", "doc", "file", "sha256"],
           "properties": {
-            "op": {
-              "const": "rejectLoad"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "actor": {
-              "$ref": "#/definitions/actor"
-            },
-            "file": {
-              "$ref": "#/definitions/upstreamFile"
-            },
-            "sha256": {
-              "$ref": "#/definitions/sha256"
-            }
+            "op": {"const": "rejectLoad"},
+            "doc": {"$ref": "#/definitions/name"},
+            "actor": {"$ref": "#/definitions/actor"},
+            "file": {"$ref": "#/definitions/upstreamFile"},
+            "sha256": {"$ref": "#/definitions/sha256"}
           }
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "cursor"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "path": {
-              "$ref": "#/definitions/path"
-            },
-            "index": {
-              "$ref": "#/definitions/cursorIndex"
-            },
-            "move": {
-              "$ref": "#/definitions/cursorMove"
-            },
-            "at": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            },
-            "as": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            }
+            "op": {"const": "cursor"},
+            "doc": {"$ref": "#/definitions/name"},
+            "path": {"$ref": "#/definitions/path"},
+            "index": {"$ref": "#/definitions/cursorIndex"},
+            "move": {"$ref": "#/definitions/cursorMove"},
+            "at": {"$ref": "#/definitions/name"},
+            "as": {"$ref": "#/definitions/name"}
           },
-          "required": [
-            "op",
-            "doc",
-            "path",
-            "index",
-            "as"
-          ]
+          "required": ["op", "doc", "path", "index", "as"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "elements"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "path": {
-              "$ref": "#/definitions/path"
-            },
-            "at": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            },
-            "same": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            },
-            "expect": {
-              "$ref": "#/definitions/operationIds"
-            },
-            "basis": {
-              "$ref": "#/definitions/basis"
-            },
-            "source": {
-              "type": "string",
-              "minLength": 1
-            },
-            "as": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            }
+            "op": {"const": "elements"},
+            "doc": {"$ref": "#/definitions/name"},
+            "path": {"$ref": "#/definitions/path"},
+            "at": {"$ref": "#/definitions/name"},
+            "same": {"$ref": "#/definitions/name"},
+            "expect": {"$ref": "#/definitions/operationIds"},
+            "basis": {"$ref": "#/definitions/basis"},
+            "source": {"$ref": "#/definitions/text"},
+            "as": {"$ref": "#/definitions/name"}
           },
-          "required": [
-            "op",
-            "doc",
-            "path",
-            "as"
-          ]
+          "required": ["op", "doc", "path", "as"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "position"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "path": {
-              "$ref": "#/definitions/path"
-            },
-            "cursor": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            },
-            "at": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            },
-            "expect": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 2147483647
-            },
-            "basis": {
-              "$ref": "#/definitions/basis"
-            },
-            "source": {
-              "type": "string",
-              "minLength": 1
-            },
-            "as": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            }
+            "op": {"const": "position"},
+            "doc": {"$ref": "#/definitions/name"},
+            "path": {"$ref": "#/definitions/path"},
+            "cursor": {"$ref": "#/definitions/name"},
+            "at": {"$ref": "#/definitions/name"},
+            "expect": {"$ref": "#/definitions/index"},
+            "basis": {"$ref": "#/definitions/basis"},
+            "source": {"$ref": "#/definitions/text"},
+            "as": {"$ref": "#/definitions/name"}
           },
-          "required": [
-            "op",
-            "doc",
-            "path",
-            "cursor",
-            "expect",
-            "as"
-          ]
+          "required": ["op", "doc", "path", "cursor", "expect", "as"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "position"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "path": {
-              "$ref": "#/definitions/path"
-            },
+            "op": {"const": "position"},
+            "doc": {"$ref": "#/definitions/name"},
+            "path": {"$ref": "#/definitions/path"},
             "element": {
               "type": "array",
-              "items": [
-                {
-                  "type": "string",
-                  "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-                },
-                {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 2147483647
-                }
-              ],
+              "items": [{"$ref": "#/definitions/name"}, {"$ref": "#/definitions/index"}],
               "minItems": 2,
               "additionalItems": false
             },
-            "at": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            },
-            "expect": {
-              "$ref": "#/definitions/position"
-            },
-            "basis": {
-              "$ref": "#/definitions/basis"
-            },
-            "source": {
-              "type": "string",
-              "minLength": 1
-            },
-            "as": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            }
+            "at": {"$ref": "#/definitions/name"},
+            "expect": {"$ref": "#/definitions/position"},
+            "basis": {"$ref": "#/definitions/basis"},
+            "source": {"$ref": "#/definitions/text"},
+            "as": {"$ref": "#/definitions/name"}
           },
-          "required": [
-            "op",
-            "doc",
-            "path",
-            "element",
-            "expect",
-            "as"
-          ]
+          "required": ["op", "doc", "path", "element", "expect", "as"]
         }
       ]
     },
@@ -1353,316 +516,143 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "create"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "actor": {
-              "$ref": "#/definitions/actor"
-            }
+            "op": {"const": "create"},
+            "doc": {"$ref": "#/definitions/name"},
+            "actor": {"$ref": "#/definitions/actor"}
           },
-          "required": [
-            "op",
-            "doc",
-            "actor"
-          ]
+          "required": ["op", "doc", "actor"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "fork"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "actor": {
-              "$ref": "#/definitions/actor"
-            },
-            "from": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            }
+            "op": {"const": "fork"},
+            "doc": {"$ref": "#/definitions/name"},
+            "actor": {"$ref": "#/definitions/actor"},
+            "from": {"$ref": "#/definitions/name"}
           },
-          "required": [
-            "op",
-            "doc",
-            "from",
-            "actor"
-          ]
+          "required": ["op", "doc", "from", "actor"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "merge"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "from": {
-              "type": "string",
-              "pattern": "^[a-zA-Z][a-zA-Z0-9._-]*$"
-            }
+            "op": {"const": "merge"},
+            "doc": {"$ref": "#/definitions/name"},
+            "from": {"$ref": "#/definitions/name"}
           },
-          "required": [
-            "op",
-            "doc",
-            "from"
-          ]
+          "required": ["op", "doc", "from"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "edit"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "do": {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/mutation"
-              },
-              "minItems": 1
-            }
+            "op": {"const": "edit"},
+            "doc": {"$ref": "#/definitions/name"},
+            "do": {"type": "array", "items": {"$ref": "#/definitions/mutation"}, "minItems": 1}
           },
-          "required": [
-            "op",
-            "doc",
-            "do"
-          ]
+          "required": ["op", "doc", "do"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"op": {"enum": ["hello", "reset"]}},
+          "required": ["op"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "enum": [
-                "hello",
-                "reset"
-              ]
-            }
+            "op": {"const": "load"},
+            "doc": {"$ref": "#/definitions/name"},
+            "actor": {"$ref": "#/definitions/actor"},
+            "data": {"$ref": "#/definitions/hex"}
           },
-          "required": [
-            "op"
-          ]
+          "required": ["op", "doc", "actor", "data"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"op": {"const": "save"}, "doc": {"$ref": "#/definitions/name"}},
+          "required": ["op", "doc"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "load"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "actor": {
-              "$ref": "#/definitions/actor"
-            },
-            "data": {
-              "$ref": "#/definitions/hex"
-            }
+            "op": {"const": "changes"},
+            "doc": {"$ref": "#/definitions/name"},
+            "since": {"$ref": "#/definitions/heads"}
           },
-          "required": [
-            "op",
-            "doc",
-            "actor",
-            "data"
-          ]
+          "required": ["op", "doc", "since"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "save"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            }
+            "op": {"const": "apply"},
+            "doc": {"$ref": "#/definitions/name"},
+            "data": {"type": "array", "items": {"$ref": "#/definitions/hex"}, "minItems": 0}
           },
-          "required": [
-            "op",
-            "doc"
-          ]
+          "required": ["op", "doc", "data"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "changes"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "since": {
-              "$ref": "#/definitions/heads"
-            }
+            "op": {"const": "inspect"},
+            "doc": {"$ref": "#/definitions/name"},
+            "at": {"$ref": "#/definitions/heads"}
           },
-          "required": [
-            "op",
-            "doc",
-            "since"
-          ]
+          "required": ["op", "doc"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "apply"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "data": {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/hex"
-              },
-              "minItems": 0
-            }
+            "op": {"const": "cursor"},
+            "doc": {"$ref": "#/definitions/name"},
+            "path": {"$ref": "#/definitions/path"},
+            "index": {"$ref": "#/definitions/cursorIndex"},
+            "move": {"$ref": "#/definitions/cursorMove"},
+            "at": {"$ref": "#/definitions/heads"}
           },
-          "required": [
-            "op",
-            "doc",
-            "data"
-          ]
+          "required": ["op", "doc", "path", "index"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "inspect"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "at": {
-              "$ref": "#/definitions/heads"
-            }
+            "op": {"const": "elements"},
+            "doc": {"$ref": "#/definitions/name"},
+            "path": {"$ref": "#/definitions/path"},
+            "at": {"$ref": "#/definitions/heads"}
           },
-          "required": [
-            "op",
-            "doc"
-          ]
+          "required": ["op", "doc", "path"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "cursor"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "path": {
-              "$ref": "#/definitions/path"
-            },
-            "index": {
-              "$ref": "#/definitions/cursorIndex"
-            },
-            "move": {
-              "$ref": "#/definitions/cursorMove"
-            },
-            "at": {
-              "$ref": "#/definitions/heads"
-            }
+            "op": {"const": "position"},
+            "doc": {"$ref": "#/definitions/name"},
+            "path": {"$ref": "#/definitions/path"},
+            "cursor": {"$ref": "#/definitions/cursor"},
+            "at": {"$ref": "#/definitions/heads"}
           },
-          "required": [
-            "op",
-            "doc",
-            "path",
-            "index"
-          ]
+          "required": ["op", "doc", "path", "cursor"]
         },
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "op": {
-              "const": "elements"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "path": {
-              "$ref": "#/definitions/path"
-            },
-            "at": {
-              "$ref": "#/definitions/heads"
-            }
+            "op": {"const": "position"},
+            "doc": {"$ref": "#/definitions/name"},
+            "path": {"$ref": "#/definitions/path"},
+            "element": {"$ref": "#/definitions/operationId"},
+            "at": {"$ref": "#/definitions/heads"}
           },
-          "required": [
-            "op",
-            "doc",
-            "path"
-          ]
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "op": {
-              "const": "position"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "path": {
-              "$ref": "#/definitions/path"
-            },
-            "cursor": {
-              "$ref": "#/definitions/cursor"
-            },
-            "at": {
-              "$ref": "#/definitions/heads"
-            }
-          },
-          "required": [
-            "op",
-            "doc",
-            "path",
-            "cursor"
-          ]
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "op": {
-              "const": "position"
-            },
-            "doc": {
-              "$ref": "#/definitions/name"
-            },
-            "path": {
-              "$ref": "#/definitions/path"
-            },
-            "element": {
-              "$ref": "#/definitions/operationId"
-            },
-            "at": {
-              "$ref": "#/definitions/heads"
-            }
-          },
-          "required": [
-            "op",
-            "doc",
-            "path",
-            "element"
-          ]
+          "required": ["op", "doc", "path", "element"]
         }
       ]
     },
@@ -1670,43 +660,19 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "version": {
-          "type": "string",
-          "minLength": 1
-        },
-        "protocol": {
-          "const": 2
-        },
-        "capabilities": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9-]*@[1-9][0-9]*$"
-          },
-          "minItems": 0,
-          "uniqueItems": true
-        }
+        "version": {"$ref": "#/definitions/text"},
+        "protocol": {"const": 2},
+        "capabilities": {"type": "array", "items": {"$ref": "#/definitions/capability"}, "minItems": 0, "uniqueItems": true}
       },
-      "required": [
-        "version",
-        "protocol",
-        "capabilities"
-      ]
+      "required": ["version", "protocol", "capabilities"]
     },
     "reply": {
       "oneOf": [
         {
           "type": "object",
           "additionalProperties": false,
-          "properties": {
-            "error": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "required": [
-            "error"
-          ]
+          "properties": {"error": {"$ref": "#/definitions/text"}},
+          "required": ["error"]
         },
         {
           "type": "object",
@@ -1714,90 +680,39 @@
           "properties": {
             "ok": {
               "anyOf": [
-                {
-                  "const": null
-                },
-                {
-                  "$ref": "#/definitions/hello"
-                },
-                {
-                  "$ref": "#/definitions/observation"
-                },
-                {
-                  "$ref": "#/definitions/hex"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/definitions/hex"
-                  },
-                  "minItems": 0
-                },
-                {
-                  "$ref": "#/definitions/cursor"
-                },
-                {
-                  "$ref": "#/definitions/position"
-                },
-                {
-                  "$ref": "#/definitions/operationIds"
-                }
+                {"const": null},
+                {"$ref": "#/definitions/hello"},
+                {"$ref": "#/definitions/observation"},
+                {"$ref": "#/definitions/hex"},
+                {"type": "array", "items": {"$ref": "#/definitions/hex"}, "minItems": 0},
+                {"$ref": "#/definitions/cursor"},
+                {"$ref": "#/definitions/position"},
+                {"$ref": "#/definitions/operationIds"}
               ]
             }
           },
-          "required": [
-            "ok"
-          ]
+          "required": ["ok"]
         }
       ]
     },
-    "expand": {
-      "enum": [
-        "before",
-        "after",
-        "both",
-        "none"
-      ]
-    },
-    "block": {
-      "type": "object",
-      "additionalProperties": {
-        "$ref": "#/definitions/value"
-      }
-    },
+    "expand": {"enum": ["before", "after", "both", "none"]},
+    "block": {"type": "object", "additionalProperties": {"$ref": "#/definitions/value"}},
     "span": {
       "oneOf": [
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "text": {
-              "type": "string",
-              "minLength": 1
-            },
-            "marks": {
-              "type": "object",
-              "additionalProperties": {
-                "$ref": "#/definitions/scalar"
-              },
-              "minProperties": 1
-            }
+            "text": {"$ref": "#/definitions/text"},
+            "marks": {"type": "object", "additionalProperties": {"$ref": "#/definitions/scalar"}, "minProperties": 1}
           },
-          "required": [
-            "text"
-          ]
+          "required": ["text"]
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "properties": {
-            "block": {
-              "$ref": "#/definitions/block"
-            }
-          },
-          "required": [
-            "block"
-          ]
+          "properties": {"block": {"$ref": "#/definitions/block"}},
+          "required": ["block"]
         }
       ]
     },
@@ -1805,76 +720,61 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "name": {
-          "type": "string",
-          "minLength": 1
-        },
-        "start": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 2147483647
-        },
-        "end": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 2147483647
-        },
-        "value": {
-          "$ref": "#/definitions/scalar"
-        }
+        "name": {"$ref": "#/definitions/text"},
+        "start": {"$ref": "#/definitions/index"},
+        "end": {"$ref": "#/definitions/index"},
+        "value": {"$ref": "#/definitions/scalar"}
       },
-      "required": [
-        "name",
-        "start",
-        "end",
-        "value"
-      ]
+      "required": ["name", "start", "end", "value"]
     },
-    "operationId": {
-      "type": "string",
-      "pattern": "^[1-9][0-9]*@([0-9a-f]{2})+$"
+    "operationId": {"type": "string", "pattern": "^[1-9][0-9]*@([0-9a-f]{2})+$"},
+    "operationIds": {"type": "array", "items": {"$ref": "#/definitions/operationId"}, "minItems": 0, "uniqueItems": true},
+    "cursorIndex": {"oneOf": [{"$ref": "#/definitions/index"}, {"const": "end"}]},
+    "cursorMove": {"enum": ["before", "after"]},
+    "cursor": {"type": "string", "minLength": 1},
+    "position": {"oneOf": [{"$ref": "#/definitions/index"}, {"const": null}]},
+    "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]*@[1-9][0-9]*$"},
+    "text": {"type": "string", "minLength": 1},
+    "index": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+    "integer": {"type": "string", "pattern": "^(0|-?[1-9][0-9]*)$"},
+    "hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "pointer": {"type": "string", "pattern": "^/"},
+    "issueUrl": {"type": "string", "pattern": "^https://"},
+    "state": {"type": "object", "additionalProperties": {"$ref": "#/definitions/value"}},
+    "objects": {
+      "type": "object",
+      "additionalProperties": {"$ref": "#/definitions/operationId"},
+      "propertyNames": {"$ref": "#/definitions/pointer"}
     },
-    "operationIds": {
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/operationId"
+    "conflicts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {"$ref": "#/definitions/value"},
+        "propertyNames": {"$ref": "#/definitions/operationId"},
+        "minProperties": 2
       },
-      "minItems": 0,
-      "uniqueItems": true
+      "propertyNames": {"$ref": "#/definitions/pointer"}
     },
-    "cursorIndex": {
-      "oneOf": [
-        {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 2147483647
-        },
-        {
-          "const": "end"
-        }
-      ]
+    "conflictValues": {
+      "type": "object",
+      "additionalProperties": {"type": "array", "items": {"$ref": "#/definitions/value"}, "minItems": 2},
+      "propertyNames": {"$ref": "#/definitions/pointer"}
     },
-    "cursorMove": {
-      "enum": [
-        "before",
-        "after"
-      ]
+    "graph": {
+      "type": "object",
+      "additionalProperties": {"$ref": "#/definitions/heads"},
+      "propertyNames": {"$ref": "#/definitions/hash"}
     },
-    "cursor": {
-      "type": "string",
-      "minLength": 1
+    "marks": {
+      "type": "object",
+      "additionalProperties": {"type": "array", "items": {"$ref": "#/definitions/mark"}, "minItems": 1},
+      "propertyNames": {"$ref": "#/definitions/pointer"}
     },
-    "position": {
-      "oneOf": [
-        {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 2147483647
-        },
-        {
-          "const": null
-        }
-      ]
+    "spans": {
+      "type": "object",
+      "additionalProperties": {"type": "array", "items": {"$ref": "#/definitions/span"}, "minItems": 1},
+      "propertyNames": {"$ref": "#/definitions/pointer"}
     }
   }
 }

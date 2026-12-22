@@ -5,7 +5,6 @@
   "description": "Delete the last character, which a cursor that moves backward is on. It resolves to the character before, now and at the heads just after the deletion.",
   "basis": "specified",
   "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs#L4858",
-  "requires": ["core@1", "text@1", "history@1", "cursors@1", "cursor-before@1"],
   "xfail": {
     "rust-0.12.0": {"step": 8, "reject": "is invalid", "reason": "Fixed in core 0.13.0. Earlier, a cursor on a deleted last character could not be resolved at past heads."},
     "javascript-3.5.0": {"step": 8, "reject": "is invalid", "reason": "Fixed in core 0.13.0. Earlier, a cursor on a deleted last character could not be resolved at past heads."}

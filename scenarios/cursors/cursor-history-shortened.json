@@ -5,7 +5,6 @@
   "description": "Make a cursor from a past version that was longer than the current text. It stays on its character, not at the end.",
   "basis": "invariant",
   "source": "Original automerge-evals scenario, v1",
-  "requires": ["core@1", "text@1", "history@1", "cursors@1"],
   "xfail": {
     "swift": {"path": "then", "reason": "Compares the position with the current length, so a position past it makes a cursor at the end."},
     "swift-fork": null

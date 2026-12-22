@@ -5,10 +5,6 @@
   "category": "regressions",
   "basis": "reference",
   "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs repeated_map_assignment_which_resolves_conflict_not_ignored",
-  "requires": [
-    "core@1",
-    "conflicts@1"
-  ],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "123"}]]},

@@ -5,7 +5,6 @@
   "description": "A past version shows the formatting it had, not later formatting.",
   "basis": "invariant",
   "source": "automerge rust/automerge-0.13.0, rust/automerge/tests/block_tests.rs, marks_on_spans_respect_heads",
-  "requires": ["core@1", "text@1", "marks@1", "history@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "hello world"}]]},

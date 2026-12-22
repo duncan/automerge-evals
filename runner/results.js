@@ -6,11 +6,10 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { relative, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { parseArgs, promisify } from "node:util"
-import { root, read } from "./schema.js"
+import { labelOf, root, read } from "./schema.js"
 
 const START = "<!-- results:start -->"
 const END = "<!-- results:end -->"
-const labels = { rust: "Rust", javascript: "JavaScript", swift: "Swift" }
 const link = (url) => "[" + url.replace(/^https:\/\/github\.com\/(.+)\/issues\/(\d+)$/, "$1#$2") + "](" + url + ")"
 
 export function render(manifest, [behavior, interop, fixtures], { failures } = {}) {
@@ -40,7 +39,7 @@ export function render(manifest, [behavior, interop, fixtures], { failures } = {
   for (const name of names)
     lines.push(
       "| " +
-        [labels[family(name)] ?? family(name), builds[name].version]
+        [labelOf(manifest, family(name)), builds[name].version]
           .concat([behavior, interop, fixtures].map((results) => cell(results, name)))
           .join(" | ") +
         " |",
@@ -51,7 +50,7 @@ export function render(manifest, [behavior, interop, fixtures], { failures } = {
   for (const r of [...behavior, ...interop, ...fixtures]) {
     if (r.status === "passed" || r.status === "unsupported") continue
     if (r.status !== "expected-failure") {
-      if (!failures) throw Error("cannot publish " + r.status + ": " + r.reproduce)
+      if (!failures) throw Error("cannot publish " + r.status + ": " + r.reproduce + "\n" + (r.reason ?? r.error ?? ""))
       if (r.status === "skipped") continue
       // Differences, rejections and crashes set error. Only an unexpected pass sets reason.
       const detail = (r.reason ?? r.error ?? "").replaceAll("<", "&lt;").replaceAll(/\s+/g, " ")
@@ -77,16 +76,17 @@ export function replaceTable(text, table) {
   return before + START + "\n" + table + "\n" + END + after
 }
 
+export function requirePlatform(builds) {
+  const missing = Object.keys(builds).filter((k) => builds[k].platforms?.includes(process.platform) === false)
+  if (missing.length) throw Error("results need every adapter; " + missing + " cannot run here")
+}
+
 async function main() {
   const { values: o } = parseArgs({ options: { check: { type: "boolean" }, manifest: { type: "string" } } })
   if (o.check && o.manifest) throw Error("--check compares only the pinned builds")
   const file = o.manifest ? resolve(o.manifest) : root + "versions.json"
   const manifest = read(file)
-  const missing = Object.entries({ ...manifest.adapters, ...manifest.builds }).filter(
-    ([, a]) => a.platforms && !a.platforms.includes(process.platform),
-  )
-  if (missing.length)
-    throw Error("results need every adapter; " + missing.map(([k]) => k) + " cannot run here")
+  requirePlatform({ ...manifest.adapters, ...manifest.builds })
   // Keep reproduction commands portable when the manifest is in this repository.
   const local = relative(root, file)
   const selected = o.manifest ? ["--manifest", local.startsWith("..") ? file : local] : []

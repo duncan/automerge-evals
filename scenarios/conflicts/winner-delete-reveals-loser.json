@@ -5,13 +5,7 @@
   "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/batch_transitions/objects.rs exposed_object_includes_simultaneous_nested_updates_once",
   "description": "Establish a conflicting map where one branch is hidden, then delete the winner on a branch that only saw the winner while the hidden branch receives nested edits; the hidden map is promoted once across delivery orders.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "counter@1",
-    "changes@1",
-    "conflicts@1",
-    "queue@1"
-  ],
+  "requires": ["queue@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "fork", "doc": "b", "from": "a", "actor": "bb"},

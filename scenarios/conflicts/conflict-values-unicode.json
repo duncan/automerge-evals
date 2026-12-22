@@ -5,10 +5,6 @@
   "source": "Original automerge-evals scenario, v1 (Unicode no-normalization contract for conflict-values@1)",
   "description": "Concurrent NFC and NFD string assignments remain two distinct conflict values without Unicode normalization.",
   "basis": "specified",
-  "requires": [
-    "core@1",
-    "conflict-values@1"
-  ],
   "xfail": {
     "swift": {
       "path": "end/conflictValues/~1x",

@@ -5,13 +5,6 @@
   "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/interop/README.md",
   "description": "Load the upstream interop exemplar including maximum uint64, binary64, negative timestamp and emoji, then edit and reload.",
   "basis": "reference",
-  "requires": [
-    "core@1",
-    "text@1",
-    "counter@1",
-    "numeric64@1",
-    "binary@1"
-  ],
   "steps": [
     {"op": "load", "doc": "a", "actor": "aa", "file": "exemplar", "sha256": "ad8eb77764a554574bdb751f5fb66235916e1169358a41f254eb3b277963fddb"},
     {"op": "check", "doc": "a", "as": "loaded", "expect": {"state": {"bool": {"bool": true}, "bytes": {"bytes": "856f4a83"}, "counter": {"counter": "5"}, "fp": {"f64": "400921fb567806cd"}, "int": {"int": "-4"}, "location": {"str": "https://automerge.org/"}, "notes": {"text": "🇬🇧👨‍👨‍👧‍👦😀"}, "timestamp": {"time": "-905182979000"}, "title": {"str": "Hello 🇬🇧👨‍👨‍👧‍👦😀"}, "uint": {"uint": "18446744073709551615"}}, "objects": {"/notes": "2@4cd4253650bc4454ad8aa023db3e10f2"}, "heads": ["3df6f946d47c57c7fa84fccc3f72c2301c94d6c7d3a79bb6267c315b3d2d364c"]}},

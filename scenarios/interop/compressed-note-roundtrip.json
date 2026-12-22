@@ -5,14 +5,6 @@
   "source": "Original automerge-evals scenario, v1 (realistic >256-byte Markdown note exercising compressed document chunks and large change exchange)",
   "description": "A multi-paragraph Markdown note exceeding Automerge's 256-byte deflate threshold round-trips across processes via compressed document save/load and change export (compressed by bindings that compress changes >256 bytes, raw otherwise), accepts another large edit returned by both save and change suffix, and preserves history.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "text@1",
-    "list@1",
-    "binary@1",
-    "changes@1",
-    "history@1"
-  ],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["title"], {"text": "Architecture Notes 💡"}], ["put", ["body"], {"text": "# Overview\n\nThis note intentionally exceeds the 256-byte deflate compression threshold so every change chunk and document chunk exercises real compression and decompression across implementations.\n\n## Checklist\n\n- [ ] Verify lossless Unicode scalar indexing with emoji 👩‍💻 and flags 🇬🇧.\n- [ ] Confirm offline edits merge deterministically across devices.\n- [ ] Ensure historical reads match the initial revision after subsequent compressed writes.\n"}], ["put", ["tags"], {"list": []}], ["insert", ["tags", 0], {"str": "notes"}], ["insert", ["tags", 1], {"str": "sync"}], ["put", ["meta"], {"map": {}}], ["put", ["meta", "pinned"], {"bool": true}], ["put", ["meta", "updated"], {"time": "1735689600000"}]]},

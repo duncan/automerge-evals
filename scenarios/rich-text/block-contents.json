@@ -5,7 +5,6 @@
   "description": "Block markers keep nested parents and attributes through save, load and a further edit.",
   "basis": "invariant",
   "source": "Original automerge-evals scenario, v1",
-  "requires": ["core@1", "text@1", "list@1", "binary@1", "spans@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "Title"}]]},

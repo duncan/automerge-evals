@@ -5,7 +5,6 @@
   "description": "Removing bold from the middle of a bold phrase, counted in Unicode scalars, leaves it on both sides.",
   "basis": "specified",
   "source": "docs/protocol.md — scalar-index mark contract",
-  "requires": ["core@1", "text@1", "marks@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "one 👩‍💻 two"}]]},

@@ -213,15 +213,18 @@ class Cursor {
   }
 }
 
+const repeat = (n, value) => {
+  if (n > 1e6) throw Error("run is too long")
+  return Array(n).fill(value)
+}
 function decodeRle(bytes, report, read) {
   const c = new Cursor(bytes, report)
   const out = []
   while (!c.done) {
     const n = Number(c.leb(true))
-    if (Math.abs(n) > 1e6) throw Error("run is too long")
-    if (n > 0) out.push(...Array(n).fill(read(c)))
+    if (n > 0) out.push(...repeat(n, read(c)))
     else if (n < 0) for (let i = 0; i < -n; i++) out.push(read(c))
-    else out.push(...Array(c.uleb()).fill(null))
+    else out.push(...repeat(c.uleb(), null))
   }
   return out
 }
@@ -233,7 +236,7 @@ function decodeColumn(type, bytes, report) {
   if (type === 4) {
     const c = new Cursor(bytes, report)
     const out = []
-    for (let v = false; !c.done; v = !v) out.push(...Array(c.uleb()).fill(v))
+    for (let v = false; !c.done; v = !v) out.push(...repeat(c.uleb(), v))
     return out
   }
   if (type === 5) return decodeRle(bytes, report, (c) => c.sized().toString("hex"))
@@ -246,11 +249,13 @@ function readColumnMetadata(c) {
 // Decode columns and check the rules they share. Returns a function that reads a column by its number.
 function readColumns(c, metadata, report, { compressible }) {
   const columns = new Map()
+  const seen = new Set()
   let last = -1
   for (const { spec, length } of metadata) {
     let data = c.take(length)
     const plain = spec & ~DEFLATE
-    if (plain === last) report("column-unique")
+    if (seen.has(plain)) report("column-unique")
+    seen.add(plain)
     if (plain < last) report("column-order")
     last = Math.max(last, plain)
     if (spec & DEFLATE) {

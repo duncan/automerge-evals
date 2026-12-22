@@ -5,7 +5,6 @@
   "description": "Count positions in Unicode scalars around emoji and combining accents, also when a cursor is between the scalars of one character.",
   "basis": "invariant",
   "source": "Original automerge-evals scenario, v1",
-  "requires": ["core@1", "text@1", "cursors@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "👩‍💻 é 🇬🇧!"}]]},

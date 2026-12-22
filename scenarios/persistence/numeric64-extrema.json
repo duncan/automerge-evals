@@ -5,12 +5,6 @@
   "source": "Original automerge-evals scenario, v1 (IEEE 754 binary64 special values and wide Int64 timestamps)",
   "description": "IEEE 754 infinities, smallest positive subnormal, maximum finite binary64, maximum int64 and timestamps outside the JS Date range survive persistence.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "numeric64@1",
-    "binary@1",
-    "changes@1"
-  ],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["posInf"], {"f64": "7ff0000000000000"}], ["put", ["negInf"], {"f64": "fff0000000000000"}], ["put", ["subnormal"], {"f64": "0000000000000001"}], ["put", ["maxF64"], {"f64": "7fefffffffffffff"}], ["put", ["maxInt"], {"int": "9223372036854775807"}], ["put", ["wideTime"], {"time": "9000000000000000"}]]},

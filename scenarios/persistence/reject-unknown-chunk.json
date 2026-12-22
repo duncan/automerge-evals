@@ -5,7 +5,6 @@
   "category": "persistence",
   "source": "automerge 0.13.0 and @automerge/automerge 3.6.0 load behavior. Header checksum is the first four SHA-256 bytes of ff00.",
   "basis": "reference",
-  "requires": ["core@1", "binary@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["x"], {"bool": true}]]},

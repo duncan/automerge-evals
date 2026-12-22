@@ -5,7 +5,6 @@
   "description": "Hold a cursor while someone else types before it, replaces its character and deletes around it. After the merge, both replicas resolve it to the same place.",
   "basis": "invariant",
   "source": "Original automerge-evals scenario, v1",
-  "requires": ["core@1", "text@1", "cursors@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "buy milk today"}]]},

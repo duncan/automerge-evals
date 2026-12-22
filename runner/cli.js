@@ -1,6 +1,6 @@
 import { parseArgs, isDeepStrictEqual } from "node:util"
 import { readdirSync, writeFileSync, mkdirSync } from "node:fs"
-import { root, read, validateScenario } from "./schema.js"
+import { root, read, compact, validateScenario } from "./schema.js"
 import { Adapter } from "./adapter.js"
 import { evaluate, evaluateWithOracle } from "./evaluate.js"
 import {
@@ -9,6 +9,8 @@ import {
   evaluateFixture,
   evaluateFixtureWithOracle,
   verifyUpstreamManifest,
+  checkReference,
+  writeReference,
 } from "./fixtures.js"
 import { shrinkScenario } from "./shrink.js"
 import { generate, PROFILES } from "../generators/random.js"
@@ -16,8 +18,8 @@ import { generate, PROFILES } from "../generators/random.js"
 const str = { type: "string" },
   bool = { type: "boolean" }
 const help = `automerge-eval list | validate | run | interop | replay FILE
-               generate --seed 42 --count 10 [--profile default|core|seq|history|rich|marks|spans|graphemes|cursors|elements] [--out DIR] [--disjoint]
-               shrink FILE [--adapter NAME | --pair WRITER,READER] [--oracle NAME] [--out FILE]
+               generate --seed 42 --count 10 [--profile rich|core|seq|history|marks|spans|graphemes|cursors|elements] [--out DIR] [--disjoint]
+               shrink FILE [--adapter NAME | --pair WRITER,READER] [--oracle NAME] [--out FILE] [--timeout SECONDS]
                fixtures generate|verify|run
                compare BEFORE.json AFTER.json
 Options: --adapter NAME | --all (default) | --versions (also older builds), --pair WRITER,READER,
@@ -78,12 +80,15 @@ async function main() {
       disjoint: bool,
       out: str,
       manifest: str,
+      timeout: str,
       help: bool,
     },
   })
   if (!cmd || o.help) return console.log(help)
   if (o.disjoint && cmd !== "generate") throw Error("--disjoint requires generate")
   if (o.profile && cmd !== "generate") throw Error("--profile requires generate")
+  if (o.timeout && cmd !== "shrink") throw Error("--timeout requires shrink")
+  if (o.timeout && !(Number(o.timeout) > 0)) throw Error("expected positive --timeout")
   if (
     o.oracle &&
     !(
@@ -114,11 +119,11 @@ async function main() {
   if (!Object.keys(manifest.adapters).length) throw Error("manifest must declare adapters")
   if ([o.pair, o.adapter, o.all, o.versions].filter(Boolean).length > 1)
     throw Error("choose just one of --pair, --all, --versions and --adapter")
-  const files = new Map()
+  const ids = new Set()
   function load(path) {
     const scenario = validateScenario(read(path))
-    if (files.has(scenario.id)) throw Error("duplicate ID " + scenario.id)
-    files.set(scenario.id, path)
+    if (ids.has(scenario.id)) throw Error("duplicate ID " + scenario.id)
+    ids.add(scenario.id)
     return scenario
   }
   let cases
@@ -126,7 +131,7 @@ async function main() {
   else if (cmd === "generate") {
     const seed = Number(o.seed ?? 42),
       count = Number(o.count ?? 1),
-      profile = o.profile || "default"
+      profile = o.profile || "rich"
     if (!PROFILES.includes(profile))
       throw Error("expected --profile in " + PROFILES.join(", "))
     if (
@@ -158,9 +163,9 @@ async function main() {
       if (!["generate", "verify", "run"].includes(arg)) throw Error(help)
       cases = cases.filter((s) => s.fixture)
       if (arg === "verify" && !o.id) {
-        const ids = new Set(cases.map(s => s.id + ".json"))
+        const known = new Set(["reference.json", ...cases.map(s => s.id + ".json")])
         for (const f of readdirSync(root + "fixtures/"))
-          if (f.endsWith(".json") && !ids.has(f)) throw Error("orphaned fixture " + f)
+          if (f.endsWith(".json") && !known.has(f)) throw Error("orphaned fixture " + f)
         verifyUpstreamManifest()
       }
     }
@@ -192,19 +197,22 @@ async function main() {
   if (cmd === "fixtures" && arg !== "run") {
     const writer = o.adapter || "rust"
     pairs = [[writer]]
+    // One fixture cannot move to another release alone.
+    if (arg === "generate" && !o.id) writeReference(refs[writer])
+    else checkReference(refs[writer])
   }
   const pool = new Map(),
     results = []
   const save = (s, dir) => {
     mkdirSync(dir, { recursive: true })
-    writeFileSync(dir + "/" + s.id + ".json", JSON.stringify(s, null, 2) + "\n")
+    writeFileSync(dir + "/" + s.id + ".json", JSON.stringify(compact(s), null, 2) + "\n")
   }
   try {
     const needed = new Set(pairs.flat())
     if (o.oracle) needed.add(o.oracle)
     for (const name of needed) {
       if (!Object.hasOwn(refs, name)) throw Error("unknown adapter " + name)
-      const adapter = new Adapter(refs[name])
+      const adapter = new Adapter(refs[name], { timeout: Number(o.timeout ?? 15) })
       adapter.name = name
       pool.set(name, adapter)
     }
@@ -239,13 +247,11 @@ async function main() {
         const name = pair[0]
         let work
         if (cmd === "fixtures") {
-          const ref = refs[name],
-            file = files.get(s.id)
           work =
             arg === "generate"
-              ? generateFixture(ref, file)
+              ? generateFixture()
               : arg === "verify"
-                ? verifyFixture(ref, file)
+                ? verifyFixture()
                 : o.oracle
                   ? evaluateFixtureWithOracle(pool.get(o.oracle))
                   : evaluateFixture
@@ -256,13 +262,12 @@ async function main() {
             : await evaluateWithOracle(s, pair, pool, {
                 oracle: o.oracle,
                 oracleResult,
-                work,
               })
         const command =
           cmd === "generate"
             ? "generate --seed " +
               s.seed +
-              (o.profile && o.profile !== "default" ? " --profile " + o.profile : "") +
+              (o.profile ? " --profile " + o.profile : "") +
               (o.disjoint ? " --disjoint" : "")
             : cmd === "replay"
               ? "replay " + JSON.stringify(arg)

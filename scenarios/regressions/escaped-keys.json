@@ -5,10 +5,6 @@
   "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/javascript/test/legacy_tests.ts should save and load maps with @ symbols in the keys",
   "description": "Map keys resembling IDs and JSON pointer escapes keep distinct object identities.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "binary@1"
-  ],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["123@4567"], {"map": {}}], ["put", ["a/b"], {"map": {}}], ["put", ["a~1b"], {"map": {}}]]},

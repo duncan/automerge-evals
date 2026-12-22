@@ -5,7 +5,6 @@
   "description": "Resolve a cursor at past versions, and use one made from a past version in the current text.",
   "basis": "specified",
   "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/javascript/test/cursors.ts#L142",
-  "requires": ["core@1", "text@1", "history@1", "cursors@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "abc"}]]},

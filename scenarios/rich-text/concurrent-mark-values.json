@@ -5,7 +5,6 @@
   "description": "Two writers set different colors on overlapping ranges. Replicas agree on one color where they overlap and keep both elsewhere.",
   "basis": "invariant",
   "source": "Original automerge-evals scenario, v1, after example 5 of the Peritext paper (Litt et al., 2022)",
-  "requires": ["core@1", "text@1", "marks@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "The fox jumped."}]]},

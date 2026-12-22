@@ -5,7 +5,6 @@
   "description": "Replace the character that the end of a selection is on. A cursor that moves backward goes to the previous character that was there when the cursor was made, or else to the start.",
   "basis": "specified",
   "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/javascript/test/cursors.ts#L198",
-  "requires": ["core@1", "text@1", "cursors@1", "cursor-before@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "aaa@bbb"}]]},

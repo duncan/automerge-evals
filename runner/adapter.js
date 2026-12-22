@@ -3,6 +3,24 @@ import { createInterface } from "node:readline"
 import { root, validate } from "./schema.js"
 
 export class Rejection extends Error {}
+// The adapter's process died or stopped answering. The signature tells one crash from another.
+export class Crash extends Error {
+  constructor(message, signature) {
+    super(message)
+    this.signature = signature
+  }
+}
+
+// Find what a crashing process said: a Rust panic, a Swift fatal error or an uncaught exception.
+// Numbers in the message, such as a length, depend on the schedule. The source position does not.
+export function describeCrash(exit, op, stderr) {
+  const rust = [...stderr.matchAll(/panicked at (\S+):\n(.*)/g)].at(-1)
+  const [, where, what] =
+    rust ?? /^(.*?): (Fatal error.*)$/m.exec(stderr) ?? /^()((?:Uncaught )?\w*(?:Error|Exception)\b.*)$/m.exec(stderr) ?? []
+  if (!what) return new Crash("adapter exited " + exit, "exit " + exit + " during " + op)
+  const detail = where ? what + " at " + where : what
+  return new Crash("adapter exited " + exit + ": " + detail, "exit " + exit + ": " + what.replaceAll(/\d+/g, "#") + " at " + where)
+}
 const REPLIES = {
   hello: "hello",
   inspect: "observation",
@@ -12,23 +30,30 @@ const REPLIES = {
   elements: "operationIds",
 }
 export class Adapter {
-  constructor({ command, version, family }) {
+  constructor({ command, version, family }, { timeout = 15 } = {}) {
     this.command = command
     this.version = version
     this.family = family
+    this.timeout = timeout
     this.start()
   }
   start() {
     const [exe, ...args] = this.command
-    const child = spawn(exe, args, { cwd: root, stdio: ["pipe", "pipe", "inherit"] })
+    const child = spawn(exe, args, { cwd: root, stdio: ["pipe", "pipe", "pipe"] })
     this.child = child
     this.dead = null
     this.info = null
     // A replaced process can still report its exit. Only the current one may stop the adapter.
     const stop = (e) => this.child === child && this.stop(e)
     child.on("error", stop)
-    child.stdin.on("error", stop)
-    child.on("exit", (code, signal) => stop(Error("adapter exited " + (signal || code))))
+    // Writing to a dead process fails before its last words arrive, so let close report it.
+    child.stdin.on("error", () => {})
+    let stderr = ""
+    child.stderr.setEncoding("utf8").on("data", (text) => {
+      process.stderr.write(text)
+      stderr = (stderr + text).slice(-65536)
+    })
+    child.on("close", (code, signal) => stop(describeCrash(signal || code, this.pending?.op ?? "no request", stderr)))
     createInterface({ input: child.stdout }).on("line", (line) => {
       if (this.child !== child || this.dead) return
       const call = this.pending
@@ -61,7 +86,10 @@ export class Adapter {
     if (this.dead) throw this.dead
     validate("request", request)
     if (this.pending) throw Error("requests must be serial")
-    const timer = setTimeout(() => this.stop(Error(request.op + " timed out")), 15000)
+    const timer = setTimeout(() => {
+      const message = request.op + " timed out"
+      this.stop(new Crash(message, message))
+    }, this.timeout * 1000)
     try {
       return await new Promise((resolve, reject) => {
         this.pending = { op: request.op, resolve, reject }

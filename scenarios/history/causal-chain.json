@@ -5,7 +5,6 @@
   "category": "history",
   "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/javascript/CHANGELOG.md#360",
   "basis": "invariant",
-  "requires": ["core@1", "changes@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "1"}]]},

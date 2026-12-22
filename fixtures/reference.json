@@ -1,0 +1,7 @@
+{
+  "package": "automerge",
+  "version": "0.13.0",
+  "tag": "rust/automerge-0.13.0",
+  "revision": "5d528e77734afda035495be74805fbf32004ee8f",
+  "source": "https://crates.io/crates/automerge/0.13.0"
+}

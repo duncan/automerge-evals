@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { readdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
-import { read, root } from "../runner/schema.js"
+import { read, root, validateScenario } from "../runner/schema.js"
 import { generate, PROFILES } from "../generators/random.js"
 
 // Known public-API capability limitations per pinned adapter.
@@ -25,31 +25,19 @@ function loadScenarioMetadata() {
   const scenarios = new Map()
   const knownXfails = new Set()
   for (const file of readdirSync(dir, { recursive: true }).filter((f) => f.endsWith(".json"))) {
-    const s = read(dir + file)
+    const s = validateScenario(read(dir + file))
     scenarios.set(s.id, s)
     for (const [key, known] of Object.entries(s.xfail || {})) if (known) knownXfails.add(key + ":" + s.id)
   }
   return { scenarios, knownXfails }
 }
 
-const nonDefaultProfiles = PROFILES.filter((p) => p !== "default")
-
 function resolveScenario(id, scenarios) {
   if (scenarios.has(id)) return scenarios.get(id)
-  let m
-  if ((m = /^(generated|disjoint)-(\d+)$/.exec(id))) {
-    return generate(Number(m[2]), { profile: "default", disjoint: m[1] === "disjoint" })
-  }
-  if ((m = /^(disjoint-)?([a-z]+)-(\d+)$/.exec(id)) && nonDefaultProfiles.includes(m[2])) {
-    return generate(Number(m[3]), { profile: m[2], disjoint: Boolean(m[1]) })
-  }
+  const [, disjoint, profile, seed] = /^(disjoint-)?([a-z]+)-(\d+)$/.exec(id) ?? []
+  if (PROFILES.includes(profile))
+    return validateScenario(generate(Number(seed), { profile, disjoint: Boolean(disjoint) }))
   return null
-}
-
-function isDisjointGenerated(id) {
-  if (/^disjoint-\d+$/.test(id)) return true
-  const m = /^disjoint-([a-z]+)-\d+$/.exec(id)
-  return Boolean(m && nonDefaultProfiles.includes(m[1]))
 }
 
 export function verifyCoverageReport(report, { platform = process.platform } = {}) {
@@ -81,7 +69,7 @@ export function verifyCoverageReport(report, { platform = process.platform } = {
     assert.equal(result.status, "unsupported", "unexpected failure: " + JSON.stringify(result))
     // Disjoint generated schedules intentionally avoid conflicts@1 and must pass everywhere.
     assert.ok(
-      !isDisjointGenerated(result.id),
+      !(result.id.startsWith("disjoint-") && !scenarios.has(result.id)),
       "disjoint schedule must not be unsupported: " + result.id,
     )
     const missing = (result.reason || "").split(", ").filter(Boolean)

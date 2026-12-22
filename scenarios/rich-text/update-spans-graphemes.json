@@ -5,7 +5,6 @@
   "description": "Replacing a character made of several scalars removes all of them, not only the first.",
   "basis": "invariant",
   "source": "Original automerge-evals scenario, v1, found by the spans generator profile",
-  "requires": ["core@1", "text@1", "spans@1"],
   "xfail": {
     "rust": {"path": "end/spans/~1t/0/text", "reason": "updateSpans deletes one scalar for each grapheme it removes, so text stays behind and later edits in the same call are misplaced", "issue": "https://github.com/automerge/automerge/issues/1840"},
     "javascript": {"path": "end/spans/~1t/0/text", "reason": "updateSpans deletes one scalar for each grapheme it removes, so text stays behind and later edits in the same call are misplaced", "issue": "https://github.com/automerge/automerge/issues/1840"}

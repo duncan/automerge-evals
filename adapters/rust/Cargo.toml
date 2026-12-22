@@ -13,3 +13,8 @@ infallible-actor = []
 automerge = "=0.13.0"
 serde_json = "1"
 hex = "0.4"
+
+# Released builds, such as JavaScript's, leave out Automerge's internal debug checks. Leave them out
+# here too, so that a difference between implementations is never only a difference in build settings.
+[profile.dev.package.automerge]
+debug-assertions = false

@@ -5,11 +5,6 @@
   "source": "Original automerge-evals binary ladder, v1 (rung 5: signed millisecond timestamp column)",
   "description": "Pre-epoch, epoch and post-epoch millisecond timestamps survive document and change encoding without millisecond drift.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "binary@1",
-    "changes@1"
-  ],
   "fixture": "a",
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},

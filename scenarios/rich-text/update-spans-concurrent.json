@@ -5,7 +5,7 @@
   "description": "A service rewrites a note from its spans while someone types in a paragraph it left alone. Both edits survive.",
   "basis": "invariant",
   "source": "Original automerge-evals scenario, v1",
-  "requires": ["core@1", "text@1", "marks@1", "spans@1"],
+  "requires": ["marks@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": ""}]]},

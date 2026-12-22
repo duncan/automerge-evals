@@ -5,12 +5,6 @@
   "source": "Original automerge-evals scenario, v1 (cross-binding value-only conflict preservation)",
   "description": "Distinct conflicting map and nested container values survive document and change transfer, then clear on resolution and return.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "binary@1",
-    "changes@1",
-    "conflict-values@1"
-  ],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
@@ -26,7 +20,7 @@
     {"op": "apply", "doc": "r2", "data": "batch"},
     {"op": "check", "doc": "r2", "as": "applied", "same": "merged"},
     {"op": "edit", "doc": "r2", "do": [["put", ["x"], {"int": "9"}]]},
-    {"op": "check", "doc": "r2", "as": "partial", "expect": {"state": {"x": {"int": "9"}, "box": {"map": {"v": {"str": "right"}}}}, "conflictValues": {"/box": [{"map": {"v": {"str": "left"}}}, {"map": {"v": {"str": "right"}}}]}}},
+    {"op": "check", "doc": "r2", "as": "partial", "expect": {"state": {"x": {"int": "9"}, "box": {"map": {"v": {"str": "right"}}}}, "conflictValues": {"/box": [{"map": {"v": {"str": "left"}}}, {"map": {"v": {"str": "right"}}}]}}, "basis": "reference", "source": "Automerge Rust 0.13.0 (actor bb wins the equal-clock tie for box)"},
     {"op": "save", "doc": "r2", "as": "retBytes"},
     {"op": "load", "doc": "back", "actor": "ee", "data": "retBytes"},
     {"op": "check", "doc": "back", "as": "returned", "same": "partial"}

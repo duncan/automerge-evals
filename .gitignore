@@ -2,7 +2,6 @@ node_modules/
 target/
 failures/
 generated/
-head/
 .DS_Store
 adapters/swift/.build/
 adapters/swift/.swiftpm/

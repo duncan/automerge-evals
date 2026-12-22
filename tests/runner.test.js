@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, writeFileSync, readdirSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { Adapter } from "../runner/adapter.js"
 import {
@@ -15,13 +15,13 @@ import {
   evaluateWithOracle,
   Difference,
 } from "../runner/evaluate.js"
-import { read, root, validate, validateScenario } from "../runner/schema.js"
+import { read, root, validate, compact, validateScenario } from "../runner/schema.js"
 import { Sequence } from "../generators/cursors.js"
-import { generate, PROFILES } from "../generators/random.js"
+import { generate, MODELLED, PROFILES } from "../generators/random.js"
 import { shrinkScenario } from "../runner/shrink.js"
 import { verifyCoverageReport } from "./check-coverage.js"
 
-const example = () => read(root + "scenarios/core/map-lifecycle.json")
+const example = () => validateScenario(read(root + "scenarios/core/map-lifecycle.json"))
 const obs = {
   state: { a: { int: "-4" } },
   objects: {},
@@ -172,12 +172,21 @@ test("schema rejects malformed scalars, wrong wire types and unknown fields", ()
   assert.throws(() => validate("request", { op: "changes", doc: "a", since: ["not a hash"] }))
   assert.throws(() => validateScenario({ ...example(), extra: 0 }))
 })
+test("scenario files list only the capabilities that their steps do not show", () => {
+  const dir = root + "scenarios/"
+  for (const file of readdirSync(dir, { recursive: true }).filter((f) => f.endsWith(".json"))) {
+    const s = read(dir + file)
+    assert.deepEqual(s.requires, compact(validateScenario(s)).requires, file)
+  }
+  const queued = { ...example(), requires: ["core@1", "queue@1"] }
+  assert.deepEqual(validateScenario(queued).requires, ["core@1", "queue@1"])
+  assert.deepEqual(compact(validateScenario(queued)).requires, ["queue@1"])
+})
 test("semantic validation checks references, actor uniqueness, capabilities and ranges", () => {
   for (const step of [
     { op: "create", actor: "aa", doc: "b" },
     { op: "merge", doc: "a", from: "missing" },
     { op: "check", doc: "a", as: "bad", same: "later" },
-    { op: "save", doc: "a", as: "bytes" },
     { op: "edit", doc: "a", do: [["put", ["k"], { int: "9223372036854775808" }]] },
     { op: "edit", doc: "a", do: [["put", ["k"], { str: "\ud800" }]] },
   ]) {
@@ -193,7 +202,7 @@ test("seeds reproduce valid schedules", () => {
 })
 test("nearby seeds vary the first replica's schedule", () => {
   for (const profile of PROFILES) {
-    const rounds = ["cursors", "elements"].includes(profile)
+    const rounds = MODELLED.includes(profile)
     const lengths = new Map()
     for (let seed = 42; seed < 142; seed++) {
       const { steps } = generate(seed, { profile })
@@ -272,7 +281,7 @@ test("disjoint schedules isolate scalar writes and retain the original invariant
   for (let seed = 42; seed < 142; seed++) {
     const original = generate(seed)
     const separate = validateScenario(generate(seed, { disjoint: true }))
-    assert.equal(separate.id, "disjoint-" + seed)
+    assert.equal(separate.id, "disjoint-rich-" + seed)
     assert.ok(original.requires.includes("conflicts@1"))
     assert.ok(!separate.requires.includes("conflicts@1"))
     const owners = new Map()
@@ -283,7 +292,8 @@ test("disjoint schedules isolate scalar writes and retain the original invariant
         assert.equal(owners.get(key), step.doc)
       }
     }
-    const checks = s => s.steps.filter(step => step.op === "check")
+    // The two make different random edits, so only the counter's total may differ.
+    const checks = s => s.steps.filter(step => step.op === "check").map(({ expect, ...step }) => ({ ...step, expects: Object.keys(expect ?? {}) }))
     assert.deepEqual(checks(separate), checks(original))
   }
 })
@@ -479,7 +489,7 @@ test("CLI --oracle fails when candidate diverges semantically from oracle", () =
 
 test("tiered generator profiles produce valid capability-gated schedules", () => {
   for (const profile of PROFILES) {
-    for (const disjoint of [false, true]) {
+    for (const disjoint of MODELLED.includes(profile) ? [false] : [false, true]) {
       for (let seed = 42; seed < 52; seed++) {
         const s = validateScenario(generate(seed, { profile, disjoint }))
         if (profile === "core") {
@@ -614,6 +624,59 @@ test("a known oracle failure does not count against a correct candidate, and shr
   assert.deepEqual(shrunk.scenario.steps[1].do[0][2], [{ text: "bad" }])
 })
 
+test("shrink reduces a crash or timeout and never takes a different one for it", async () => {
+  // Writing "bad" panics with a length that depends on the schedule. Writing it before "guard" is
+  // another crash, which a careless reduction would find. "slow" never answers.
+  const script = `
+    let guarded=false, edits=0
+    require("node:readline").createInterface({input:process.stdin}).on("line",line=>{
+      const {op,do:list=[]}=JSON.parse(line)
+      if(op==="reset"){ guarded=false; edits=0 }
+      for(const [,[key],value] of list){
+        edits++
+        if(key==="guard") guarded=true
+        if(key==="slow") return
+        if(value.str?.includes("💡")){
+          const panic=guarded?"src/a.rs:10:5:\\nthe len is "+edits+" but the index is 7":"src/b.rs:20:5:\\nthe len is 0 but the index is 7"
+          process.stderr.write("\\nthread 'main' (1) panicked at "+panic+"\\nnote: more\\n")
+          process.exitCode=101
+          return process.stdin.destroy()
+        }
+      }
+      console.log(JSON.stringify({ok:op==="hello"?{version:"1",protocol:2,capabilities:["core@1"]}:op==="inspect"?${JSON.stringify(obs)}:null}))
+    })`
+  const adapter = new Adapter({ version: "1", command: [process.execPath, "--input-type=commonjs", "-e", script] }, { timeout: 1 })
+  const pool = new Map([["bad", adapter]])
+  const put = (doc, key, str) => ({ op: "edit", doc, do: [["put", [key], { str }]] })
+  const scenario = (...steps) => ({
+    ...example(),
+    steps: [
+      { op: "create", doc: "a", actor: "aa" },
+      { op: "fork", doc: "b", from: "a", actor: "bb" },
+      put("b", "noise", "x"),
+      { op: "merge", doc: "a", from: "b" },
+      ...steps,
+      { op: "check", doc: "a", as: "end", expect: { headCount: 1 } },
+    ],
+  })
+  try {
+    const crash = scenario(put("a", "guard", "yes"), put("a", "noise", "x"), put("a", "k", "far from it 💡!"))
+    const { error, crash: signature } = await evaluate(crash, ["bad"], pool)
+    assert.equal(error, "adapter exited 101: the len is 4 but the index is 7 at src/a.rs:10:5")
+    const { scenario: small } = await shrinkScenario(crash, ["bad"], pool)
+    // Both the guard and the text at the end of the string are needed for this crash.
+    assert.deepEqual(small.steps.slice(0, 3), [crash.steps[0], put("a", "guard", "s"), put("a", "k", "💡")])
+    assert.equal(small.steps.length, 4)
+    assert.equal((await evaluate(validateScenario(small), ["bad"], pool)).crash, signature)
+
+    const slow = await shrinkScenario(scenario(put("a", "noise", "x"), put("a", "slow", "x")), ["bad"], pool)
+    assert.deepEqual(slow.scenario.steps.map((s) => s.op), ["create", "edit", "check"])
+    assert.equal((await evaluate(validateScenario(slow.scenario), ["bad"], pool)).crash, "edit timed out")
+  } finally {
+    adapter.stop()
+  }
+})
+
 test("CLI shrink minimizes a failing scenario while preserving the failure signature", () => {
   const dir = mkdtempSync(tmpdir() + "/automerge-shrink-")
   const manifest = dir + "/manifest.json"
@@ -687,7 +750,7 @@ test("upstream static binary validation rejects path traversal and SHA-256 misma
 })
 
 test("conflict-values@1 compares canonical value sets and derives them from conflicts@1", async () => {
-  const s = read(root + "scenarios/conflicts/conflict-values-lifecycle.json")
+  const s = validateScenario(read(root + "scenarios/conflicts/conflict-values-lifecycle.json"))
   assert.ok(s.requires.includes("conflict-values@1"))
   assert.ok(!s.requires.includes("conflicts@1"))
   // Dropping a value fails conflictValues comparison
@@ -744,7 +807,7 @@ test("marks and spans compare by meaning, not by how an adapter divides them", (
 })
 
 test("a wrong or missing mark, span or change actor fails", async () => {
-  const s = read(root + "scenarios/rich-text/block-split-join.json")
+  const s = validateScenario(read(root + "scenarios/rich-text/block-split-join.json"))
   const caps = s.requires
   const steps = [s.steps[0], { op: "check", doc: "a", as: "end" }]
   const text = { ...obs, state: { t: { text: "hi" } }, objects: { "/t": "1@aa" } }
@@ -770,8 +833,9 @@ test("rich text edits imply their capabilities and reject bad values", () => {
   const base = read(root + "scenarios/rich-text/block-split-join.json")
   const edit = (...mutation) => ({ ...base, steps: [...base.steps, { op: "edit", doc: "a", do: [mutation] }] })
   validateScenario(edit("mark", ["t"], 0, 1, "em", { bool: true }, "none"))
-  for (const missing of ["marks@1", "spans@1"])
-    assert.throws(() => validateScenario({ ...base, requires: base.requires.filter((c) => c !== missing) }), /missing requirement/)
+  const requires = (...mutation) => validateScenario({ ...base, steps: [base.steps[0], edit(...mutation).steps.at(-1), { op: "check", doc: "a", as: "end", expect: { headCount: 1 } }] }).requires
+  assert.deepEqual(requires("mark", ["t"], 0, 1, "em", { bool: true }, "none"), ["core@1", "marks@1", "text@1"])
+  assert.deepEqual(requires("joinBlock", ["t"], 0), ["core@1", "spans@1", "text@1"])
   for (const bad of [
     ["mark", ["t"], 0, 1, "em", { bool: true }],
     ["mark", ["t"], 0, 1, "em", { bool: true }, "sideways"],
@@ -804,19 +868,15 @@ test("cursor and element steps imply their capabilities and check positions", as
   const found = at("position", { cursor: "c", as: "p", expect: 1 })
   const ids = at("elements", { as: "ids" })
   const gone = at("position", { element: ["ids", 0], as: "gone", expect: null })
-  validateScenario(scenario([cursor, found], ["cursors@1"]))
-  validateScenario(scenario([ids, gone], ["elements@1"]))
-  for (const [steps, missing] of [
+  for (const [steps, ...needed] of [
     [[cursor, found], "cursors@1"],
     [[ids, gone], "elements@1"],
-    [[{ ...cursor, move: "before" }, found], "cursor-before@1"],
-    [[{ op: "edit", doc: "a", do: [["put", ["l"], { list: [] }]] }, { ...cursor, path: ["l"] }, found], "list-cursors@1"],
-  ]) {
-    const others = ["cursors@1", "elements@1", "list@1"].filter((c) => c !== missing)
-    assert.throws(() => validateScenario(scenario(steps, others)), new RegExp("missing requirement " + missing))
-  }
+    [[{ ...cursor, move: "before" }, found], "cursor-before@1", "cursors@1"],
+    [[{ op: "edit", doc: "a", do: [["put", ["l"], { list: [] }]] }, { ...cursor, path: ["l"] }, found], "cursors@1", "list-cursors@1", "list@1"],
+  ])
+    assert.deepEqual(validateScenario(scenario(steps, [])).requires, ["core@1", "text@1", ...needed].sort())
   const crossed = [cursor, { op: "create", doc: "b", actor: "bb", side: "reader" }, { ...found, doc: "b" }]
-  assert.throws(() => validateScenario(scenario(crossed, ["cursors@1"], "interop")), /cursor-exchange@1/)
+  assert.ok(validateScenario(scenario(crossed, [], "interop")).requires.includes("cursor-exchange@1"))
   for (const bad of [
     [cursor],
     [found],
@@ -1250,73 +1310,45 @@ test(
 )
 
 test("validateScenario enforces numeric ranges and capabilities inside step.expect", () => {
-  const mk = (expect, requires = ["core@1"]) => ({
+  const mk = (expect) => ({
     format: 1,
     id: "expect-check",
     category: "core",
     description: "test",
     source: "test",
     basis: "invariant",
-    requires,
     steps: [
       { op: "create", doc: "a", actor: "aa" },
       { op: "check", doc: "a", as: "end", expect },
     ],
   })
   // Out-of-range int64 in expect.state
-  assert.throws(() => validateScenario(mk({ state: { x: { int: "9223372036854775808" } } }, ["core@1", "numeric64@1"])), /out of range/)
-  // Missing numeric64@1 for uint/f64/wide int in expect.state
-  assert.throws(() => validateScenario(mk({ state: { x: { uint: "1" } } })), /missing requirement numeric64@1/)
-  assert.throws(() => validateScenario(mk({ state: { x: { f64: "3ff0000000000000" } } })), /missing requirement numeric64@1/)
-  // Missing list@1 / text@1 / list-text@1 / counter@1 in expect.state, expect.conflicts and expect.conflictValues
-  assert.throws(() => validateScenario(mk({ state: { l: { list: [{ text: "hi" }] } } }, ["core@1", "list@1", "text@1"])), /missing requirement list-text@1/)
-  assert.throws(() => validateScenario(mk({ conflicts: { "/c": { "1@aa": { counter: "1" }, "1@bb": { counter: "2" } } } }, ["core@1", "conflicts@1"])), /missing requirement counter@1/)
+  assert.throws(() => validateScenario(mk({ state: { x: { int: "9223372036854775808" } } })), /out of range/)
+  const needs = (expect, ...caps) => assert.deepEqual(validateScenario(mk(expect)).requires, ["core@1", ...caps].sort())
+  needs({ state: { x: { int: "1" } } })
+  needs({ state: { x: { uint: "1" } } }, "numeric64@1")
+  needs({ state: { x: { f64: "3ff0000000000000" } } }, "numeric64@1")
+  needs({ state: { l: { list: [{ text: "hi" }] } } }, "list@1", "text@1", "list-text@1")
+  needs({ state: { l: { list: [{ map: { t: { text: "hi" } } }] } } }, "list@1", "text@1")
+  needs({ conflicts: { "/c": { "1@aa": { counter: "1" }, "1@bb": { counter: "2" } } } }, "conflicts@1", "counter@1")
   // Direct text conflict candidate inside a list requires list-text@1 (both conflicts and conflictValues)
-  assert.throws(
-    () =>
-      validateScenario(
-        mk(
-          {
-            state: { l: { list: [{ int: "1" }] } },
-            conflicts: { "/l/0": { "1@aa": { int: "1" }, "1@bb": { text: "hi" } } },
-          },
-          ["core@1", "list@1", "text@1", "conflicts@1"],
-        ),
-      ),
-    /missing requirement list-text@1/,
-  )
-  assert.throws(
-    () =>
-      validateScenario(
-        mk(
-          {
-            state: { l: { list: [{ int: "1" }] } },
-            conflictValues: { "/l/0": [{ int: "1" }, { text: "hi" }] },
-          },
-          ["core@1", "list@1", "text@1", "conflict-values@1"],
-        ),
-      ),
-    /missing requirement list-text@1/,
-  )
+  const list = { l: { list: [{ int: "1" }] } }
+  const inList = ["list@1", "text@1", "list-text@1"]
+  needs({ state: list, conflicts: { "/l/0": { "1@aa": { int: "1" }, "1@bb": { text: "hi" } } } }, "conflicts@1", ...inList)
+  needs({ state: list, conflictValues: { "/l/0": [{ int: "1" }, { text: "hi" }] } }, "conflict-values@1", ...inList)
   // Numeric map key "0" with a text conflict candidate must NOT require list-text@1
-  validateScenario(
-    mk(
-      {
-        state: { m: { map: { 0: { int: "1" } } } },
-        conflicts: { "/m/0": { "1@aa": { int: "1" }, "1@bb": { text: "hi" } } },
-      },
-      ["core@1", "text@1", "conflicts@1"],
-    ),
+  needs(
+    { state: { m: { map: { 0: { int: "1" } } } }, conflicts: { "/m/0": { "1@aa": { int: "1" }, "1@bb": { text: "hi" } } } },
+    "conflicts@1", "text@1",
   )
   // Historical conflict on a numeric map key after replacing the map with a list must NOT require list-text@1
-  validateScenario({
+  assert.deepEqual(validateScenario({
     format: 1,
     id: "history-replace-container",
     category: "history",
     description: "Historical read of numeric map key after replacing map with list",
     source: "test",
     basis: "invariant",
-    requires: ["core@1", "list@1", "text@1", "history@1", "conflicts@1"],
     steps: [
       { op: "create", doc: "a", actor: "aa" },
       { op: "edit", doc: "a", do: [["put", ["x"], { map: {} }]] },
@@ -1334,16 +1366,15 @@ test("validateScenario enforces numeric ranges and capabilities inside step.expe
         expect: { conflicts: { "/x/0": { "2@aa": { int: "1" }, "2@bb": { text: "hi" } } } },
       },
     ],
-  })
+  }).requires, ["core@1", "list@1", "text@1", "history@1", "conflicts@1"].sort())
   // Map shifted to index 0 after deleting a preceding list must NOT require list-text@1
-  validateScenario({
+  assert.deepEqual(validateScenario({
     format: 1,
     id: "shifted-map-conflict",
     category: "conflicts",
     description: "Conflict inside a map shifted to index 0 after deleting preceding list",
     source: "test",
     basis: "invariant",
-    requires: ["core@1", "list@1", "text@1", "conflicts@1"],
     steps: [
       { op: "create", doc: "a", actor: "aa" },
       {
@@ -1367,9 +1398,7 @@ test("validateScenario enforces numeric ranges and capabilities inside step.expe
         expect: { conflicts: { "/items/0/k": { "5@aa": { int: "1" }, "5@bb": { text: "hi" } } } },
       },
     ],
-  })
-  // Valid when requirements match
-  validateScenario(mk({ state: { l: { list: [{ map: { t: { text: "hi" } } }] } } }, ["core@1", "list@1", "text@1"]))
+  }).requires, ["core@1", "list@1", "text@1", "conflicts@1"].sort())
 })
 
 test("compare escapes RFC 6901 key segments, focuses missing-key diffs and reports array lengths", () => {
@@ -1447,7 +1476,7 @@ test("verifyCoverageReport derives gaps and xfails from scenarios and catches lo
           mkReport(
             adapters.flatMap((x) =>
               adapters.map((y) => ({
-                id: "disjoint-42",
+                id: "disjoint-rich-42",
                 adapters: [x, y],
                 status: x === "javascript" ? "unsupported" : "passed",
                 reason: x === "javascript" ? "numeric64@1" : undefined,
@@ -1474,14 +1503,14 @@ test("verifyCoverageReport derives gaps and xfails from scenarios and catches lo
         ),
       /disjoint schedule must not be unsupported/,
     )
-    // Generated schedule reporting an unrequired capability (numeric64@1 on generated-42) fails
+    // Generated schedule reporting an unrequired capability (numeric64@1 on rich-42) fails
     assert.throws(
       () =>
         verifyCoverageReport(
           mkReport(
             adapters.flatMap((x) =>
               adapters.map((y) => ({
-                id: "generated-42",
+                id: "rich-42",
                 adapters: [x, y],
                 status: x === "javascript" ? "unsupported" : "passed",
                 reason: x === "javascript" ? "numeric64@1" : undefined,
@@ -1490,7 +1519,7 @@ test("verifyCoverageReport derives gaps and xfails from scenarios and catches lo
           ),
           { platform },
         ),
-      /not required by generated-42/,
+      /not required by rich-42/,
     )
     // Unrecognized scenario ID fails even when every adapter reports passed
     assert.throws(

@@ -5,7 +5,6 @@
   "description": "Splitting a bold word adds a block marker inside it, and joining restores the text.",
   "basis": "reference",
   "source": "automerge rust/automerge-0.13.0, rust/automerge/tests/block_tests.rs, marks_in_spans_cross_block_markers",
-  "requires": ["core@1", "text@1", "marks@1", "spans@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "lix"}]]},

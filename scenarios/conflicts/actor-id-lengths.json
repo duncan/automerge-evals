@@ -5,11 +5,6 @@
   "source": "Original automerge-evals scenario, v1 (16-byte UUID actors and variable-length bytewise actor ordering)",
   "description": "16-byte UUID actor IDs and variable-length prefix actor IDs preserve bytewise tie-breaking and conflict identities across reload.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "conflicts@1",
-    "binary@1"
-  ],
   "steps": [
     {"op": "create", "doc": "u1", "actor": "0102030405060708090a0b0c0d0e0f10"},
     {"op": "fork", "doc": "u2", "from": "u1", "actor": "0102030405060708090a0b0c0d0e0f11"},

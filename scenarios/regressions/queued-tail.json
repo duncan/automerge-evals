@@ -5,12 +5,7 @@
   "category": "regressions",
   "basis": "reference",
   "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs handle_repeated_out_of_order_changes",
-  "requires": [
-    "core@1",
-    "changes@1",
-    "queue@1",
-    "list@1"
-  ],
+  "requires": ["queue@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"str": "a"}]]},

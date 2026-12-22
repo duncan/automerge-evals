@@ -5,7 +5,6 @@
   "description": "Name every character and block marker by the operation that made it. The names survive concurrent edits, and a deleted element is no longer found.",
   "basis": "invariant",
   "source": "Original automerge-evals scenario, v1",
-  "requires": ["core@1", "text@1", "spans@1", "history@1", "elements@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "a💡b"}]]},

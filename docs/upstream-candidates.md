@@ -1,6 +1,6 @@
 # What to borrow from Automerge
 
-Start with **current-head historical reads, list integer encoding and conflicting counters**. Small adaptations of upstream tests exposed differences in all three. The suite now includes **restart with pending changes** and **delete versus a nested edit**. All five use [protocol v1](protocol.md).
+Start with **current-head historical reads, list integer encoding and conflicting counters**. Small adaptations of upstream tests exposed differences in all three. The suite now includes **restart with pending changes** and **delete versus a nested edit**. All five use the [adapter protocol](protocol.md).
 
 This review compares [automerge/automerge at bc2d09e](https://github.com/automerge/automerge/tree/bc2d09ef52672fc7b1453d249c2995e9345ea381) with the 43 scenarios and two generator schedules at evals revision `064ca82`. The [pins](../versions.json) are Rust 0.13.0, JavaScript 3.6.0 and upstream Swift 0.7.2. The upstream snapshot matches the JavaScript pin. Rust and JavaScript share core logic, so a literal expected value or an independent model matters even when both agree.
 

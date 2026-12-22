@@ -5,12 +5,6 @@
   "source": "Original automerge-evals binary ladder, v1 (rung 12: deflate-compressed document chunk above 256-byte threshold)",
   "description": "A >500-byte text document isolates deflate-compressed columnar document encoding and large change payloads.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "text@1",
-    "binary@1",
-    "changes@1"
-  ],
   "fixture": "a",
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},

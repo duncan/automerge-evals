@@ -5,7 +5,6 @@
   "description": "A block marker isolates a map inserted as an element of a text sequence.",
   "basis": "invariant",
   "source": "Original automerge-evals binary ladder, v1 (rung 14: block markers in text)",
-  "requires": ["core@1", "text@1", "spans@1", "binary@1", "changes@1"],
   "fixture": "a",
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
