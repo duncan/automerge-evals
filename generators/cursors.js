@@ -1,0 +1,228 @@
+// Random edits to a text, and optionally a list, whose results this file predicts by itself.
+// Every expected text, cursor position and element ID comes from the model below, not from Automerge.
+
+// The documented order of a sequence. Each element follows the one it was inserted after. Of several
+// inserted after the same one, the latest comes first. Deleted elements keep their place.
+export class Sequence {
+  constructor(elements = new Map()) {
+    this.elements = elements
+  }
+  clone() {
+    return new Sequence(new Map([...this.elements].map(([id, e]) => [id, { ...e }])))
+  }
+  merge(other) {
+    for (const [id, e] of other.elements) {
+      const mine = this.elements.get(id)
+      if (mine) mine.deleted ||= e.deleted
+      else this.elements.set(id, { ...e })
+    }
+  }
+  all() {
+    const children = new Map()
+    for (const e of this.elements.values()) {
+      if (!children.has(e.after)) children.set(e.after, [])
+      children.get(e.after).push(e)
+    }
+    for (const list of children.values())
+      list.sort((x, y) => x.counter - y.counter || (x.actor < y.actor ? -1 : 1))
+    const out = []
+    const pending = [...(children.get(null) ?? [])]
+    while (pending.length) {
+      const e = pending.pop()
+      out.push(e)
+      pending.push(...(children.get(e.id) ?? []))
+    }
+    return out
+  }
+  visible() {
+    return this.all().filter((e) => !e.deleted)
+  }
+  insert(index, value, counter, actor) {
+    const id = counter + "@" + actor
+    const after = index ? this.visible()[index - 1].id : null
+    this.elements.set(id, { id, counter, actor, after, value, deleted: false })
+  }
+  delete(index) {
+    this.elements.get(this.visible()[index].id).deleted = true
+  }
+  // Where a cursor on this element resolves: to it, or else to the next one that is not deleted.
+  position(id) {
+    const all = this.all()
+    return all.slice(0, all.findIndex((e) => e.id === id)).filter((e) => !e.deleted).length
+  }
+  text() {
+    return this.visible().map((e) => e.value).join("")
+  }
+}
+
+const GLYPHS = ["x", "é", "→", "🍉", "e\u0301", "🇬🇧", "👩‍💻"]
+const TEXT = ["line"]
+const LIST = ["items"]
+
+export function generateCursors(pick, { elements }) {
+  const steps = []
+  const replicas = new Map()
+  const cursors = []
+  const lookups = []
+  const checkpoints = []
+  let names = 0
+  const upTo = (n) => pick(Array.from({ length: n + 1 }, (_, i) => i))
+  const name = (kind) => kind + ++names
+  const add = (op, doc, fields) => steps.push({ op, doc, ...fields })
+  const paths = elements ? [TEXT, LIST] : [TEXT]
+  const sequence = (state, path) => (path === TEXT ? state.text : state.list)
+  const snapshot = ({ text, list }) => ({ text: text.clone(), list: list.clone() })
+
+  function insert(r, path, index, value) {
+    if (path === LIST) {
+      r.list.insert(index, value, ++r.max, r.actor)
+      return ["insert", [...LIST, index], { str: value }]
+    }
+    Array.from(value).forEach((c, i) => r.text.insert(index + i, c, ++r.max, r.actor))
+    return ["splice", TEXT, index, 0, value]
+  }
+  function remove(r, path, index, count) {
+    // Each deleted element is one operation.
+    for (let i = 0; i < count; i++) sequence(r, path).delete(index)
+    r.max += count
+    return path === LIST ? ["del", [...LIST, index]] : ["splice", TEXT, index, count, ""]
+  }
+  function randomEdit(r) {
+    const path = pick(elements ? [TEXT, TEXT, LIST] : [TEXT])
+    const length = sequence(r, path).visible().length
+    if (length && pick([true, true, false])) {
+      const index = upTo(length - 1)
+      return remove(r, path, index, path === LIST ? 1 : Math.min(pick([1, 2, 5]), length - index))
+    }
+    return insert(r, path, upTo(length), path === LIST ? "item" + ++names : pick(GLYPHS) + pick(["", r.actor[0]]))
+  }
+  function check(doc) {
+    const r = replicas.get(doc)
+    const as = name("check")
+    const state = { line: { text: r.text.text() } }
+    if (elements) state.items = { list: r.list.visible().map((e) => ({ str: e.value })) }
+    add("check", doc, { as, expect: { state } })
+    checkpoints.push({ as, state: snapshot(r), docs: new Set([doc]) })
+  }
+  const known = (doc) => checkpoints.filter((c) => c.docs.has(doc))
+  // The current state, or that at an earlier checkpoint.
+  function view(doc) {
+    const past = pick([false, false, true]) && known(doc).length ? pick(known(doc)) : null
+    return past ? { state: past.state, at: { at: past.as } } : { state: replicas.get(doc), at: {} }
+  }
+  function makeCursor(doc) {
+    const { state, at } = view(doc)
+    const path = pick(paths)
+    const seq = sequence(state, path)
+    const visible = seq.visible()
+    // automerge-swift 0.7.2 compares a past index with the current length. The
+    // cursor-history-shortened scenario covers that.
+    const limit = elements || !at.at ? visible.length : Math.min(visible.length, replicas.get(doc).text.visible().length)
+    const index = limit && pick([true, true, true, true, false]) ? upTo(limit - 1) : "end"
+    const as = name("cursor")
+    add("cursor", doc, { path, index, ...at, as })
+    const seen = new Set(visible.map((e) => e.id))
+    cursors.push({ as, path, id: index === "end" ? null : visible[index].id, seen })
+  }
+  function resolve(doc, cursor, { state, at }) {
+    const { path, id, seen } = cursor
+    const seq = sequence(state, path)
+    const length = seq.visible().length
+    if (id && !seq.elements.has(id)) return
+    const expect = id ? seq.position(id) : length
+    const fields = { path, cursor: cursor.as, ...at, as: name("position"), expect }
+    if (id && seq.elements.get(id).deleted) {
+      // Releases before 0.13.0 reject this. The cursor-trailing-deleted scenario covers it.
+      if (!elements && at.at && expect === length) return
+      // Core stops at the next element, but documents that it must be one the cursor was made with.
+      const all = seq.all()
+      const next = all.slice(all.findIndex((e) => e.id === id)).find((e) => !e.deleted)
+      if (next && !seen.has(next.id)) Object.assign(fields, { basis: "reference", source: "automerge 0.13.0" })
+    }
+    add("position", doc, fields)
+  }
+  function listElements(doc) {
+    const { state, at } = view(doc)
+    const path = pick(paths)
+    const ids = sequence(state, path).visible().map((e) => e.id)
+    const as = name("elements")
+    add("elements", doc, { path, ...at, as, expect: ids })
+    if (ids.length) {
+      const index = upTo(ids.length - 1)
+      lookups.push({ element: [as, index], id: ids[index], path })
+    }
+  }
+  function lookUp(doc, { element, id, path }, { state, at }) {
+    const index = sequence(state, path).visible().findIndex((e) => e.id === id)
+    add("position", doc, { path, element, ...at, as: name("position"), expect: index < 0 ? null : index })
+  }
+  function merge(doc, from) {
+    const [into, other] = [replicas.get(doc), replicas.get(from)]
+    into.text.merge(other.text)
+    into.list.merge(other.list)
+    into.max = Math.max(into.max, other.max)
+    for (const c of checkpoints) if (c.docs.has(from)) c.docs.add(doc)
+    add("merge", doc, { from })
+  }
+  function copy(op, doc, actor, from, fields) {
+    add(op, doc, { actor, ...fields })
+    replicas.set(doc, { ...snapshot(replicas.get(from)), actor, max: replicas.get(from).max })
+    for (const c of checkpoints) if (c.docs.has(from)) c.docs.add(doc)
+  }
+
+  add("create", "a", { actor: "aa" })
+  const first = { text: new Sequence(), list: new Sequence(), actor: "aa", max: 0 }
+  replicas.set("a", first)
+  first.max++ // the text object itself
+  const initial = pick(["", "ab", "Plan 💡 it"])
+  Array.from(initial).forEach((c, i) => first.text.insert(i, c, ++first.max, "aa"))
+  const start = [["put", TEXT, { text: initial }]]
+  if (elements) {
+    first.max++
+    start.push(["put", LIST, { list: [] }])
+    for (const [i, value] of ["one", "two"].entries()) start.push(insert(first, LIST, i, value))
+  }
+  add("edit", "a", { do: start })
+  check("a")
+  copy("fork", "b", "bb", "a", { from: "a" })
+  copy("fork", "c", "cc", "a", { from: "a" })
+
+  for (let i = pick([8, 12, 16]); i > 0; i--) {
+    const doc = pick(["a", "b", "c"])
+    if (pick([true, false, false, false])) merge(doc, pick(["a", "b", "c"].filter((d) => d !== doc)))
+    else {
+      const count = pick([1, 1, 2, 3])
+      add("edit", doc, { do: Array.from({ length: count }, () => randomEdit(replicas.get(doc))) })
+    }
+    if (pick([true, false, false])) check(doc)
+    makeCursor(doc)
+    resolve(doc, pick(cursors), view(doc))
+    if (elements) {
+      listElements(doc)
+      if (lookups.length) lookUp(doc, pick(lookups), view(doc))
+    }
+  }
+
+  // Bring everyone's edits together in two orders, then reopen the result.
+  for (const [doc, from] of [["a", "b"], ["a", "c"], ["c", "b"], ["c", "a"]]) merge(doc, from)
+  add("save", "a", { as: "bytes" })
+  copy("load", "opened", "ee", "a", { data: "bytes" })
+  for (const doc of ["a", "c", "opened"]) {
+    check(doc)
+    const now = { state: replicas.get(doc), at: {} }
+    for (const cursor of cursors) {
+      resolve(doc, cursor, now)
+      resolve(doc, cursor, view(doc))
+    }
+    for (const lookup of lookups) lookUp(doc, lookup, now)
+    if (elements) listElements(doc)
+  }
+
+  const capabilities = ["core", "text", "history", "binary", "cursors"]
+  if (elements) capabilities.push("list", "list-cursors", "elements")
+  return {
+    category: "cursors",
+    requires: capabilities.map((c) => c + "@1"),
+    steps,
+  }
+}

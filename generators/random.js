@@ -1,3 +1,5 @@
+import { generateCursors } from "./cursors.js"
+
 // Fixed 32-bit LCG. Its first draws barely differ between nearby seeds, so mix the seed first
 // (the MurmurHash3 finalizer, which maps distinct seeds to distinct states).
 function rng(seed) {
@@ -172,15 +174,33 @@ function richTextEdit(kind, items, token, pick) {
 //   rich    -> history + binary@1 + changes@1 + queue@1 (interop with shuffled/duplicate delivery)
 //   marks   -> rich + marks@1 (formatting that overlaps typing and other formatting)
 //   spans   -> marks + spans@1 (block markers and whole-text updates)
-export const PROFILES = ["default", "core", "seq", "history", "rich", "marks", "spans"]
+//   graphemes -> spans, also with characters of several scalars. Rust and JavaScript fail these because
+//                of automerge/automerge#1840, so run it only for implementations without that bug.
+//   cursors  -> text, history, binary and cursors@1, with all results predicted by a model
+//   elements -> cursors + lists and elements@1
+export const PROFILES = [
+  ...["default", "core", "seq", "history", "rich", "marks", "spans", "graphemes"],
+  ...["cursors", "elements"],
+]
 
 export function generate(seed, { disjoint = false, profile = "default" } = {}) {
   if (!PROFILES.includes(profile)) throw Error("unknown profile " + profile)
   if (profile === "default") return generateLegacy(seed, { disjoint })
 
   const pick = rng(seed)
+  // These write no scalar keys, so disjoint schedules are the same.
+  if (profile === "cursors" || profile === "elements")
+    return {
+      format: 1,
+      id: (disjoint ? "disjoint-" : "") + profile + "-" + seed,
+      seed,
+      description: "Generated " + profile + " schedule (seed " + seed + ")",
+      source: "generators/cursors.js v1 (" + profile + ")",
+      basis: "invariant",
+      ...generateCursors(pick, { elements: profile === "elements" }),
+    }
   const hasSeq = profile !== "core"
-  const hasSpans = profile === "spans"
+  const hasSpans = profile === "spans" || profile === "graphemes"
   const hasMarks = profile === "marks" || hasSpans
   const hasWire = profile === "rich" || hasMarks
   const hasHistory = profile === "history" || hasWire
@@ -218,9 +238,9 @@ export function generate(seed, { disjoint = false, profile = "default" } = {}) {
 
   let total = 0
   let totalChanges = 1
-  // updateSpans deletes one scalar for each grapheme it removes, which corrupts text in every build.
-  // The update-spans-graphemes scenario covers that, so stay with single scalars here.
-  const glyphs = hasSpans ? ["🍉", "\u00e9", "x", "→"] : ["🍉", "é", "x", "👩‍💻", "e\u0301", "🇬🇧"]
+  // Core's updateSpans deletes one scalar for each grapheme it removes, which corrupts text. The
+  // update-spans-graphemes scenario covers that, so the spans profile stays with single scalars.
+  const glyphs = profile === "spans" ? ["🍉", "\u00e9", "x", "→"] : ["🍉", "é", "x", "👩‍💻", "e\u0301", "🇬🇧"]
   const docKeys = { a: "k0", b: "k1", c: "k2" }
 
   for (const doc of ["a", "b", "c"]) {
