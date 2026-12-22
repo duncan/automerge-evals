@@ -5,11 +5,6 @@
   "source": "Original automerge-evals binary ladder, v1 (rung 3: signed LEB128 integer encoding)",
   "description": "Signed integers spanning 1-byte and multi-byte SLEB128 boundaries survive document and change encoding.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "binary@1",
-    "changes@1"
-  ],
   "fixture": "a",
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},

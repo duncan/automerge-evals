@@ -5,12 +5,6 @@
   "source": "Original automerge-evals binary ladder, v1 (rung 6: ULEB128 uint64, little-endian IEEE 754 f64 and 64-bit signed int limits)",
   "description": "Unsigned 64-bit integers, IEEE 754 binary64 bit patterns and 64-bit signed integer limits survive document and change encoding.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "numeric64@1",
-    "binary@1",
-    "changes@1"
-  ],
   "fixture": "a",
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},

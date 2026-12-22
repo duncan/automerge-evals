@@ -50,8 +50,8 @@ Omit the directory to run the full matrix for your platform after building the a
 ./automerge-eval interop --pair javascript,rust --id offline-markdown
 ./automerge-eval generate --seed 42 --out generated
 ./automerge-eval generate --profile seq --seed 42 --count 10 --oracle rust
-./automerge-eval replay generated/generated-42.json --pair rust,javascript
-./automerge-eval shrink failures/generated-42.json --adapter javascript --oracle rust
+./automerge-eval replay generated/rich-42.json --pair rust,javascript
+./automerge-eval shrink failures/rich-42.json --adapter javascript --oracle rust
 ./automerge-eval run --all --json > before.json
 # After changing the pins and rebuilding, retain the same adapter names.
 ./automerge-eval run --all --json > after.json
@@ -60,14 +60,14 @@ Omit the directory to run the full matrix for your platform after building the a
 
 * **What runs:** `run` selects single-adapter cases. `interop` and `generate` exercise ordered pairs, including self-pairs. The default is every current adapter for this OS: Rust and JavaScript, plus Swift on macOS. Add `--versions` to include the older [pinned builds](../versions.json), or name one, as in `--adapter javascript-3.5.0`.
 * **Failures:** each failed expectation states its [basis](architecture.md#what-counts-as-evidence) and source, so you can tell a broken invariant from a changed observation. Unsupported, skipped and expected failures have distinct counts and never contribute to passes. CI checks the known unsupported set separately.
-* **Shrinking:** generated failures go to `failures/`. Prefer `shrink ... --oracle rust` whenever an oracle is available, so that reductions keep the oracle passing. Without one, shrinking preserves the exact failure but cannot guarantee that the reduced scenario still makes sense.
+* **Shrinking:** generated failures go to `failures/`. Prefer `shrink ... --oracle rust` whenever an oracle is available, so that reductions keep the oracle passing. Without one, shrinking preserves the exact failure but cannot guarantee that the reduced scenario still makes sense. A crash counts as the same one if it has the same message, ignoring numbers, at the same place in the source. To reduce a timeout, set a lower limit with `--timeout SECONDS`, because every attempt waits for it. The default is 15.
 * **Output:** use `--json` for full observations and reproduction commands. Exit 1 indicates a failure, infrastructure error or report difference. Usage and input errors exit 2.
 
 ## Random schedules
 
 Pull requests replay fixed seeds, so they never fail by chance. The [random schedules workflow](../.github/workflows/random.yml) runs every generator profile on 300 new seeds each night. Its job summary gives the seed range and a command for each failure, and its artifact holds the failing schedules. To run a range locally, use `tests/random.sh SEED COUNT`.
 
-The profiles add capabilities step by step: `core`, `seq` (lists, text and counters), `history`, `rich` (binary and change exchange), `marks` and `spans` (blocks and `updateSpans`). `cursors` and `elements` stand apart: a [small model](../generators/cursors.js) of text and lists predicts every value, cursor position and element ID, so they do not rely on Automerge for the answers. Shrink their failures with `--oracle rust` where Rust passes. Without an oracle, removing a step can make a prediction wrong and look like the same failure. After each `updateSpans`, `spans` checks that the text matches what was written. Generated schedules steer around known bugs, which have scenarios of their own. The exception is `graphemes`, which is `spans` with characters of several scalars. Rust and JavaScript fail it because of [automerge/automerge#1840](https://github.com/automerge/automerge/issues/1840), so only the nightly run of the Swift fork includes it.
+The profiles add capabilities step by step: `core`, `seq` (lists, text and counters), `history`, `rich` (binary and change exchange, the default), `marks` and `spans` (blocks and `updateSpans`). `cursors` and `elements` stand apart: a [small model](../generators/cursors.js) of text and lists predicts every value, cursor position and element ID, so they do not rely on Automerge for the answers. Shrink their failures with `--oracle rust` where Rust passes. Without an oracle, removing a step can make a prediction wrong and look like the same failure. After each `updateSpans`, `spans` checks that the text matches what was written. Generated schedules steer around known bugs, which have scenarios of their own. The exception is `graphemes`, which is `spans` with characters of several scalars. Rust and JavaScript fail it because of [automerge/automerge#1840](https://github.com/automerge/automerge/issues/1840), so only the nightly run of the Swift fork includes it.
 
 ## Unreleased Automerge
 
@@ -79,9 +79,9 @@ To run it locally, install the nightly toolchain that Automerge uses for WebAsse
 rustup toolchain install nightly-2026-04-25 --profile minimal --component rust-src --target wasm32-unknown-unknown
 WASM_TOOLCHAIN=nightly-2026-04-25 npm run build:head -- main
 npm run --silent results:head
-./automerge-eval run --manifest head/versions.json --adapter javascript-head --id counter-candidates
+./automerge-eval run --manifest generated/head/versions.json --adapter javascript-head --id counter-candidates
 ```
 
-Everything it builds goes in `head/`, which Git ignores.
+Everything it builds goes in `generated/head/`, which Git ignores.
 
 A second job, on macOS, evaluates `main` of [duncan/automerge-swift](https://github.com/duncan/automerge-swift), a fork of the Swift package that builds on a newer Automerge core. The fork has its own adapter. To run it locally, build all the adapters above, then run its `scripts/evals.sh` with the path to this repository.

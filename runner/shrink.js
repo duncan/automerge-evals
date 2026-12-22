@@ -1,155 +1,117 @@
 import { isDeepStrictEqual } from "node:util"
-import { validateScenario } from "./schema.js"
+import { compact, validateScenario } from "./schema.js"
 import { evaluate, evaluateWithOracle } from "./evaluate.js"
 
 function signature(r) {
-  if (r.status !== "failed") return null
+  // An infrastructure error without a crash, such as a wrong version, says nothing about the schedule.
+  if (r?.crash) return { kind: "crash", crash: r.crash }
+  if (r?.status !== "failed") return null
   if (r.path) return { kind: "diff", path: r.path, expected: r.expected, actual: r.actual }
   if (r.error) return { kind: "reject", error: r.error }
   return null
 }
 
 function sameFailure(target, candidate, { hasOracle }) {
-  if (!target || !candidate || target.kind !== candidate.kind) return false
-  if (target.kind === "diff") {
-    if (target.path !== candidate.path) return false
-    // Without an oracle guarding scenario validity, require exact expected/actual match
-    // so shrinking cannot turn a 2-head bug into a 0-head empty doc or break literal expects.
-    if (!hasOracle) {
-      return (
-        isDeepStrictEqual(target.expected, candidate.expected) &&
-        isDeepStrictEqual(target.actual, candidate.actual)
-      )
-    }
-    return true
-  }
-  return target.error === candidate.error
+  // With an oracle guarding scenario validity, the same path is enough. Without one, require the exact
+  // values, so shrinking cannot turn a 2-head bug into a 0-head empty doc or break literal expects.
+  if (hasOracle && target.kind === "diff" && candidate?.kind === "diff") return target.path === candidate.path
+  return isDeepStrictEqual(target, candidate)
 }
 
-async function runCandidate(scenario, pair, pool, oracle) {
-  try {
-    validateScenario(scenario)
-  } catch {
-    return null
+// Remove ever smaller blocks of items while a smaller list is still accepted.
+async function reduce(items, min, accepts) {
+  let blocks = 2
+  while (items.length > min) {
+    const size = Math.ceil(items.length / blocks)
+    let reduced = false
+    for (let i = 0; i < items.length && !reduced; i += size) {
+      const fewer = items.toSpliced(i, size)
+      if (fewer.length < min || !(await accepts(fewer))) continue
+      items = fewer
+      blocks = Math.max(blocks - 1, 2)
+      reduced = true
+    }
+    if (reduced) continue
+    if (size === 1) break
+    blocks = Math.min(blocks * 2, items.length)
   }
-  let oracleResult
-  if (oracle) {
-    const matrix = scenario.category === "interop"
-    oracleResult = await evaluate(scenario, matrix ? [oracle, oracle] : [oracle], pool)
-    // In differential shrinking, the oracle must keep passing on every reduced candidate.
-    if (oracleResult.status !== "passed") return null
-  }
-  return evaluateWithOracle(scenario, pair, pool, { oracle, oracleResult })
+  return items
 }
 
-export async function shrinkScenario(original, pair, pool, { oracle } = {}) {
-  if (oracle) {
-    const matrix = original.category === "interop"
-    const oracleInitial = await evaluate(original, matrix ? [oracle, oracle] : [oracle], pool)
-    if (oracleInitial.status !== "passed") {
-      throw Error("oracle " + oracle + " did not pass on original scenario (" + oracleInitial.status + ")")
-    }
+// Drop a step with every later step that needs its document or its result.
+function withoutStep(steps, index) {
+  const docs = new Set(),
+    names = new Set()
+  return steps.filter((s, i) => {
+    const uses = [s.data, s.at, s.since, s.same, s.cursor, s.element?.[0]]
+    if (i !== index && !docs.has(s.doc) && !docs.has(s.from) && !uses.some((n) => names.has(n))) return true
+    if (s.actor) docs.add(s.doc)
+    if (s.as) names.add(s.as)
+    return false
+  })
+}
+
+// Where a mutation holds text that can be shortened.
+function texts([action, , value]) {
+  if (action === "splice") return [[4]]
+  if (action === "updateSpans") return value.flatMap((s, i) => (s.text ? [[2, i, "text"]] : []))
+  if (action !== "put" && action !== "insert") return []
+  return ["str", "text"].filter((tag) => typeof value[tag] === "string").map((tag) => [2, tag])
+}
+
+export async function shrinkScenario(scenario, pair, pool, { oracle } = {}) {
+  // A known failure can be shrunk like any other.
+  const { xfail, ...rest } = scenario
+  const original = validateScenario(rest)
+  let attempts = 0
+  // In differential shrinking, the oracle must pass on every candidate.
+  const run = async (candidate) => {
+    if (!oracle) return { result: await evaluate(candidate, pair, pool) }
+    const oracleResult = await evaluate(candidate, candidate.category === "interop" ? [oracle, oracle] : [oracle], pool)
+    if (oracleResult.status !== "passed") return { oracleStatus: oracleResult.status }
+    return { result: await evaluateWithOracle(candidate, pair, pool, { oracle, oracleResult }) }
   }
-  const initial = await runCandidate(original, pair, pool, oracle)
-  const target = initial && signature(initial)
-  if (!target) {
-    throw Error(
-      "scenario did not fail semantically (status: " + (initial?.status || "invalid") + ")",
-    )
-  }
+  const { result, oracleStatus } = await run(original)
+  if (oracleStatus) throw Error("oracle " + oracle + " did not pass on original scenario (" + oracleStatus + ")")
+  const target = signature(result)
+  if (!target) throw Error("scenario has no failure to shrink (status: " + result.status + ")")
 
   let best = structuredClone(original)
-  let attempts = 0
-  const hasOracle = Boolean(oracle)
-  const accepts = async (cand) => {
+  const accepts = async (candidate) => {
+    try {
+      validateScenario(candidate)
+    } catch {
+      return false
+    }
     attempts++
-    const r = await runCandidate(cand, pair, pool, oracle)
-    return Boolean(r && sameFailure(target, signature(r), { hasOracle }))
+    if (!sameFailure(target, signature((await run(candidate)).result), { hasOracle: Boolean(oracle) })) return false
+    best = candidate
+    return true
   }
-
-  // Phase 1: delta-debug removable steps (coarse-to-fine blocks).
-  let n = 2
-  while (best.steps.length > 2) {
-    const len = best.steps.length
-    const size = Math.max(1, Math.ceil(len / n))
-    let reduced = false
-    for (let i = 0; i < len; i += size) {
-      const steps = [...best.steps.slice(0, i), ...best.steps.slice(i + size)]
-      const cand = { ...best, steps }
-      if (await accepts(cand)) {
-        best = cand
-        n = Math.max(n - 1, 2)
-        reduced = true
-        break
-      }
-    }
-    if (!reduced) {
-      if (n >= len) break
-      n = Math.min(n * 2, len)
-    }
+  // Try a value in place of the one at a path within the best scenario so far.
+  const at = (path) => path.reduce((o, k) => o[k], best)
+  const acceptsAt = (path) => (value) => {
+    const candidate = structuredClone(best)
+    path.slice(0, -1).reduce((o, k) => o[k], candidate)[path.at(-1)] = value
+    return accepts(candidate)
   }
+  const reduceAt = (path, min) => reduce(at(path), min, acceptsAt(path))
 
-  // Phase 2: drop individual mutations inside multi-mutation edit steps.
-  for (let i = 0; i < best.steps.length; i++) {
-    const step = best.steps[i]
-    if (step.op !== "edit" || step.do.length <= 1) continue
-    let j = 0
-    while (j < best.steps[i].do.length && best.steps[i].do.length > 1) {
-      const nextDo = best.steps[i].do.filter((_, idx) => idx !== j)
-      const steps = best.steps.map((s, idx) => (idx === i ? { ...s, do: nextDo } : s))
-      const cand = { ...best, steps }
-      if (await accepts(cand)) best = cand
-      else j++
-    }
+  // Whole documents and results first, then blocks of steps.
+  for (let i = 0; i < best.steps.length; ) {
+    const { actor, as } = best.steps[i]
+    if (!((actor || as) && (await acceptsAt(["steps"])(withoutStep(best.steps, i))))) i++
   }
-
-  // Phase 3: drop spans from updateSpans mutations, last first.
-  for (let i = 0; i < best.steps.length; i++) {
-    for (let j = 0; j < (best.steps[i].do?.length ?? 0); j++) {
-      if (best.steps[i].do[j][0] !== "updateSpans") continue
-      for (let k = best.steps[i].do[j][2].length - 1; k >= 0; k--) {
-        const cand = structuredClone(best)
-        cand.steps[i].do[j][2].splice(k, 1)
-        if (await accepts(cand)) best = cand
-      }
-    }
-  }
-
-  // Phase 4: shrink string/text payloads inside edits by Unicode scalar count.
-  for (let i = 0; i < best.steps.length; i++) {
-    const step = best.steps[i]
-    if (step.op !== "edit") continue
-    for (let j = 0; j < step.do.length; j++) {
-      const m = best.steps[i].do[j]
-      const getText = (mut) => {
-        if (mut[0] === "splice") return mut[4]
-        if ((mut[0] === "put" || mut[0] === "insert") && mut[2]) {
-          if (typeof mut[2].str === "string") return mut[2].str
-          if (typeof mut[2].text === "string") return mut[2].text
-        }
-        return null
-      }
-      const setText = (mut, txt) => {
-        if (mut[0] === "splice") return [mut[0], mut[1], mut[2], mut[3], txt]
-        const key = typeof mut[2].str === "string" ? "str" : "text"
-        return [mut[0], mut[1], { [key]: txt }]
-      }
-      const current = getText(m)
-      if (!current || Array.from(current).length <= 1) continue
-      let scalars = Array.from(current)
-      while (scalars.length > 1) {
-        const half = scalars.slice(0, Math.floor(scalars.length / 2))
-        const nextMut = setText(best.steps[i].do[j], half.join(""))
-        const steps = best.steps.map((s, si) =>
-          si === i ? { ...s, do: s.do.map((x, mi) => (mi === j ? nextMut : x)) } : s,
-        )
-        const cand = { ...best, steps }
-        if (await accepts(cand)) {
-          best = cand
-          scalars = half
-        } else {
-          break
-        }
+  await reduceAt(["steps"], 2)
+  for (const i of best.steps.keys()) {
+    if (!best.steps[i].do) continue
+    await reduceAt(["steps", i, "do"], 1)
+    for (const j of best.steps[i].do.keys()) {
+      const mutation = ["steps", i, "do", j]
+      if (at(mutation)[0] === "updateSpans") await reduceAt([...mutation, 2], 0)
+      for (const path of texts(at(mutation))) {
+        const accept = acceptsAt([...mutation, ...path])
+        await reduce(Array.from(at([...mutation, ...path])), 1, (scalars) => accept(scalars.join("")))
       }
     }
   }
@@ -159,6 +121,6 @@ export async function shrinkScenario(original, pair, pool, { oracle } = {}) {
     shrunkSteps: best.steps.length,
     attempts,
     changed: !isDeepStrictEqual(original, best),
-    scenario: best,
+    scenario: compact(best),
   }
 }

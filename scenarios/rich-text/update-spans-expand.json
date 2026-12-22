@@ -5,7 +5,7 @@
   "description": "Marks created from spans grow at their edges as the default or the mark's own setting says.",
   "basis": "reference",
   "source": "automerge rust/automerge-0.13.0, rust/automerge/tests/block_tests.rs, update_spans_uses_expand_config, with a second mark that uses the default",
-  "requires": ["core@1", "text@1", "marks@1", "spans@1"],
+  "requires": ["marks@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": ""}]]},

@@ -5,11 +5,6 @@
   "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs overlong_leb",
   "description": "Accept a valid upstream counter file and reject length-mismatch and overlong LEB128 encodings without corrupting live handles.",
   "basis": "specified",
-  "requires": [
-    "core@1",
-    "counter@1",
-    "binary@1"
-  ],
   "steps": [
     {"op": "load", "doc": "ok", "actor": "aa", "file": "counter_value_is_ok.automerge", "sha256": "e134b79caabed184f97526c5ba32e638dc68b949b036c1d69071c8ce79fb22a8"},
     {"op": "check", "doc": "ok", "as": "before", "expect": {"state": {"a": {"counter": "2000"}}, "heads": ["d473daa6f553b7786d5ff0e300b2d64b7fb2f043e2e177f26408a589705e1547"]}},

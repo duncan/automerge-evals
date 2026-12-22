@@ -5,7 +5,6 @@
   "description": "Replace the value of a list item that a cursor is on. The item stays in its place, so the cursor stays on it.",
   "basis": "invariant",
   "source": "Original automerge-evals scenario, v1",
-  "requires": ["core@1", "list@1", "cursors@1", "list-cursors@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["items"], {"list": []}], ["insert", ["items", 0], {"str": "a"}], ["insert", ["items", 1], {"str": "b"}], ["insert", ["items", 2], {"str": "c"}]]},

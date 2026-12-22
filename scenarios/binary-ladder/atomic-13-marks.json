@@ -5,7 +5,6 @@
   "description": "Marks with a boolean, a string and a removal isolate the mark name and expand columns.",
   "basis": "invariant",
   "source": "Original automerge-evals binary ladder, v1 (rung 13: mark operations)",
-  "requires": ["core@1", "text@1", "marks@1", "binary@1", "changes@1"],
   "fixture": "a",
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},

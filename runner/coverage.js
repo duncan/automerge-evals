@@ -1,15 +1,11 @@
 // Render CI artifacts, or run the full matrix locally when no directory is supplied.
 import { spawnSync } from "node:child_process"
-import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { fileURLToPath } from "node:url"
+import { labelOf, read, root } from "./schema.js"
 
-const root = fileURLToPath(new URL("../", import.meta.url))
-const read = (file) => JSON.parse(readFileSync(file, "utf8"))
-const { repository, adapters } = read(join(root, "versions.json"))
+const manifest = read(join(root, "versions.json"))
+const { repository, adapters } = manifest
 export { adapters }
-const defaultLabels = { rust: "Rust", javascript: "JavaScript", swift: "Swift" }
-const labelOf = (id) => adapters[id]?.label || defaultLabels[id] || id
 
 export function collect(directory, name, command) {
   if (directory) return read(join(directory, name + ".json"))
@@ -31,7 +27,7 @@ const suites = [
 
 export function report(name, directory) {
   const adapter = adapters[name]
-  const label = labelOf(name)
+  const label = labelOf(manifest, name)
   const pairs = new Set()
   const partnerGaps = new Map()
   const gaps = new Map()
@@ -58,7 +54,7 @@ export function report(name, directory) {
         const partner = r.adapters.find((a) => a !== name)
         if (partner && self.get(r.id).status === "unsupported") continue
         if (partner) {
-          const key = labelOf(partner) + " · `" + r.reason + "`"
+          const key = labelOf(manifest, partner) + " · `" + r.reason + "`"
           if (!partnerGaps.has(key)) partnerGaps.set(key, new Set())
           partnerGaps.get(key).add(id)
         } else {

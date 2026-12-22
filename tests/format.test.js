@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { RULES } from "../generators/format-rules.js"
-import { inspectFile, rle, sleb, uleb } from "../runner/format.js"
+import { changeBody, chunk, inspectFile, rle, sleb, uleb } from "../runner/format.js"
 import { check, render } from "../runner/format-results.js"
 import { read, root } from "../runner/schema.js"
 
@@ -52,4 +52,12 @@ test("a build that accepts everything is reported, not excused", async () => {
   const table = render(new Map([["Lib 1", found]]), rules)
   assert.match(table, /`chunk-magic` \| read, write \| accepts \|/)
   assert.match(table, /1 of 2/)
+})
+
+test("the reader finds a repeated column anywhere and refuses an endless run", () => {
+  const file = (edit) => chunk(1, changeBody([{ key: "x" }], { edit }))
+  const repeated = inspectFile(file((list) => [...list, list.find(([spec]) => spec === 66)]))
+  assert(repeated.broken.has("column-unique") && repeated.broken.has("column-order"))
+  for (const [spec, run] of [[52, uleb(2 ** 40)], [66, Buffer.concat([sleb(0), uleb(2 ** 40)])]])
+    assert.match(inspectFile(file((list) => list.map((c) => (c[0] === spec ? [spec, run] : c)))).broken.error, /too long/)
 })

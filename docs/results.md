@@ -28,7 +28,7 @@ Differences that a scenario expects from a particular build. If one starts to pa
 
 These observations come from upstream automerge-swift 0.7.2, built from a clean SwiftPM directory with the committed lockfile and no custom Swift or Rust code.
 
-The public API does not expose operation IDs for scalar conflicts, so cases that require `conflicts@1` are unsupported. The default random schedule needs them for every seed. The disjoint schedule gives each writer its own scalar key, so Swift can run it.
+The public API does not expose operation IDs for scalar conflicts, so cases that require `conflicts@1` are unsupported. Random schedules need them for every seed, unless they are disjoint. A disjoint schedule gives each writer its own scalar key, so Swift can run it.
 
 Direct Swift probes loaded both conflict fixtures as documents and as individual changes. They recovered distinct values 456 and 789 at the conflicting frontier. Concurrent equal writes returned a single set member despite two heads. Two further observations matter when interpreting the pass counts. Swift object equality changed across an actor table reorder even though the old handle still worked, and a raw pre-epoch Date round trip lost one millisecond. The [adapter notes](../adapters/swift/README.md) explain the conversions used for portable checks.
 

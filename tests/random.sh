@@ -18,7 +18,7 @@ shift 2
 status=0
 echo "Seeds from $seed, $count per profile, on $(uname -s)"
 echo
-for profile in ${RANDOM_PROFILES:-default core seq history rich marks spans cursors elements}; do
+for profile in ${RANDOM_PROFILES:-core seq history rich marks spans cursors elements}; do
     for keys in shared disjoint; do
         options=(--profile "$profile" --seed "$seed" --count "$count" "$@")
         case "$profile" in

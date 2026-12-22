@@ -9,12 +9,17 @@ import { isDeepStrictEqual, parseArgs } from "node:util"
 import { RULES } from "../generators/format-rules.js"
 import { Adapter, Rejection } from "./adapter.js"
 import { inspectFile } from "./format.js"
-import { replaceTable } from "./results.js"
-import { read, root } from "./schema.js"
+import { replaceTable, requirePlatform } from "./results.js"
+import { labelOf, read, root } from "./schema.js"
 
 const PATH = root + "docs/binary-format.md"
-const labels = { rust: "Rust", javascript: "JavaScript", swift: "Swift" }
-const panicked = (e) => !(e instanceof Rejection) || /panic/i.test(e.message)
+// WebAssembly and Swift catch a panic and report it. In Rust it ends the process. Anything else that
+// is not a rejection is a mistake in this program, so do not blame the build for it.
+const panicked = (adapter, e) => {
+  if (e instanceof Rejection) return /panic/i.test(e.message)
+  if (adapter.dead) return true
+  throw e
+}
 
 // Ordinary documents, to check the files that a build writes. Covers concurrent actors, nested
 // objects, deletions, long text, and keys whose UTF-8 and UTF-16 orders differ.
@@ -43,12 +48,12 @@ async function written(send) {
 }
 
 // Returns null if the build follows the rule for this file, or how it differs.
-async function readCase(send, c) {
+async function readCase(adapter, send, c) {
   const load = (doc, actor, data) => send("load", { doc, actor, data })
   try {
     await load("a", "ee", c.bytes.toString("hex"))
   } catch (e) {
-    if (panicked(e)) return "panics"
+    if (panicked(adapter, e)) return "panics"
     return "state" in c ? "rejects" : null
   }
   if (!("state" in c)) return "accepts"
@@ -56,16 +61,17 @@ async function readCase(send, c) {
     if (c.state && !isDeepStrictEqual((await send("inspect", { doc: "a" })).state, c.state)) return "differs"
     const saved = await send("save", { doc: "a" })
     const document = inspectFile(Buffer.from(saved, "hex")).chunks[0]
+    if (document?.kind !== "document") return "saves a damaged file"
     if (c.heads && !isDeepStrictEqual(document.heads, c.heads)) return "differs"
     if (c.keeps && !c.keeps(document)) return "drops it"
     try {
       await load("b", "ef", saved)
     } catch (e) {
-      return panicked(e) ? "panics" : "saves a damaged file"
+      return panicked(adapter, e) ? "panics" : "saves a damaged file"
     }
     return null
   } catch (e) {
-    return panicked(e) ? "panics" : "rejects"
+    return panicked(adapter, e) ? "panics" : "rejects"
   }
 }
 
@@ -86,7 +92,7 @@ export async function check(definition, rules = RULES) {
           adapter.start()
           await send("hello")
         } else await send("reset")
-        const difference = await readCase(send, c)
+        const difference = await readCase(adapter, send, c)
         if (difference) found.push({ difference, name: c.name })
       }
       if (write && files.some((f) => f.broken.has(id))) found.push({ difference: "writes", name: "its own files" })
@@ -141,12 +147,13 @@ async function main() {
   if (o.check && o.manifest) throw Error("--check compares only the pinned builds")
   const manifest = read(o.manifest ? resolve(o.manifest) : root + "versions.json")
   const all = { ...manifest.adapters, ...manifest.builds }
+  requirePlatform(all)
   const names = Object.keys(manifest.adapters).flatMap((f) => Object.keys(all).filter((n) => (all[n].family ?? n) === f))
   const builds = new Map(
     await Promise.all(
       names.map(async (n) => {
         const family = all[n].family ?? n
-        return [(labels[family] ?? family) + " " + all[n].version, await check({ ...all[n], family })]
+        return [labelOf(manifest, family) + " " + all[n].version, await check({ ...all[n], family })]
       }),
     ),
   )

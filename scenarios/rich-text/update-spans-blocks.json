@@ -5,7 +5,6 @@
   "description": "Changing a block's type, adding a parent and dropping an attribute leaves only the new contents.",
   "basis": "reference",
   "source": "automerge rust/automerge-0.13.0, rust/automerge/tests/block_tests.rs, update_blocks_change_block_properties and update_spans_delete_attribute",
-  "requires": ["core@1", "text@1", "list@1", "spans@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": ""}]]},

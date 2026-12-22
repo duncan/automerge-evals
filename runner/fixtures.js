@@ -1,20 +1,33 @@
 import { createHash } from "node:crypto"
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readdirSync, writeFileSync } from "node:fs"
+import { join, relative, sep } from "node:path"
 import { root, read, readUpstreamBinary, validate } from "./schema.js"
 import {
   checkHistory,
   compare,
+  compareContents,
+  compareObservations,
   compareWithOracle,
   execute,
-  relevant,
+  inspect,
 } from "./evaluate.js"
 
 const digest = (data) => createHash("sha256").update(data).digest("hex")
 const path = (id) => root + "fixtures/" + id + ".json"
-const inspect = async (s, adapter, doc) => relevant(s, await adapter.send({ op: "inspect", doc }))
-const provenance = ({ command, platforms, ...rest }) => rest
+// Every fixture comes from the same release, so its pin is stored once.
+const REFERENCE = root + "fixtures/reference.json"
+const pin = ({ package: name, version, tag, revision, source }) => ({ package: name, version, tag, revision, source })
+// Rewording a scenario does not change the fixture. Changing what it does or saves would.
+const stepsHash = (s) => digest(JSON.stringify([s.fixture, s.steps]))
 
-export function generateFixture(reference, file) {
+export function writeReference(adapter) {
+  writeFileSync(REFERENCE, JSON.stringify(pin(adapter), null, 2) + "\n")
+}
+export function checkReference(adapter) {
+  compare(read(REFERENCE), pin(adapter), "provenance")
+}
+
+export function generateFixture() {
   return async (s, writer, reader, result) => {
     await execute(s, writer, reader, result)
     const doc = s.fixture
@@ -27,8 +40,7 @@ export function generateFixture(reference, file) {
     const fixture = {
       format: 1,
       id: s.id,
-      reference,
-      sourceHash: digest(readFileSync(file)),
+      stepsHash: stepsHash(s),
       payloadHash: digest(JSON.stringify(payload)),
       payload,
       observation,
@@ -46,11 +58,10 @@ export function readFixture(id) {
   return f
 }
 
-export function verifyFixture(reference, file) {
+export function verifyFixture() {
   return async (s, writer, reader, result) => {
     const f = readFixture(s.id)
-    compare(provenance(reference), provenance(f.reference), "provenance")
-    compare(digest(readFileSync(file)), f.sourceHash, "scenario digest")
+    compare(f.stepsHash, stepsHash(s), "scenario steps digest")
     await execute(s, writer, reader, result)
     compare(f.observation, await inspect(s, writer, s.fixture), "pinned writer")
     await writer.send({ op: "reset" })
@@ -88,7 +99,7 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
     const actual = await inspect(s, reader, doc)
     checkHistory(actual)
     result.observations[doc] = actual
-    compare(observation, actual, doc)
+    compareObservations(observation, actual, doc)
 
     // Exercise a post-import write, save/load and change export, ensuring imported history stays intact.
     const key = "__post_import"
@@ -96,11 +107,8 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
     await reader.send({ op: "edit", doc, do: [["put", [key], { bool: true }]] })
     const edited = await inspect(s, reader, doc)
     checkHistory(edited)
-    compare({ ...observation.state, [key]: { bool: true } }, edited.state, doc + "/post-edit/state")
-    compare(observation.objects, edited.objects, doc + "/post-edit/objects")
-    compare(observation.conflicts, edited.conflicts, doc + "/post-edit/conflicts")
-    compare(observation.marks, edited.marks, doc + "/post-edit/marks")
-    compare(observation.spans, edited.spans, doc + "/post-edit/spans")
+    const state = { ...observation.state, [key]: { bool: true } }
+    compareContents({ ...observation, state }, edited, doc + "/post-edit")
     for (const [hash, deps] of Object.entries(observation.graph)) {
       compare(deps, edited.graph[hash], doc + "/post-edit/graph/" + hash)
     }
@@ -118,7 +126,7 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
     await reader.send({ op: "load", doc: reloadDoc, actor: index === 0 ? "fffe" : "ffff", data: bytes })
     const reloaded = await inspect(s, reader, reloadDoc)
     checkHistory(reloaded)
-    compare(edited, reloaded, doc + "/post-edit/reload")
+    compareObservations(edited, reloaded, doc + "/post-edit/reload")
 
     result.operation = { op: "post-import-changes", doc }
     const exportedChanges = await reader.send({ op: "changes", doc, since: [] })
@@ -128,7 +136,7 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
     await reader.send({ op: "apply", doc: changesDoc, data: exportedChanges })
     const reapplied = await inspect(s, reader, changesDoc)
     checkHistory(reapplied)
-    compare(edited, reapplied, doc + "/post-edit/changes-reload")
+    compareObservations(edited, reapplied, doc + "/post-edit/changes-reload")
 
     // With an oracle, independently validate the candidate's encoded document and changes.
     if (oracle) {
@@ -137,7 +145,7 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
       await oracle.send({ op: "load", doc: "from_doc", actor: "f001", data: bytes })
       const oracleFromDoc = await inspect(s, oracle, "from_doc")
       checkHistory(oracleFromDoc)
-      compare(edited, oracleFromDoc, "oracle/" + doc + "/post-edit/document")
+      compareObservations(edited, oracleFromDoc, "oracle/" + doc + "/post-edit/document")
 
       result.operation = { op: "oracle-verify-post-import-changes", doc }
       const oracleFromChanges = await applyOrderedChanges(
@@ -148,7 +156,7 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
         exportedChanges,
         "oracle/" + doc + "/post-edit/changes",
       )
-      compare(edited, oracleFromChanges, "oracle/" + doc + "/post-edit/changes")
+      compareObservations(edited, oracleFromChanges, "oracle/" + doc + "/post-edit/changes")
     }
   }
 
@@ -161,17 +169,7 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
     result.operation = { op: "oracle-verify-fresh-observation", doc: s.fixture }
     const authored = await inspect(s, reader, s.fixture)
     checkHistory(authored)
-    const oracleCaps = (await oracle.hello()).capabilities
-    const readerCaps = (await reader.hello()).capabilities
-    const compareConflicts =
-      oracleCaps.includes("conflicts@1") && readerCaps.includes("conflicts@1")
-    const hasCV = (caps) => caps.includes("conflict-values@1") || caps.includes("conflicts@1")
-    const compareConflictValues = hasCV(oracleCaps) && hasCV(readerCaps)
-    compareWithOracle(
-      { [s.fixture]: observation },
-      { [s.fixture]: authored },
-      { compareConflicts, compareConflictValues },
-    )
+    compareWithOracle({ [s.fixture]: observation }, { [s.fixture]: authored })
     result.operation = { op: "oracle-verify-fresh-save", doc: s.fixture }
     const freshDoc = await reader.send({ op: "save", doc: s.fixture })
     result.operation = { op: "oracle-verify-fresh-changes-export", doc: s.fixture }
@@ -182,7 +180,7 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
     await oracle.send({ op: "load", doc: "fresh_doc", actor: "f003", data: freshDoc })
     const oracleFreshDoc = await inspect(s, oracle, "fresh_doc")
     checkHistory(oracleFreshDoc)
-    compare(authored, oracleFreshDoc, "oracle/fresh/document")
+    compareObservations(authored, oracleFreshDoc, "oracle/fresh/document")
 
     result.operation = { op: "oracle-verify-fresh-changes", doc: s.fixture }
     compare(Object.keys(authored.graph).length, freshChanges.length, "oracle/fresh/changes/count")
@@ -194,7 +192,7 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
       freshChanges,
       "oracle/fresh/changes",
     )
-    compare(authored, oracleFreshChanges, "oracle/fresh/changes")
+    compareObservations(authored, oracleFreshChanges, "oracle/fresh/changes")
   }
 }
 
@@ -225,17 +223,9 @@ export function verifyUpstreamManifest() {
     readUpstreamBinary(entry.file, entry.sha256)
     declared.add(entry.file)
   }
-  for (const rel of readdirSync(dir, { recursive: true })) {
-    const full = dir + rel
-    if (rel === "manifest.json" || declared.has(rel)) continue
-    if (existsSync(full) && !readdirSync(dir).includes(rel + "/")) {
-      try {
-        readFileSync(full)
-        throw Error("untracked upstream binary " + rel)
-      } catch (e) {
-        if (e.code !== "EISDIR") throw e
-      }
-    }
+  for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    const file = relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/")
+    if (!entry.isDirectory() && !declared.has(file)) throw Error("untracked upstream binary " + file)
   }
   return manifest.files.length
 }

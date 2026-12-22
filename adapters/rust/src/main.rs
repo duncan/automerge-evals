@@ -2,8 +2,8 @@ use automerge::{
     hydrate,
     marks::{ExpandMark, Mark, UpdateSpansConfig},
     transaction::{CommitOptions, Transactable},
-    ActorId, AutoCommit, Change, ChangeHash, Cursor, CursorPosition, MoveCursor, ObjId, ObjType, Prop,
-    ReadDoc, ScalarValue as S, Span, TextEncoding, Value, ROOT,
+    ActorId, AutoCommit, Change, ChangeHash, Cursor, CursorPosition, MoveCursor, ObjId, ObjType,
+    Prop, ReadDoc, ScalarValue as S, Span, TextEncoding, Value, ROOT,
 };
 use serde_json::{json, Value as J};
 use std::{
@@ -354,7 +354,8 @@ impl<'a> Sequence<'a> {
             Some(at) => self.doc.length_at(&self.obj, at),
             None => self.doc.length(&self.obj),
         };
-        let ids = (0..length).map(|i| Ok(self.get(i.into())?.ok_or("missing element")?.to_string()));
+        let ids =
+            (0..length).map(|i| Ok(self.get(i.into())?.ok_or("missing element")?.to_string()));
         ids.collect()
     }
     fn cursor(&self, r: &J) -> Result<J> {
@@ -379,7 +380,9 @@ impl<'a> Sequence<'a> {
         }
         let cursor = Cursor::try_from(string(&r["cursor"])?)?;
         let at = self.at.as_deref().map(Into::into);
-        Ok(json!(self.doc.get_cursor_position(&self.obj, &cursor, at)?))
+        Ok(json!(self
+            .doc
+            .get_cursor_position(&self.obj, &cursor, at)?))
     }
 }
 

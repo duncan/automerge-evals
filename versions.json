@@ -3,6 +3,7 @@
   "repository": "https://github.com/automerge/automerge",
   "adapters": {
     "rust": {
+      "label": "Rust",
       "command": ["adapters/rust/target/debug/automerge-eval-rust"],
       "package": "automerge",
       "version": "0.13.0",
@@ -11,6 +12,7 @@
       "source": "https://crates.io/crates/automerge/0.13.0"
     },
     "javascript": {
+      "label": "JavaScript",
       "command": ["node", "adapters/javascript/main.js"],
       "package": "@automerge/automerge",
       "version": "3.6.0",
@@ -20,6 +22,7 @@
       "source": "https://registry.npmjs.org/-/npm/v1/attestations/@automerge%2fautomerge@3.6.0"
     },
     "swift": {
+      "label": "Swift",
       "command": ["adapters/swift/.build/debug/automerge-eval-swift"],
       "package": "automerge/automerge-swift",
       "version": "0.7.2",

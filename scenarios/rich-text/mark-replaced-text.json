@@ -5,7 +5,6 @@
   "description": "Deleting all of a bold word and typing in its place gives plain text.",
   "basis": "reference",
   "source": "automerge rust/automerge-0.13.0, rust/automerge/tests/block_tests.rs, test_mark_behavior_on_delete_insert",
-  "requires": ["core@1", "text@1", "marks@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "hello"}]]},

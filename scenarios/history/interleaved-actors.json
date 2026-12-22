@@ -5,10 +5,6 @@
   "category": "history",
   "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs fork_at_current_heads_after_interleaved_actor_changes",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "history@1"
-  ],
   "xfail": {
     "swift": {
       "step": 8,

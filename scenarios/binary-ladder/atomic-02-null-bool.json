@@ -5,11 +5,6 @@
   "source": "Original automerge-evals binary ladder, v1 (rung 2: null and boolean value tags)",
   "description": "Single-change root map with null, false and true isolates actor table, key string and boolean/null value columns.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "binary@1",
-    "changes@1"
-  ],
   "fixture": "a",
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},

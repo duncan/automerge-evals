@@ -13,78 +13,6 @@ function rng(seed) {
   }
 }
 
-function generateLegacy(seed, { disjoint = false } = {}) {
-  const pick = rng(seed)
-  const steps = []
-  const add = (op, doc, fields = {}) => steps.push({ op, doc, ...fields })
-  add("create", "a", { actor: "aa" })
-  add("edit", "a", {
-    do: [
-      ["put", ["n"], { counter: "0" }],
-      ["put", ["line"], { text: "→" }],
-      ["put", ["items"], { list: [] }],
-    ],
-  })
-  add("check", "a", { as: "base" })
-  for (const doc of ["b", "c"]) add("fork", doc, { from: "a", actor: { b: "bb", c: "cc" }[doc] })
-  let total = 0
-  for (const doc of ["a", "b", "c"]) {
-    const n = pick([3, 5, 7, 9])
-    for (let i = 0; i < n; i++) {
-      const delta = pick([-3, -1, 1, 2, 7])
-      const token = doc + pick(["🍉", "é", "a", "👩‍💻", "é", "🇬🇧"])
-      // Draw the same random numbers in both schedules. Disjoint writers
-      // share the list, text and counter, but each owns one scalar key.
-      const key = pick([0, 1, 2])
-      const edit = pick([
-        ["put", ["k" + (disjoint ? "abc".indexOf(doc) : key)], { str: token }],
-        ["splice", ["line"], 0, 0, token],
-        ["insert", ["items", 0], { str: token }],
-      ])
-      total += delta
-      add("edit", doc, { do: [edit, ["inc", ["n"], String(delta)]] })
-    }
-  }
-  add("fork", "reverse", { from: "a", actor: "dd" })
-  for (const from of ["b", "c"]) add("merge", "a", { from })
-  add("check", "a", { as: "joined", expect: { headCount: 3 } })
-  for (const from of ["c", "b"]) add("merge", "reverse", { from })
-  add("check", "reverse", { as: "reversed", same: "joined" })
-  add("merge", "a", { from: "b" })
-  add("check", "a", { as: "again", same: "joined" })
-  add("save", "a", { as: "bytes" })
-  add("load", "foreign", { actor: "ee", side: "reader", data: "bytes" })
-  add("check", "foreign", { as: "persisted", same: "joined" })
-  add("check", "foreign", { as: "past", at: "base", same: "base" })
-  add("changes", "a", { as: "all" })
-  add("create", "fresh", { actor: "ff", side: "reader" })
-  for (const key of ["once", "twice"]) {
-    add("apply", "fresh", { data: "all" })
-    add("check", "fresh", { as: key, same: "joined" })
-  }
-  // Project the document down to the independently modelled counter.
-  add("edit", "fresh", { do: ["items", "line", "k0", "k1", "k2"].map((k) => ["del", [k]]) })
-  add("check", "fresh", { as: "total", expect: { state: { n: { counter: String(total) } } } })
-  add("save", "fresh", { as: "return" })
-  add("load", "back", { actor: "abcd", data: "return" })
-  add("check", "back", { as: "returned", same: "total" })
-  const capabilities = ["core", "text", "list", "counter", "history", "binary", "changes"]
-  if (!disjoint) capabilities.push("conflicts")
-  return {
-    format: 1,
-    id: (disjoint ? "disjoint-" : "generated-") + seed,
-    category: "interop",
-    seed,
-    description: disjoint
-      ? "Disjoint scalar keys, concurrent list, counter and text edits and mixed round trips"
-      : "Three offline writers, opposite merge orders and a mixed round trip",
-    source: "generators/random.js v2",
-    basis: "invariant",
-    requires: capabilities.map((x) => x + "@1"),
-    steps,
-  }
-}
-
 // One writer's formatted text: an array of { char, marks } and { block } items, one per position.
 // It keeps edits in bounds. It ignores mark expansion, so its marks are exact only after updateSpans.
 function textSpans(items) {
@@ -167,48 +95,52 @@ function richTextEdit(kind, items, token, pick) {
   return [["updateSpans", path, textSpans(next), { default: pick(EXPANDS), marks }], next]
 }
 
-// Capability-tiered profiles for incremental implementation and differential oracle testing:
-//   core    -> core@1 (+ conflicts@1 unless disjoint)
-//   seq     -> core + list@1 + text@1 + counter@1 (mid-index inserts, deletes, replacements, splices)
-//   history -> seq + history@1 (multiple historical frontiers)
-//   rich    -> history + binary@1 + changes@1 + queue@1 (interop with shuffled/duplicate delivery)
-//   marks   -> rich + marks@1 (formatting that overlaps typing and other formatting)
-//   spans   -> marks + spans@1 (block markers and whole-text updates)
-//   graphemes -> spans, also with characters of several scalars. Rust and JavaScript fail these because
-//                of automerge/automerge#1840, so run it only for implementations without that bug.
-//   cursors  -> text, history, binary and cursors@1, with all results predicted by a model
-//   elements -> cursors + lists and elements@1
-export const PROFILES = [
-  ...["default", "core", "seq", "history", "rich", "marks", "spans", "graphemes"],
-  ...["cursors", "elements"],
-]
+const SEQ = ["core", "list", "text", "counter"]
+const RICH = [...SEQ, "history", "binary", "changes", "queue"]
+// Each profile covers these capabilities, so that an implementation can add them in turn. Schedules
+// that share scalar keys also need conflicts@1.
+const CAPABILITIES = {
+  core: ["core"],
+  // Inserts, deletes, replacements and splices anywhere in a list or text.
+  seq: SEQ,
+  // Reads at several points in the past.
+  history: [...SEQ, "history"],
+  // Exchange between implementations, with changes shuffled and repeated.
+  rich: RICH,
+  // Formatting that overlaps typing and other formatting.
+  marks: [...RICH, "marks"],
+  // Block markers and whole-text updates.
+  spans: [...RICH, "marks", "spans"],
+  // The same, also with characters of several scalars. Rust and JavaScript fail these because of
+  // automerge/automerge#1840, so run it only for implementations without that bug.
+  graphemes: [...RICH, "marks", "spans"],
+}
+// A model in cursors.js predicts every result of these. They write no scalar keys.
+export const MODELLED = ["cursors", "elements"]
+export const PROFILES = [...Object.keys(CAPABILITIES), ...MODELLED]
 
-export function generate(seed, { disjoint = false, profile = "default" } = {}) {
+export function generate(seed, { disjoint = false, profile = "rich" } = {}) {
   if (!PROFILES.includes(profile)) throw Error("unknown profile " + profile)
-  if (profile === "default") return generateLegacy(seed, { disjoint })
-
   const pick = rng(seed)
-  // These write no scalar keys, so disjoint schedules are the same.
-  if (profile === "cursors" || profile === "elements")
+  if (MODELLED.includes(profile)) {
+    if (disjoint) throw Error(profile + " has no scalar keys to keep apart")
     return {
       format: 1,
-      id: (disjoint ? "disjoint-" : "") + profile + "-" + seed,
+      id: profile + "-" + seed,
       seed,
       description: "Generated " + profile + " schedule (seed " + seed + ")",
       source: "generators/cursors.js v1 (" + profile + ")",
       basis: "invariant",
       ...generateCursors(pick, { elements: profile === "elements" }),
     }
-  const hasSeq = profile !== "core"
-  const hasSpans = profile === "spans" || profile === "graphemes"
-  const hasMarks = profile === "marks" || hasSpans
-  const hasWire = profile === "rich" || hasMarks
-  const hasHistory = profile === "history" || hasWire
+  }
+  const capabilities = [...CAPABILITIES[profile], ...(disjoint ? [] : ["conflicts"])]
+  const has = (capability) => capabilities.includes(capability)
   const steps = []
   const add = (op, doc, fields = {}) => steps.push({ op, doc, ...fields })
 
   // Formatted text starts longer, so that concurrent ranges overlap.
-  const initialText = hasMarks ? "Plan 💡 the day" : "a💡b"
+  const initialText = has("marks") ? "Plan 💡 the day" : "a💡b"
   let initialItems = plain(initialText)
 
   add("create", "a", { actor: "aa" })
@@ -217,7 +149,7 @@ export function generate(seed, { disjoint = false, profile = "default" } = {}) {
     ["put", ["meta", "tag"], { str: "v0" }],
     ["put", ["k0"], { int: "1" }],
   ]
-  if (hasSeq) {
+  if (has("list")) {
     initDo.push(
       ["put", ["n"], { counter: "0" }],
       ["put", ["line"], { text: initialText }],
@@ -226,7 +158,7 @@ export function generate(seed, { disjoint = false, profile = "default" } = {}) {
       ["insert", ["items", 1], { int: "1" }],
     )
   }
-  if (hasSpans) {
+  if (has("spans")) {
     const [mutation, items] = richTextEdit("split", initialItems, "", pick)
     initDo.push(mutation)
     initialItems = items
@@ -285,16 +217,14 @@ export function generate(seed, { disjoint = false, profile = "default" } = {}) {
       }
       const ops = []
       const kind = pick(
-        hasMarks
+        has("marks")
           ? [
               ...["map", "list_ins", "text_ins", "text_ins", "text_del", "mark", "mark", "unmark"],
-              ...(hasSpans ? ["split", "split", "join", "update", "update", "update"] : []),
+              ...(has("spans") ? ["split", "split", "join", "update", "update", "update"] : []),
             ]
-          : hasSeq
-          ? disjoint
-            ? ["map", "meta", "list_ins", "list_del", "text_ins", "text_del"]
-            : ["map", "meta", "list_ins", "list_put", "list_del", "text_ins", "text_del"]
-          : ["map", "meta", "map_del"],
+          : has("list")
+            ? ["map", "meta", "list_ins", ...(disjoint ? [] : ["list_put"]), "list_del", "text_ins", "text_del"]
+            : ["map", "meta", "map_del"],
       )
       let written
       if (kind === "map") {
@@ -330,11 +260,12 @@ export function generate(seed, { disjoint = false, profile = "default" } = {}) {
         const [mutation, next] = richTextEdit(kind, items, token, pick)
         ops.push(mutation)
         items = next
-        if (kind === "update") written = textSpans(items)
+        // An observation leaves out text without spans.
+        if (kind === "update" && items.length) written = textSpans(items)
       } else {
         ops.push(putScalar())
       }
-      if (hasSeq) {
+      if (has("list")) {
         const delta = pick([-3, -1, 1, 2, 7])
         total += delta
         ops.push(["inc", ["n"], String(delta)])
@@ -342,7 +273,7 @@ export function generate(seed, { disjoint = false, profile = "default" } = {}) {
       add("edit", doc, { do: ops })
       // The text must now match what was written, whatever it held before.
       if (written) add("check", doc, { as: "written_" + doc + i, expect: { spans: { "/line": written } } })
-      if (hasHistory && i === 1 && doc !== "c") add("check", doc, { as: "mid_" + doc })
+      if (has("history") && i === 1 && doc !== "c") add("check", doc, { as: "mid_" + doc })
     }
   }
 
@@ -354,18 +285,18 @@ export function generate(seed, { disjoint = false, profile = "default" } = {}) {
   add("merge", "a", { from: "b" })
   add("check", "a", { as: "again", same: "joined" })
 
-  if (hasHistory) {
+  if (has("history")) {
     add("check", "a", { as: "past_base", at: "base", same: "base" })
     add("check", "a", { as: "past_a", at: "mid_a", same: "mid_a" })
     add("check", "a", { as: "past_b", at: "mid_b", same: "mid_b" })
   }
 
-  if (hasWire) {
+  if (has("binary")) {
     add("save", "a", { as: "bytes" })
     add("load", "foreign", { actor: "ee", side: "reader", data: "bytes" })
     add("check", "foreign", { as: "persisted", same: "joined" })
     add("check", "foreign", { as: "foreign_base", at: "base", same: "base" })
-    if (hasMarks) add("check", "foreign", { as: "foreign_b", at: "mid_b", same: "mid_b" })
+    if (has("marks")) add("check", "foreign", { as: "foreign_b", at: "mid_b", same: "mid_b" })
     add("changes", "a", { as: "all", count: totalChanges })
     add("create", "fresh", { actor: "ff", side: "reader" })
     // Deliver out-of-order dependent changes first, then ONLY the remaining changes
@@ -383,30 +314,22 @@ export function generate(seed, { disjoint = false, profile = "default" } = {}) {
     add("save", "fresh", { as: "return" })
     add("load", "back", { actor: "abcd", data: "return" })
     add("check", "back", { as: "returned", same: "total" })
-  } else if (hasSeq) {
+  } else if (has("list")) {
     add("edit", "a", {
       do: ["items", "line", "meta", "k0", "k1", "k2"].map((k) => ["del", [k]]),
     })
     add("check", "a", { as: "total", expect: { state: { n: { counter: String(total) } } } })
-    if (hasHistory) add("check", "a", { as: "joined_after_del", at: "joined", same: "joined" })
+    if (has("history")) add("check", "a", { as: "joined_after_del", at: "joined", same: "joined" })
   } else {
     // Core-only projection check: delete all keys and verify clean empty state.
     add("edit", "a", { do: ["meta", "k0", "k1", "k2"].map((k) => ["del", [k]]) })
     add("check", "a", { as: "cleared", expect: { state: {} } })
   }
 
-  const capabilities = ["core"]
-  if (hasSeq) capabilities.push("list", "text", "counter")
-  if (hasHistory) capabilities.push("history")
-  if (hasWire) capabilities.push("binary", "changes", "queue")
-  if (hasMarks) capabilities.push("marks")
-  if (hasSpans) capabilities.push("spans")
-  if (!disjoint) capabilities.push("conflicts")
-
   return {
     format: 1,
     id: (disjoint ? "disjoint-" : "") + profile + "-" + seed,
-    category: hasWire ? "interop" : "core",
+    category: has("binary") ? "interop" : "core",
     seed,
     description:
       "Generated " +

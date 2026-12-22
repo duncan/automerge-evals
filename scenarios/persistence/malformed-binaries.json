@@ -5,10 +5,6 @@
   "source": "https://automerge.org/automerge-binary-format-spec/ (chunk framing, SHA-256 checksum, deflate stream validation)",
   "description": "Reject truncated headers, a 1-bit-corrupted SHA-256 checksum on an otherwise valid change, and a checksummed corrupt deflate payload without affecting open documents.",
   "basis": "specified",
-  "requires": [
-    "core@1",
-    "binary@1"
-  ],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["ok"], {"bool": true}]]},

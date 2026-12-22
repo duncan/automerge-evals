@@ -5,11 +5,6 @@
   "source": "Original automerge-evals binary ladder, v1 (rung 11: multi-actor table sorting, deps, seq and Lamport clock advancement)",
   "description": "Three actors authoring a diamond merge and follow-up commit isolate sorted actor tables, change dependency columns, sequence numbers and maxOp clocks.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "binary@1",
-    "changes@1"
-  ],
   "fixture": "c",
   "steps": [
     {"op": "create", "doc": "b", "actor": "bb"},

@@ -5,7 +5,6 @@
   "description": "One writer splits a paragraph while another splits elsewhere and a third types, and every edit survives.",
   "basis": "invariant",
   "source": "Original automerge-evals scenario, v1",
-  "requires": ["core@1", "text@1", "spans@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "onetwothree"}]]},

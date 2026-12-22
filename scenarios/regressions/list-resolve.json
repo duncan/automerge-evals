@@ -5,13 +5,6 @@
   "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/javascript/test/legacy_tests.ts should not ignore list element updates that resolve a conflict",
   "description": "Reassigning the visible list value resolves the conflict while earlier heads retain both candidates.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "list@1",
-    "binary@1",
-    "conflicts@1",
-    "history@1"
-  ],
   "xfail": {
     "javascript-3.5.0": {
       "path": "then/conflicts/~1l~10",

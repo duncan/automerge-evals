@@ -5,7 +5,6 @@
   "category": "conflicts",
   "basis": "reference",
   "source": "automerge 0.13.0 ReadDoc::get_all with two independent first writes",
-  "requires": ["core@1", "conflicts@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},

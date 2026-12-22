@@ -5,11 +5,6 @@
   "category": "interop",
   "basis": "invariant",
   "source": "Original automerge-evals scenario, v1",
-  "requires": [
-    "core@1",
-    "changes@1",
-    "list@1"
-  ],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"int": "1"}]]},

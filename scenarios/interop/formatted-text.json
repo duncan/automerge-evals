@@ -5,7 +5,6 @@
   "description": "Merged formatting reaches another implementation intact, which then removes some of it.",
   "basis": "invariant",
   "source": "Original automerge-evals scenario, v1",
-  "requires": ["core@1", "text@1", "marks@1", "binary@1", "changes@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "Read the docs 📖 first"}]]},

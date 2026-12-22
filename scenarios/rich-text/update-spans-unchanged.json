@@ -5,7 +5,7 @@
   "description": "Writing back the spans just read makes no change to the document.",
   "basis": "reference",
   "source": "automerge rust/automerge-0.13.0, rust/automerge/tests/block_tests.rs, update_blocks_noop",
-  "requires": ["core@1", "text@1", "marks@1", "spans@1"],
+  "requires": ["marks@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": ""}]]},

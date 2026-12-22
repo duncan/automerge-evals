@@ -5,10 +5,6 @@
   "category": "conflicts",
   "basis": "reference",
   "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs concurrent_updates_of_same_field",
-  "requires": [
-    "core@1",
-    "conflicts@1"
-  ],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "123"}]]},

@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util"
-import { Rejection } from "./adapter.js"
+import { Crash, Rejection } from "./adapter.js"
 import { readUpstreamBinary } from "./schema.js"
 
 export class Difference extends Error {
@@ -168,6 +168,35 @@ export function relevant(s, observation) {
   return rest
 }
 
+// Read a document in the form that every comparison uses. An adapter's capabilities, not the shape of
+// its reply, decide how it describes conflicts: by operation ID, by value alone or not at all.
+export async function inspect(s, adapter, doc, fields = {}) {
+  const { capabilities } = await adapter.hello()
+  const { conflicts, conflictValues, ...value } = relevant(s, await adapter.send({ op: "inspect", doc, ...fields }))
+  if (capabilities.includes("conflicts@1")) value.conflicts = conflicts
+  else if (capabilities.includes("conflict-values@1"))
+    value.conflictValues = extractConflictValues({ conflicts, conflictValues })
+  return value
+}
+
+// Describe the conflicts of two observations in the most detailed form that both have.
+function alignConflicts(...pair) {
+  if (pair.every((o) => o.conflicts)) return pair
+  const known = pair.every((o) => o.conflicts || o.conflictValues)
+  return pair.map(({ conflicts, conflictValues, ...rest }) =>
+    known ? { ...rest, conflictValues: extractConflictValues({ conflicts, conflictValues }) } : rest,
+  )
+}
+export function compareObservations(expected, actual, path) {
+  compare(...alignConflicts(expected, actual), path)
+}
+// Compare what the two documents contain, whatever their histories.
+export function compareContents(expected, actual, path) {
+  const [e, a] = alignConflicts(expected, actual)
+  for (const key of ["state", "objects", "marks", "spans", "conflicts", "conflictValues"])
+    compare(e[key], a[key], path + "/" + key)
+}
+
 // Canonical JSON string with sorted object keys for deterministic value-set comparison.
 export function canonicalJson(v) {
   if (Array.isArray(v)) return "[" + v.map(canonicalJson).join(",") + "]"
@@ -205,28 +234,14 @@ export function extractConflictValues(obs) {
 
 // Compare two independent executions on semantic state, identity, conflicts and causal DAG shape,
 // without requiring byte-identical fresh change hashes.
-export function compareWithOracle(
-  oracleObs,
-  candidateObs,
-  { compareConflicts = true, compareConflictValues = false } = {},
-) {
+export function compareWithOracle(oracleObs, candidateObs) {
   const keys = new Set([...Object.keys(oracleObs), ...Object.keys(candidateObs)])
   for (const as of keys) {
     if (!Object.hasOwn(oracleObs, as) || !Object.hasOwn(candidateObs, as))
       throw new Difference("oracle/" + as, Object.keys(oracleObs), Object.keys(candidateObs))
     const o = oracleObs[as],
       c = candidateObs[as]
-    compare(o.state, c.state, "oracle/" + as + "/state")
-    compare(o.objects, c.objects, "oracle/" + as + "/objects")
-    compare(o.marks, c.marks, "oracle/" + as + "/marks")
-    compare(o.spans, c.spans, "oracle/" + as + "/spans")
-    if (compareConflicts) compare(o.conflicts, c.conflicts, "oracle/" + as + "/conflicts")
-    else if (compareConflictValues)
-      compare(
-        extractConflictValues(o),
-        extractConflictValues(c),
-        "oracle/" + as + "/conflictValues",
-      )
+    compareContents(o, c, "oracle/" + as)
     compare(o.heads.length, c.heads.length, "oracle/" + as + "/headCount")
     compare(
       Object.keys(o.graph).length,
@@ -308,18 +323,10 @@ export async function execute(s, writer, reader, result) {
         break
       }
       case "check":
-        value = relevant(s, await send("inspect", then))
+        value = await inspect(s, adapter, doc, then)
         result.observations[step.as] = value
         checkHistory(value)
-        if (same) {
-          const prior = bindings.get(same)
-          if (s.requires.includes("conflict-values@1") && !s.requires.includes("conflicts@1")) {
-            const byValue = (o) => ({ ...o, conflicts: {}, conflictValues: extractConflictValues(o) })
-            compare(byValue(prior), byValue(value), step.as)
-          } else {
-            compare(prior, value, step.as)
-          }
-        }
+        if (same) compareObservations(bindings.get(same), value, step.as)
         for (const [key, x] of Object.entries(expect || {})) {
           if (key === "conflictValues") {
             const expected = extractConflictValues({ conflictValues: x })
@@ -416,6 +423,7 @@ export async function evaluate(s, pair, pool, work = execute) {
       result.actual = e.message
     }
     result.error = e.message
+    if (e instanceof Crash) result.crash = e.signature
     if (e instanceof Difference) Object.assign(result, e)
     if (result.status !== "infrastructure-error")
       Object.assign(result, requirement(s, result, e, work))
@@ -424,11 +432,11 @@ export async function evaluate(s, pair, pool, work = execute) {
 }
 
 // Shared oracle-aware evaluation used by run/interop/replay/generate and shrink.
-export async function evaluateWithOracle(s, pair, pool, { oracle, oracleResult, work } = {}) {
-  const r = await evaluate(s, pair, pool, work)
+export async function evaluateWithOracle(s, pair, pool, { oracle, oracleResult } = {}) {
+  const r = await evaluate(s, pair, pool)
   if (!oracle) return r
   const matrix = s.category === "interop"
-  const ref = oracleResult || (await evaluate(s, matrix ? [oracle, oracle] : [oracle], pool, work))
+  const ref = oracleResult || (await evaluate(s, matrix ? [oracle, oracle] : [oracle], pool))
   if (r.status !== "passed") return r
   // This pair met the scenario's own expectations where the oracle is known not to.
   if (ref.status === "expected-failure") return r
@@ -438,21 +446,8 @@ export async function evaluateWithOracle(s, pair, pool, { oracle, oracleResult, 
     r.error = "oracle " + oracle + " did not pass (" + ref.status + ")"
     return r
   }
-  const oracleCaps = (await pool.get(oracle).hello()).capabilities
-  const candidateCaps = await Promise.all(
-    pair.map(async (k) => (await pool.get(k).hello()).capabilities),
-  )
-  const compareConflicts =
-    oracleCaps.includes("conflicts@1") && candidateCaps.every((c) => c.includes("conflicts@1"))
-  const hasConflictValues = (caps) =>
-    caps.includes("conflict-values@1") || caps.includes("conflicts@1")
-  const compareConflictValues =
-    hasConflictValues(oracleCaps) && candidateCaps.every(hasConflictValues)
   try {
-    compareWithOracle(ref.observations, r.observations, {
-      compareConflicts,
-      compareConflictValues,
-    })
+    compareWithOracle(ref.observations, r.observations)
     const xfail = knownFailure(s, pair, pool)
     if (xfail?.path?.startsWith("oracle/")) {
       r.status = "failed"
@@ -469,7 +464,7 @@ export async function evaluateWithOracle(s, pair, pool, { oracle, oracleResult, 
         r.status = "failed"
       }
       r.error = e.message
-      Object.assign(r, e, requirement(s, r, e, work))
+      Object.assign(r, e, requirement(s, r, e, execute))
     } else {
       throw e
     }

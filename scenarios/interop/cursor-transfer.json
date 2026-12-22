@@ -5,7 +5,6 @@
   "description": "Share a caret with another implementation. It resolves to the same place there, also after its character is deleted.",
   "basis": "reference",
   "source": "Cursor string format, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/cursor.rs#L179",
-  "requires": ["core@1", "text@1", "binary@1", "cursors@1", "cursor-before@1", "cursor-exchange@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "a💡b cd"}]]},

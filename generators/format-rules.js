@@ -7,7 +7,6 @@ import { deflateRawSync } from "node:zlib"
 export const SPEC = "https://automerge.org/automerge-binary-format-spec/"
 export const REVISION = "e24b3077eaeabf6c7eef0111d0175be0885a898f"
 
-const hex = (s) => Buffer.from(s).toString("hex")
 const X = { key: "x" }
 const file = (...chunks) => Buffer.concat(chunks)
 

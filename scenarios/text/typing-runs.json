@@ -5,10 +5,6 @@
   "source": "Original automerge-evals scenario, v1 (RGA non-interleaving of concurrent sequential typing runs)",
   "description": "Two actors typing multi-commit character runs at the same gap do not interleave and converge identically.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "text@1"
-  ],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": ""}]]},

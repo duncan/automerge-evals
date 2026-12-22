@@ -5,11 +5,6 @@
   "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs concurrent_updates_of_concurrently_deleted_objects",
   "description": "Deleting a map while a peer edits it must not resurrect it or leak edits into its replacement.",
   "basis": "reference",
-  "requires": [
-    "core@1",
-    "binary@1",
-    "history@1"
-  ],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["m"], {"map": {}}], ["put", ["m", "old"], {"int": "1"}]]},

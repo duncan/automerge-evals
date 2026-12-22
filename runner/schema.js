@@ -16,6 +16,9 @@ export function readUpstreamBinary(file, expectedSha256) {
     throw Error("upstream binary digest mismatch for " + file + ": expected " + expectedSha256 + ", got " + actual)
   return buf.toString("hex")
 }
+// The name of an implementation. Other manifests may leave out what versions.json already says.
+export const labelOf = (manifest, id) =>
+  manifest.adapters[id]?.label ?? read(root + "versions.json").adapters[id]?.label ?? id
 const schema = read(root + "schemas/scenario.json")
 const ajv = new Ajv({ strict: true })
 ajv.addSchema(schema, "scenario")
@@ -27,6 +30,8 @@ export function validate(type, data) {
   }
 }
 
+// Check a scenario and return it with every capability that it needs. A scenario lists only those that
+// its steps do not show, such as queue@1.
 export function validateScenario(s) {
   validate("scenario", s)
   function validUnicode(value) {
@@ -187,6 +192,14 @@ export function validateScenario(s) {
   }
   if (s.fixture && !docs.has(s.fixture)) throw Error("missing fixture document")
   if (!s.steps.some((x) => x.expect !== undefined || x.same)) throw Error("missing assertion")
-  for (const cap of need) if (!s.requires.includes(cap)) throw Error("missing requirement " + cap)
-  return s
+  const { requires = [], steps, ...rest } = s
+  return { ...rest, requires: [...need.union(new Set(requires))].sort(), steps }
+}
+
+// The scenario as a file should hold it, listing only the capabilities that its steps do not show.
+export function compact({ requires, ...rest }) {
+  const derived = validateScenario(rest).requires
+  const hidden = requires.filter((c) => !derived.includes(c))
+  const { steps, ...head } = rest
+  return { ...head, ...(hidden.length && { requires: hidden }), steps }
 }

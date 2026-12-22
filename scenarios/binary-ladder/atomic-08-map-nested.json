@@ -5,11 +5,6 @@
   "source": "Original automerge-evals binary ladder, v1 (rung 8: nested makeMap, objActor/objCtr and del/succ columns)",
   "description": "Nested map creation, overwrite and key deletion isolate non-root object ID columns and successor/predecessor deletion encoding.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "binary@1",
-    "changes@1"
-  ],
   "fixture": "a",
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},

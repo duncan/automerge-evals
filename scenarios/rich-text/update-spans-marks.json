@@ -5,7 +5,6 @@
   "description": "Replacing the whole contents with differently marked text removes old formatting and adds the new.",
   "basis": "reference",
   "source": "automerge rust/automerge-0.13.0, rust/automerge/tests/block_tests.rs, update_spans_diffs_marks",
-  "requires": ["core@1", "text@1", "marks@1", "spans@1"],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "hello world"}]]},

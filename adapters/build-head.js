@@ -1,4 +1,4 @@
-// Build the Rust and JavaScript adapters from an unreleased Automerge revision into head/.
+// Build the Rust and JavaScript adapters from an unreleased Automerge revision into generated/head/.
 // The optional argument is any branch, tag or full commit hash. The default is main.
 import { execFileSync } from "node:child_process"
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const ref = process.argv[2] ?? "main"
-const head = root + "head/"
+const head = root + "generated/head/"
 const source = head + "automerge/"
 const toolchain = process.env.WASM_TOOLCHAIN ?? "nightly"
 const { repository, adapters } = JSON.parse(readFileSync(root + "versions.json", "utf8"))
@@ -85,8 +85,8 @@ writeFileSync(
       repository,
       adapters: { rust: adapters.rust, javascript: adapters.javascript },
       builds: {
-        "rust-head": build("rust", ["head/rust/target/debug/automerge-eval-rust"], stamp(coreVersion)),
-        "javascript-head": build("javascript", ["node", "head/javascript/main.js"], manifest.version),
+        "rust-head": build("rust", ["generated/head/rust/target/debug/automerge-eval-rust"], stamp(coreVersion)),
+        "javascript-head": build("javascript", ["node", "generated/head/javascript/main.js"], manifest.version),
       },
     },
     null,

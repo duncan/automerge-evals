@@ -5,12 +5,6 @@
   "source": "Original automerge-evals binary ladder, v1 (rung 7: counter initial value, inc delta and pred columns)",
   "description": "Counter creation followed by positive and negative increments isolates counter value, increment action and predecessor columns.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "counter@1",
-    "binary@1",
-    "changes@1"
-  ],
   "fixture": "a",
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},

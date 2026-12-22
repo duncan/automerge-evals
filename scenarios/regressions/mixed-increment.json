@@ -5,12 +5,6 @@
   "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge-wasm/test/test.mts local inc increments all visible counters in a map",
   "description": "A single increment affects both visible counters and removes a competing integer.",
   "basis": "invariant",
-  "requires": [
-    "core@1",
-    "binary@1",
-    "counter@1",
-    "conflicts@1"
-  ],
   "xfail": {
     "javascript": {
       "path": "after/state/n/counter",

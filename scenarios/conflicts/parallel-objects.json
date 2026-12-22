@@ -5,10 +5,6 @@
   "category": "conflicts",
   "basis": "reference",
   "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs concurrently_assigned_nested_maps_should_not_merge",
-  "requires": [
-    "core@1",
-    "conflicts@1"
-  ],
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},

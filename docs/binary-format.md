@@ -42,7 +42,7 @@ To compare another implementation, add it to a copy of [versions.json](../versio
 | `invalid-utf8` (should) | read | rejects | rejects | rejects | rejects | rejects |
 | `missing-value-column` | read | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `value-needs-metadata` | read, write | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `unknown-column` | read | panics, rejects, drops it | saves a damaged file, rejects, drops it | saves a damaged file, rejects, drops it | saves a damaged file, rejects, drops it | rejects, drops it |
+| `unknown-column` | read | saves a damaged file, rejects, drops it | saves a damaged file, rejects, drops it | saves a damaged file, rejects, drops it | saves a damaged file, rejects, drops it | rejects, drops it |
 | `key-order` | write | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `object-order` | write | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `document-no-deletes` | read, write | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -69,10 +69,9 @@ Differences:
 * `invalid-utf8` · Automerge refuses the file. The draft itself doubts this rule. Asked in [automerge-binary-format-spec#6](https://github.com/automerge/automerge-binary-format-spec/issues/6).
   * the byte ff: rejects (every build)
 * `unknown-column` · Automerge drops the column but keeps the change's hash. It accepts a change with an unknown column, then saves a document that cannot be opened. It also drops unknown change columns when it saves a document. Reported in [automerge#1844](https://github.com/automerge/automerge/issues/1844).
-  * an unknown column in a change: panics (Rust 0.13.0)
+  * an unknown column in a change: saves a damaged file (Rust 0.13.0, Rust 0.12.0, JavaScript 3.6.0, JavaScript 3.5.0)
   * an unknown operation column in a document: rejects (every build)
   * an unknown change column in a document: drops it (every build)
-  * an unknown column in a change: saves a damaged file (Rust 0.12.0, JavaScript 3.6.0, JavaScript 3.5.0)
   * an unknown column in a change: rejects (Swift 0.7.2)
 * `operation-has-change` · Automerge shows the operation's value, although no change contains it. Reported in [automerge#1845](https://github.com/automerge/automerge/issues/1845).
   * an operation after the last change: accepts (every build)

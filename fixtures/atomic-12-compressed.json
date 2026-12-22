@@ -1,17 +1,7 @@
 {
   "format": 1,
   "id": "atomic-12-compressed",
-  "reference": {
-    "command": [
-      "adapters/rust/target/debug/automerge-eval-rust"
-    ],
-    "package": "automerge",
-    "version": "0.13.0",
-    "tag": "rust/automerge-0.13.0",
-    "revision": "5d528e77734afda035495be74805fbf32004ee8f",
-    "source": "https://crates.io/crates/automerge/0.13.0"
-  },
-  "sourceHash": "d732e024fddcce5c9e160bed255e6dda062122117a4403aa3bffe8865de48fbd",
+  "stepsHash": "9129b59933056298ee3c5370ec8f2aefaf4daf007b7f89469ae5ed394545378e",
   "payloadHash": "5869d2bd708e0c9f3664b7373befa820705d20fb87be61808bc1355ed51a7618",
   "payload": {
     "document": "856f4a831aea84450097020101aa01339cd40e54e3f5402249d5a42381ab3110109ec27a97f92f28bf185cb3946c53060102030213032302400256020c01050205110513081509210323033403420556055f87018001037f007f017f9d047f007f007f0700019c040000019c040100029b040000017e00029a04017f04626f6479009c049d04009d0401019c047f049c04017f009c0416adce410e82301005d0bda7f827308a82869d7b56de6068bfa44969493b45b9bd89892728177879830bc4e9dce35134ce4c1361a22f73900413e72531671703c4a85b459921635c89a6ed306eca7c3c0c3fa2e9f1e442515a644dc56849043f4cc665662479c3f2e545094b13ad0b138ca704bffd8d4b7de3ba43a3ad6f743b346ef58d7b55e30b9d040000",
@@ -23,7 +13,6 @@
     "actors": {
       "339cd40e54e3f5402249d5a42381ab3110109ec27a97f92f28bf185cb3946c53": "aa"
     },
-    "conflicts": {},
     "graph": {
       "339cd40e54e3f5402249d5a42381ab3110109ec27a97f92f28bf185cb3946c53": []
     },
@@ -37,6 +26,7 @@
       "body": {
         "text": "Line 01: Automerge columnar compression activates above 256 bytes.\nLine 02: Repeated structure exercises raw deflate decoding cleanly.\nLine 03: Automerge columnar compression activates above 256 bytes.\nLine 04: Repeated structure exercises raw deflate decoding cleanly.\nLine 05: Automerge columnar compression activates above 256 bytes.\nLine 06: Repeated structure exercises raw deflate decoding cleanly.\nLine 07: Automerge columnar compression activates above 256 bytes.\nLine 08: Repeated structure exercises raw deflate decoding cleanly.\n"
       }
-    }
+    },
+    "conflicts": {}
   }
 }

@@ -1,17 +1,7 @@
 {
   "format": 1,
   "id": "atomic-01-empty",
-  "reference": {
-    "command": [
-      "adapters/rust/target/debug/automerge-eval-rust"
-    ],
-    "package": "automerge",
-    "version": "0.13.0",
-    "tag": "rust/automerge-0.13.0",
-    "revision": "5d528e77734afda035495be74805fbf32004ee8f",
-    "source": "https://crates.io/crates/automerge/0.13.0"
-  },
-  "sourceHash": "ee755424af02dd5749309512aedf695a228b279b50a24f50aa0e0a4b5424a87b",
+  "stepsHash": "f48b239cb14d892f06b24dfdc90497521b7d267191706fdd4559f4dfd0393921",
   "payloadHash": "73f00abca59b7fcbe203b94de70ec349b585d4ec8b695483f0fd5220941daf35",
   "payload": {
     "document": "856f4a83b81a9544000400000000",
@@ -19,10 +9,10 @@
   },
   "observation": {
     "actors": {},
-    "conflicts": {},
     "graph": {},
     "heads": [],
     "objects": {},
-    "state": {}
+    "state": {},
+    "conflicts": {}
   }
 }
