@@ -122,6 +122,44 @@ test("a missing capability and a skip are distinct from a pass", async () => {
   assert.equal((await probe(example(), obs, [])).status, "unsupported")
   assert.equal((await probe({ ...example(), skip: "pending decision" })).status, "skipped")
 })
+test("a step that must be refused fails when it is accepted, and a crash is not a refusal", async () => {
+  const check = (as) => ({ op: "check", doc: "a", as, expect: { state: {} } })
+  const steps = [
+    { op: "edit", doc: "a", do: [["del", ["k"]]], rejects: true },
+    { op: "apply", doc: "a", hex: ["00"], rejects: true },
+    { op: "loadIncremental", doc: "a", hex: "00", rejects: true },
+  ]
+  const reply = {
+    accepted: "console.log(JSON.stringify({ok:null}))",
+    refused: 'console.log(JSON.stringify({error:"no"}))',
+    crashed: "process.exit(9)",
+  }
+  const wanted = { accepted: "failed", refused: "passed", crashed: "infrastructure-error" }
+  for (const step of steps)
+    for (const [kind, act] of Object.entries(reply)) {
+      const empty = { state: {}, objects: {}, conflicts: {}, heads: [], graph: {}, actors: {} }
+      const script = `require("node:readline").createInterface({input:process.stdin}).on("line",line=>{
+        const {op}=JSON.parse(line)
+        if(op===${JSON.stringify(step.op)}) { ${act}; return }
+        console.log(JSON.stringify({ok:op==="hello"?{version:"test",protocol:2,capabilities:["core@1","changes@1","incremental@1"]}:
+          op==="inspect"?${JSON.stringify(empty)}:null}))})`
+      const { requires, xfail, ...base } = example()
+      const s = validateScenario({ ...base, steps: [{ op: "create", doc: "a", actor: "aa" }, step, check("after")] })
+      const a = new Adapter({ version: "test", command: [process.execPath, "--input-type=commonjs", "-e", script] })
+      try {
+        const r = await evaluate(s, ["a"], new Map([["a", a]]))
+        assert.equal(r.status, wanted[kind], step.op + " " + kind + ": " + r.error)
+      } finally {
+        a.stop()
+      }
+    }
+})
+test("smallerThan names an earlier message and compares sizes", () => {
+  const s = read(root + "scenarios/sync/sync-saved-state-used.json")
+  const at = s.steps.findIndex((x) => x.smallerThan)
+  s.steps[at] = { ...s.steps[at], smallerThan: "state" }
+  assert.throws(() => validateScenario(s), /missing send state/)
+})
 test("expected failures match only the recorded path and fail on unexpected pass", async () => {
   const s = {
     ...example(),

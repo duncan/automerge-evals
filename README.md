@@ -9,11 +9,11 @@ This is an independent project, not currently affiliated with or endorsed by Aut
 <!-- results:start -->
 | Implementation | Version | Scenarios | Interop pairs | Fixture imports |
 | --- | --- | --- | --- | --- |
-| Rust | 0.13.0 | 123 passed, 5 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
-| Rust | 0.12.0 | 118 passed, 10 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
-| JavaScript | 3.6.0 | 109 passed, 10 known failures, 9 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
-| JavaScript | 3.5.0 | 103 passed, 16 known failures, 9 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
-| Swift | 0.7.2 | 82 passed, 10 known failures, 36 unsupported | 133 passed, 2 known failures, 36 unsupported | 15 passed, 3 unsupported |
+| Rust | 0.13.0 | 131 passed, 5 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
+| Rust | 0.12.0 | 126 passed, 10 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
+| JavaScript | 3.6.0 | 116 passed, 10 known failures, 10 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
+| JavaScript | 3.5.0 | 110 passed, 16 known failures, 10 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
+| Swift | 0.7.2 | 88 passed, 10 known failures, 38 unsupported | 133 passed, 2 known failures, 36 unsupported | 15 passed, 3 unsupported |
 <!-- results:end -->
 
 * **Known failures** are differences with a known explanation, including bugs already fixed in newer releases. [The full list](docs/results.md#known-failures) gives the reason for each.
@@ -79,7 +79,7 @@ To run a single case:
 
 ## How it works
 
-Each [scenario](scenarios) is a JSON file with steps and expected results, and says where each expectation comes from. A small adapter for each implementation carries out the steps through its public API, over [JSON Lines](docs/protocol.md). The 147 scenarios include cases ported from Automerge's own tests, with [their sources](docs/upstream-candidates.md).
+Each [scenario](scenarios) is a JSON file with steps and expected results, and says where each expectation comes from. A small adapter for each implementation carries out the steps through its public API, over [JSON Lines](docs/protocol.md). The 155 scenarios include cases ported from Automerge's own tests, with [their sources](docs/upstream-candidates.md).
 
 A new implementation can use the evals from its first day, starting with [14 small files](docs/binary-ladder.md) that each add one feature. When it's ready, [one command](docs/implementing-an-adapter.md) judges it with every check. They don't replace Automerge's own tests, and they don't measure speed.
 

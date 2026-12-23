@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "incremental-reused-sequence-number",
+  "category": "persistence",
+  "description": "Automerge numbers each actor's changes. A second change with the same actor and number, but other contents, is refused when it arrives as a saved piece.",
+  "basis": "specified",
+  "source": "DuplicateSeqNumber, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/error.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"str": "one"}]]},
+    {"op": "create", "doc": "b", "actor": "bb"},
+    {"op": "changes", "doc": "a", "as": "first", "count": 1},
+    {"op": "apply", "doc": "b", "data": "first"},
+    {"op": "check", "doc": "b", "as": "before", "expect": {"state": {"k": {"str": "one"}}, "changeCount": 1}},
+    {"op": "loadIncremental", "doc": "b", "hex": "856f4a83ea99c1c901220001aa0101000000061503340142025602570370027f016b017f017f3674776f7f00", "rejects": true},
+    {"op": "check", "doc": "b", "as": "after", "same": "before"}
+  ]
+}
