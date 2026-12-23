@@ -81,6 +81,18 @@ export function requirePlatform(builds) {
   if (missing.length) throw Error("results need every adapter; " + missing + " cannot run here")
 }
 
+// Run a command and return its results. Exit 1 still produces a report, which the caller must check.
+export async function runSuite(args) {
+  const { stdout } = await promisify(execFile)(process.execPath, ["automerge-eval", ...args, "--json"], {
+    cwd: root,
+    maxBuffer: 512 * 1024 * 1024,
+  }).catch((e) => {
+    if (e.code !== 1 || !e.stdout) throw e
+    return e
+  })
+  return JSON.parse(stdout).results
+}
+
 async function main() {
   const { values: o } = parseArgs({ options: { check: { type: "boolean" }, manifest: { type: "string" } } })
   if (o.check && o.manifest) throw Error("--check compares only the pinned builds")
@@ -90,18 +102,7 @@ async function main() {
   // Keep reproduction commands portable when the manifest is in this repository.
   const local = relative(root, file)
   const selected = o.manifest ? ["--manifest", local.startsWith("..") ? file : local] : []
-  const suite = async (...args) => {
-    // Exit 1 still produces a report. render rejects the failures it contains.
-    const { stdout } = await promisify(execFile)(
-      process.execPath,
-      ["automerge-eval", ...args, "--versions", "--json", ...selected],
-      { cwd: root, maxBuffer: 512 * 1024 * 1024 },
-    ).catch((e) => {
-      if (e.code !== 1 || !e.stdout) throw e
-      return e
-    })
-    return JSON.parse(stdout).results
-  }
+  const suite = (...args) => runSuite([...args, "--versions", ...selected])
   const suites = await Promise.all([suite("run"), suite("interop"), suite("fixtures", "run")])
   const table = render(manifest, suites, { failures: Boolean(o.manifest) })
   if (o.manifest) {
