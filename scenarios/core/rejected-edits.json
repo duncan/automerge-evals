@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "rejected-edits",
+  "category": "core",
+  "description": "An edit past the end of a list or text is refused and changes nothing.",
+  "basis": "reference",
+  "source": "InvalidIndex, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/error.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["list"], {"list": []}], ["insert", ["list", 0], {"int": "1"}], ["put", ["text"], {"text": ""}], ["splice", ["text"], 0, 0, "ab"]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"list": {"list": [{"int": "1"}]}, "text": {"text": "ab"}}, "changeCount": 1}},
+    {"op": "edit", "doc": "a", "do": [["insert", ["list", 3], {"int": "2"}]], "rejects": true},
+    {"op": "edit", "doc": "a", "do": [["splice", ["text"], 5, 0, "x"]], "rejects": true},
+    {"op": "check", "doc": "a", "as": "after", "same": "before"}
+  ]
+}

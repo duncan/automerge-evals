@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "unicode-keys",
+  "category": "core",
+  "description": "Map keys keep their exact code points. Normalizing them would change a decomposed letter and the angstrom sign.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["e\u0301"], {"int": "1"}], ["put", ["map"], {"map": {}}], ["put", ["map", "\u00e9"], {"int": "2"}], ["put", ["map", "\u212b"], {"int": "3"}]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"e\u0301": {"int": "1"}, "map": {"map": {"\u00e9": {"int": "2"}, "\u212b": {"int": "3"}}}}}},
+    {"op": "save", "doc": "a", "as": "bytes"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "bytes"},
+    {"op": "check", "doc": "b", "as": "reloaded", "same": "before"}
+  ]
+}
