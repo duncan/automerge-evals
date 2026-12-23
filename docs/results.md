@@ -21,16 +21,25 @@ Differences that a scenario expects from a particular build. If one starts to pa
 * `list-increment-conflict` · An increment that removes a conflicting plain value marks two counters as current, so the item counts twice until a reload and later edits reach the wrong item ([automerge/automerge#1847](https://github.com/automerge/automerge/issues/1847))
 * `list-integer-types` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 and -1 as float64 instead of int ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
 * `list-resolve` · @automerge/automerge 3.5.0: view at earlier heads omits conflicts that a later edit resolved. Fixed in 3.6.0
+* `mark-concurrent-end` · A mark can cover text typed beside it at the same time, whatever its expand setting ([automerge/automerge#1649](https://github.com/automerge/automerge/issues/1649))
+* `mark-concurrent-start` · A mark can cover text typed beside it at the same time, whatever its expand setting ([automerge/automerge#1649](https://github.com/automerge/automerge/issues/1649))
+* `mark-deleted-typing` · Text typed where a bold, linked character was deleted becomes bold ([automerge/automerge#1650](https://github.com/automerge/automerge/issues/1650))
 * `mixed-increment` · @automerge/automerge 3.5.0 and 3.6.0: returns visible counter 5 before reload and 15 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
+* `patch-list-last-counter` · Merging an increment of the last list item with an insert after it panics
+* `patch-list-last-counter` · A merge that increments the last list item and adds another gives the new item the counter's index
 * `patch-list-winner` · A diff gives a losing value of a list item when its writer had set the item twice ([automerge/automerge#1848](https://github.com/automerge/automerge/issues/1848))
 * `patch-restored-text` · The diff also removes characters that it never added
 * `patch-surviving-text` · A merge reports a conflict, but not the value that survives the deletion ([automerge/automerge#1745](https://github.com/automerge/automerge/issues/1745))
 * `patch-surviving-text` · The document shows the deleted value, because it is updated from the patches ([automerge/automerge#1745](https://github.com/automerge/automerge/issues/1745))
 * `patch-surviving-value` · A merge reports a conflict, but not the value that survives the deletion ([automerge/automerge#1745](https://github.com/automerge/automerge/issues/1745))
 * `patch-surviving-value` · The document shows the deleted value, because it is updated from the patches ([automerge/automerge#1745](https://github.com/automerge/automerge/issues/1745))
+* `reject-inverted-mark` · The file loads, because nothing checks the order of marks
+* `sync-unknown-need` · A request for an unknown change stops every reply
 * `sync-waiting-change` · Automerge 0.7.2 asks for the missing dependency of every waiting change, and leaves out the summary of what it has until they arrive. Without the summary, the peer cannot tell what to send.
+* `text-slash-key` · splice joins the path with slashes, so it edits the text at a, b ([automerge/automerge#1740](https://github.com/automerge/automerge/issues/1740))
 * `update-spans-graphemes` · updateSpans deletes one scalar for each grapheme it removes, so text stays behind and later edits in the same call are misplaced ([automerge/automerge#1840](https://github.com/automerge/automerge/issues/1840))
 * `update-spans-shorten-parents` · Core 0.12.0 removes the first parents rather than the last when updateSpans shortens the list; fixed in 0.13.0
+* `wide-merge` · Merging many writers' changes panics
 <!-- results:end -->
 
 ## Official Swift package

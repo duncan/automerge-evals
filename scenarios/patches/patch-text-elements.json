@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "patch-text-elements",
+  "category": "patches",
+  "description": "Remote edits replace one multi-character element of a text and delete another. The patches cover every character of each.",
+  "basis": "invariant",
+  "source": "merge_patches_replace_multi_character_string_in_text_from_fuzz_trace, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": ""}], ["insert", ["t", 0], {"str": "abc"}], ["insert", ["t", 3], {"str": "def"}], ["splice", ["t"], 6, 0, "z"]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"t": {"text": "abcdefz"}}}},
+    {"op": "edit", "doc": "b", "do": [["put", ["t", 0], {"int": "1"}]]},
+    {"op": "check", "doc": "b", "as": "replaced", "expect": {"state": {"t": {"text": "￼defz"}}}},
+    {"op": "merge", "doc": "a", "from": "b", "patches": "before"},
+    {"op": "check", "doc": "a", "as": "mid", "same": "replaced"},
+    {"op": "edit", "doc": "b", "do": [["del", ["t", 1]]]},
+    {"op": "check", "doc": "b", "as": "after", "expect": {"state": {"t": {"text": "￼z"}}}},
+    {"op": "merge", "doc": "a", "from": "b", "patches": "mid"},
+    {"op": "check", "doc": "a", "as": "merged", "same": "after"},
+    {"op": "diff", "doc": "a", "before": "before", "after": "merged", "as": "forward"},
+    {"op": "diff", "doc": "a", "before": "merged", "after": "before", "as": "back"}
+  ]
+}

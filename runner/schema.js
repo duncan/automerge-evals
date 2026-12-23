@@ -236,7 +236,9 @@ export function validateScenario(s) {
       }
       if (data) requireName(data, "send")
       if (step.smallerThan) requireName(step.smallerThan, "send")
-      connections[op === "saveSync" ? "save" : op](doc, peer, step)
+      // A literal message comes from no document, so it is outside the connection's order.
+      if (step.hex) connections.get(doc, peer)
+      else connections[op === "saveSync" ? "save" : op](doc, peer, step)
     }
     if (step.expect?.conflicts) {
       need.add("conflicts@1")
@@ -269,7 +271,7 @@ export function validateScenario(s) {
     else if (op === "sync") {
       containers.get(doc).add(containers.get(step.peer))
       containers.get(step.peer).add(containers.get(doc))
-    } else if (op === "receive") containers.get(doc).mayAdd(snapshots.get(step.data))
+    } else if (op === "receive" && step.data) containers.get(doc).mayAdd(snapshots.get(step.data))
     else if (op === "apply" && snapshots.has(step.data)) containers.get(doc).add(snapshots.get(step.data))
     else if (op === "loadIncremental") containers.get(doc).mayAdd(held(step))
     if (["save", "saveIncremental", "changes", "check", "send"].includes(op)) snapshots.set(step.as, containers.get(doc).copy())
@@ -292,6 +294,8 @@ export function validateScenario(s) {
     for (const mutation of step.do || []) {
       const [action, path, v] = mutation
       const [tag, x] = Object.entries(v ?? {})[0] || []
+      if (["put", "insert"].includes(action) && containers.get(doc).at(path.slice(0, -1)).some((c) => c?.kind === "text"))
+        need.add("text-elements@1")
       if (!step.rejects) containers.get(doc).edit(mutation)
       if (action === "insert" && typeof path.at(-1) !== "number")
         throw Error("insert needs an index")

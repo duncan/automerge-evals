@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "sync-false-match",
+  "category": "sync",
+  "description": "The filter in a sync message can wrongly match a change that its sender lacks. This hash matches, so the change is held back until the sender asks for it, and both documents still end up equal.",
+  "basis": "invariant",
+  "source": "Bloom filter with a 1% false positive rate, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/sync/bloom.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["n"], {"int": "1"}]]},
+    {"op": "edit", "doc": "a", "do": [["put", ["n"], {"int": "2"}]]},
+    {"op": "edit", "doc": "a", "do": [["put", ["n"], {"int": "3"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["a"], {"int": "77"}]]},
+    {"op": "connect", "doc": "a", "peer": "b"},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "a", "as": "a_done", "expect": {"state": {"a": {"int": "77"}, "n": {"int": "3"}}, "changeCount": 4}},
+    {"op": "check", "doc": "b", "as": "b_done", "same": "a_done"}
+  ]
+}

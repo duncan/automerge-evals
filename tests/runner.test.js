@@ -343,6 +343,26 @@ test("disjoint schedules isolate scalar writes and retain the original invariant
   }
 })
 
+test("elements inside a text need their own capability, and a literal sync message needs a connection", () => {
+  const { requires, xfail, ...base } = example()
+  const needs = (steps) => validateScenario({ ...base, steps: [...steps, { op: "check", doc: "a", as: "end", expect: { headCount: 1 } }] }).requires
+  const text = [
+    { op: "create", doc: "a", actor: "aa" },
+    { op: "edit", doc: "a", do: [["put", ["t"], { text: "" }], ["put", ["l"], { list: [] }]] },
+  ]
+  const insert = (key) => ({ op: "edit", doc: "a", do: [["insert", [key, 0], { str: "ab" }]] })
+  assert.ok(needs([...text, insert("t")]).includes("text-elements@1"))
+  assert.ok(!needs([...text, insert("l")]).includes("text-elements@1"))
+  const peers = [
+    { op: "create", doc: "a", actor: "aa" },
+    { op: "create", doc: "b", actor: "bb" },
+  ]
+  const receive = { op: "receive", doc: "a", peer: "b", hex: "4200000000" }
+  const connect = [["a", "b"], ["b", "a"]].map(([doc, peer]) => ({ op: "connect", doc, peer }))
+  assert.ok(needs([...peers, ...connect, receive]).includes("sync@1"))
+  assert.throws(() => needs([...peers, receive]), /not connected/)
+})
+
 test("expected failure rejects match exact step and substring, never crashes", async () => {
   const script = `
     const rl=require("node:readline").createInterface({input:process.stdin})

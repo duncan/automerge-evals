@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "sync-false-match-crossing",
+  "category": "sync",
+  "description": "A change is made while a message from the other side is waiting for its answer. The filter in that message wrongly matches the new change, so the answer leaves it out. It must still arrive.",
+  "basis": "invariant",
+  "source": "in_flight_logic_should_not_sabotage_concurrent_changes, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/sync.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "create", "doc": "b", "actor": "bb"},
+    {"op": "connect", "doc": "a", "peer": "b"},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "edit", "doc": "b", "do": [["put", ["b"], {"int": "1"}]]},
+    {"op": "send", "doc": "b", "peer": "a", "quiet": false, "as": "first"},
+    {"op": "receive", "doc": "a", "peer": "b", "data": "first"},
+    {"op": "edit", "doc": "a", "do": [["put", ["a"], {"int": "130"}]]},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "a", "as": "a_done", "expect": {"state": {"a": {"int": "130"}, "b": {"int": "1"}}}},
+    {"op": "check", "doc": "b", "as": "b_done", "same": "a_done"}
+  ]
+}

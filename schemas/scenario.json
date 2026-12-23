@@ -577,6 +577,18 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "op": {"const": "receive"},
+            "doc": {"$ref": "#/definitions/name"},
+            "peer": {"$ref": "#/definitions/name"},
+            "hex": {"$ref": "#/definitions/hex"},
+            "patches": {"$ref": "#/definitions/name"}
+          },
+          "required": ["op", "doc", "peer", "hex"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
             "op": {"const": "saveSync"},
             "doc": {"$ref": "#/definitions/name"},
             "peer": {"$ref": "#/definitions/name"},

@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "text-elements",
+  "category": "text",
+  "description": "A string placed in a text as one element counts as all its characters, and any other value counts as one, before and after a reload.",
+  "basis": "reference",
+  "source": "Insert in Transactable, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/transaction/transactable.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": ""}], ["insert", ["t", 0], {"str": "abc"}], ["insert", ["t", 3], {"int": "7"}], ["splice", ["t"], 4, 0, "z"]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"t": {"text": "abc￼z"}}}},
+    {"op": "save", "doc": "a", "as": "reloaded_file"},
+    {"op": "load", "doc": "reloaded", "actor": "f8", "data": "reloaded_file"},
+    {"op": "check", "doc": "reloaded", "as": "reloaded_check", "same": "before"},
+    {"op": "edit", "doc": "reloaded", "do": [["splice", ["t"], 3, 0, "-"], ["splice", ["t"], 5, 0, "+"]]},
+    {"op": "check", "doc": "reloaded", "as": "typed", "expect": {"state": {"t": {"text": "abc-￼+z"}}}}
+  ]
+}
