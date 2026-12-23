@@ -22,7 +22,7 @@ Differences that a scenario expects from a particular build. If one starts to pa
 * `list-integer-types` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 and -1 as float64 instead of int ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
 * `list-resolve` · @automerge/automerge 3.5.0: view at earlier heads omits conflicts that a later edit resolved. Fixed in 3.6.0
 * `mixed-increment` · @automerge/automerge 3.5.0 and 3.6.0: returns visible counter 5 before reload and 15 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
-* `patch-list-winner` · A diff gives a losing value of a list item when its writer had set the item twice
+* `patch-list-winner` · A diff gives a losing value of a list item when its writer had set the item twice ([automerge/automerge#1848](https://github.com/automerge/automerge/issues/1848))
 * `patch-restored-text` · The diff also removes characters that it never added
 * `patch-surviving-text` · A merge reports a conflict, but not the value that survives the deletion ([automerge/automerge#1745](https://github.com/automerge/automerge/issues/1745))
 * `patch-surviving-text` · The document shows the deleted value, because it is updated from the patches ([automerge/automerge#1745](https://github.com/automerge/automerge/issues/1745))

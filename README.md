@@ -36,6 +36,7 @@ These reports came from this project and are open upstream. Each links to the ca
 | A change with an unknown column makes the saved document unloadable | Rust, JavaScript | [automerge#1844](https://github.com/automerge/automerge/issues/1844) | [`unknown-column`](docs/binary-format.md) |
 | A loaded file can show a value that none of its changes contains | All | [automerge#1845](https://github.com/automerge/automerge/issues/1845) | [`operation-has-change`](docs/binary-format.md) |
 | After an increment resolves a conflict in a list, later edits reach the wrong item | Rust, JavaScript | [automerge#1847](https://github.com/automerge/automerge/issues/1847) | [list-increment-conflict](scenarios/regressions/list-increment-conflict.json) |
+| `diff` can give a losing value for a conflicted list item | All | [automerge#1848](https://github.com/automerge/automerge/issues/1848) | [patch-list-winner](scenarios/patches/patch-list-winner.json) |
 | The format draft and Automerge treat unknown actions and invalid UTF-8 differently | All | [automerge-binary-format-spec#6](https://github.com/automerge/automerge-binary-format-spec/issues/6) | [`unknown-action`, `invalid-utf8`](docs/binary-format.md) |
 
 ### Reported by others
