@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "id": "patch-merge",
+  "description": "A merge reports how the document changed when concurrent values, counters and deletions replace what was there.",
+  "category": "patches",
+  "basis": "invariant",
+  "source": "Applying patches leaves a view of the current state, https://github.com/automerge/automerge/issues/802",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "1"}], ["put", ["c"], {"counter": "0"}], ["put", ["l"], {"list": []}], ["insert", ["l", 0], {"str": "p"}], ["insert", ["l", 1], {"str": "q"}], ["put", ["t"], {"text": "day"}]]},
+    {"op": "check", "doc": "a", "as": "base"},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "check", "doc": "b", "as": "b_base", "same": "base"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "2"}], ["inc", ["c"], "5"], ["put", ["l", 0], {"str": "from a"}], ["splice", ["t"], 0, 0, "good "], ["put", ["new"], {"map": {}}], ["put", ["new", "a"], {"int": "1"}]]},
+    {"op": "check", "doc": "a", "as": "a_before"},
+    {"op": "edit", "doc": "b", "do": [["put", ["x"], {"int": "3"}], ["inc", ["c"], "-2"], ["put", ["l", 0], {"map": {}}], ["put", ["l", 0, "k"], {"str": "from b"}], ["del", ["l", 1]], ["splice", ["t"], 3, 0, "s"], ["put", ["new"], {"map": {}}], ["put", ["new", "b"], {"int": "2"}]]},
+    {"op": "check", "doc": "b", "as": "b_before"},
+    {"op": "merge", "doc": "a", "from": "b", "patches": "a_before"},
+    {"op": "check", "doc": "a", "as": "merged"},
+    {"op": "merge", "doc": "b", "from": "a", "patches": "b_before"},
+    {"op": "check", "doc": "b", "as": "b_merged", "same": "merged"},
+    {"op": "merge", "doc": "b", "from": "a", "patches": "b_merged"},
+    {"op": "diff", "doc": "a", "before": "a_before", "after": "merged", "as": "a_before_to_merged"},
+    {"op": "diff", "doc": "a", "before": "b_before", "after": "merged", "as": "b_before_to_merged"},
+    {"op": "diff", "doc": "a", "before": "merged", "after": "base", "as": "merged_to_base"},
+    {"op": "diff", "doc": "a", "before": "a_before", "after": "b_before", "as": "sideways"}
+  ]
+}

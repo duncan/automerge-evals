@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "patch-sync",
+  "description": "Each sync message reports what it changed in the document that receives it.",
+  "category": "interop",
+  "basis": "invariant",
+  "source": "Applying patches leaves a view of the current state, https://github.com/automerge/automerge/issues/802",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "shared"}], ["put", ["l"], {"list": []}], ["insert", ["l", 0], {"str": "x"}]]},
+    {"op": "check", "doc": "a", "as": "a_base"},
+    {"op": "create", "doc": "b", "actor": "bb", "side": "reader"},
+    {"op": "edit", "doc": "b", "do": [["put", ["own"], {"int": "1"}]]},
+    {"op": "check", "doc": "b", "as": "b_base"},
+    {"op": "connect", "doc": "a", "peer": "b"},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "send", "doc": "a", "peer": "b", "as": "m1"},
+    {"op": "receive", "doc": "b", "peer": "a", "data": "m1", "patches": "b_base"},
+    {"op": "check", "doc": "b", "as": "b1"},
+    {"op": "send", "doc": "b", "peer": "a", "as": "m2"},
+    {"op": "receive", "doc": "a", "peer": "b", "data": "m2", "patches": "a_base"},
+    {"op": "check", "doc": "a", "as": "a1"},
+    {"op": "send", "doc": "a", "peer": "b", "as": "m3"},
+    {"op": "receive", "doc": "b", "peer": "a", "data": "m3", "patches": "b1"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "a", "as": "a_done", "expect": {"state": {"t": {"text": "shared"}, "l": {"list": [{"str": "x"}]}, "own": {"int": "1"}}}},
+    {"op": "check", "doc": "b", "as": "b_done", "same": "a_done"}
+  ]
+}

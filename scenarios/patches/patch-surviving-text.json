@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "id": "patch-surviving-text",
+  "description": "The same with collaborative text. The patches must not add the surviving text to the deleted one.",
+  "category": "patches",
+  "basis": "invariant",
+  "source": "Ported from a comment on https://github.com/automerge/automerge/issues/1745",
+  "xfail": {
+    "swift": {"path": "before/patched/state/m/map/k/text", "reason": "A merge reports a conflict, but not the value that survives the deletion", "issue": "https://github.com/automerge/automerge/issues/1745"},
+    "swift-fork": null,
+    "rust-0.12.0": {"path": "before/patched/state/m/map/k/text", "reason": "A merge reports a conflict, but not the value that survives the deletion", "issue": "https://github.com/automerge/automerge/issues/1745"},
+    "javascript-3.5.0": {"path": "merged/state/m/map/k/text", "reason": "The document shows the deleted value, because it is updated from the patches", "issue": "https://github.com/automerge/automerge/issues/1745"}
+  },
+  "steps": [
+    {"op": "create", "doc": "r", "actor": "ff"},
+    {"op": "edit", "doc": "r", "do": [["put", ["m"], {"map": {}}]]},
+    {"op": "fork", "doc": "a", "actor": "01", "from": "r"},
+    {"op": "fork", "doc": "b", "actor": "02", "from": "r"},
+    {"op": "fork", "doc": "c", "actor": "03", "from": "r"},
+    {"op": "edit", "doc": "a", "do": [["put", ["m", "k"], {"text": "D"}]]},
+    {"op": "edit", "doc": "c", "do": [["put", ["m", "k"], {"text": "S"}]]},
+    {"op": "check", "doc": "c", "as": "before"},
+    {"op": "merge", "doc": "b", "from": "c"},
+    {"op": "edit", "doc": "b", "do": [["del", ["m", "k"]]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "after", "expect": {"state": {"m": {"map": {"k": {"text": "D"}}}}}},
+    {"op": "diff", "doc": "a", "before": "before", "after": "after", "as": "diff"},
+    {"op": "merge", "doc": "c", "from": "a", "patches": "before"},
+    {"op": "check", "doc": "c", "as": "merged", "same": "after"}
+  ]
+}

@@ -105,6 +105,17 @@ function mutate(root, [op, path, a, b, ...rest]) {
   }
 }
 
+function packScalar(v) {
+  if (v === null) return { null: null }
+  if (typeof v === "boolean") return { bool: v }
+  if (typeof v === "number") return { int: String(integer(v)) }
+  if (A.isImmutableString(v)) return { str: v.toString() }
+  if (A.isCounter(v)) return { counter: String(integer(v.value)) }
+  if (v instanceof Uint8Array) return { bytes: hex(v) }
+  if (v instanceof Date) return { time: String(v.getTime()) }
+}
+const packMark = (v) => (typeof v === "string" ? { str: v } : packScalar(v))
+
 function inspect(doc) {
   const objects = {},
     conflicts = {},
@@ -114,7 +125,6 @@ function inspect(doc) {
     actors = {}
   const textIds = new Set()
   const conflictPaths = []
-  const packMark = (v) => (typeof v === "string" ? { str: v } : pack(v, "", false))
   function richText(text, ptr, keys) {
     const scalars = (index) => Array.from(text.slice(0, index)).length
     const found = A.marks(doc, keys).map(({ name, start, end, value }) => ({
@@ -132,13 +142,8 @@ function inspect(doc) {
     if (parts.length) spans[ptr] = parts
   }
   function pack(v, path, visible, parent, key, keys = []) {
-    if (v === null) return { null: null }
-    if (typeof v === "boolean") return { bool: v }
-    if (typeof v === "number") return { int: String(integer(v)) }
-    if (!Array.isArray(v) && A.isImmutableString(v)) return { str: v.toString() }
-    if (!Array.isArray(v) && A.isCounter(v)) return { counter: String(integer(v.value)) }
-    if (v instanceof Uint8Array) return { bytes: hex(v) }
-    if (v instanceof Date) return { time: String(v.getTime()) }
+    const scalar = !Array.isArray(v) && packScalar(v)
+    if (scalar) return scalar
     if (typeof v === "string") {
       if (visible && key === 0) throw Error("cannot observe text identity at list index zero")
       if (visible) {
@@ -215,10 +220,47 @@ function position(d, r) {
   return typeof value === "string" ? Array.from(value.slice(0, index)).length : index
 }
 
+// Positions count UTF-16 code units. Converting them would need the text as it is before each patch.
+function packPatches(patches) {
+  const packed = patches.flatMap(({ action, path, value, values, marks, length }) => {
+    const tagged = (v) => {
+      if (typeof v === "string") return { text: v }
+      if (Array.isArray(v) && !v.length) return { list: [] }
+      if (v instanceof Object && Object.getPrototypeOf(v) === Object.prototype && !Object.keys(v).length) return { map: {} }
+      return packScalar(v)
+    }
+    const named = ({ name, start, end, value }) => ({ name, start, end, value: packMark(value) })
+    switch (action) {
+      case "put":
+        return [["put", path, tagged(value)]]
+      case "insert":
+        return [["insert", path, values.map(tagged)]]
+      case "del":
+        return [["del", path, ...(typeof path.at(-1) === "number" ? [length ?? 1] : [])]]
+      case "inc":
+        return [["inc", path, String(integer(value))]]
+      case "splice": {
+        const active = Object.fromEntries(Object.entries(marks ?? {}).map(([k, v]) => [k, packMark(v)]))
+        return [["splice", path.slice(0, -1), path.at(-1), value, active]]
+      }
+      case "mark":
+        return [["mark", path, marks.map(named)]]
+      case "conflict":
+        return []
+      default:
+        throw Error("unknown patch " + action)
+    }
+  })
+  return { unit: "utf16", patches: packed }
+}
+
 function request(r) {
   const { op, doc: name, actor } = r
   let d = docs.get(name)
   const session = name + " " + r.peer
+  // Automerge passes on the patches of a change from elsewhere, or does nothing if it changed nothing.
+  let reported = []
+  const options = r.patches ? { patchCallback: (patches) => (reported = patches) } : {}
   switch (op) {
     case "hello":
       return {
@@ -241,6 +283,8 @@ function request(r) {
           "cursor-before@1",
           "cursor-exchange@1",
           "sync@1",
+          "patches@1",
+          "incremental@1",
         ],
       }
     case "reset":
@@ -258,18 +302,27 @@ function request(r) {
       break
     case "save":
       return hex(A.save(d))
+    case "saveIncremental":
+      return hex(r.since ? A.saveSince(d, r.since) : A.saveIncremental(d)) || null
+    case "loadIncremental":
+      d = A.loadIncremental(d, bytes(r.data), options)
+      break
+    case "diff":
+      return packPatches(A.diff(d, r.before, r.after))
     case "edit":
       d = A.change(d, { time: 0 }, (root) => {
         for (const m of r.do) mutate(root, m)
       })
       break
     case "merge":
+      // merge takes no options of its own, but uses those of the document.
+      if (r.patches) d = A.clone(d, { actor: A.getActorId(d), ...options })
       d = A.merge(d, docs.get(r.from))
       break
     case "changes":
       return A.getChangesSince(d, r.since).map(hex)
     case "apply":
-      ;[d] = A.applyChanges(d, r.data.map(bytes))
+      ;[d] = A.applyChanges(d, r.data.map(bytes), options)
       break
     case "cursor":
       return cursor(d, r)
@@ -286,7 +339,7 @@ function request(r) {
       return message && hex(message)
     }
     case "receive": {
-      const [next, state] = A.receiveSyncMessage(d, sessions.get(session), bytes(r.data))
+      const [next, state] = A.receiveSyncMessage(d, sessions.get(session), bytes(r.data), options)
       sessions.set(session, state)
       d = next
       break
@@ -297,7 +350,7 @@ function request(r) {
       throw Error("unknown operation")
   }
   docs.set(name, d)
-  return null
+  return r.patches ? packPatches(reported) : null
 }
 for await (const line of createInterface({ input: process.stdin })) {
   try {

@@ -4,7 +4,7 @@ use automerge::{
     sync::{Message, State, SyncDoc},
     transaction::{CommitOptions, Transactable},
     ActorId, AutoCommit, Change, ChangeHash, Cursor, CursorPosition, MoveCursor, ObjId, ObjType,
-    Prop, ReadDoc, ScalarValue as S, Span, TextEncoding, Value, ROOT,
+    Patch, PatchAction, Prop, ReadDoc, ScalarValue as S, Span, TextEncoding, Value, ROOT,
 };
 use serde_json::{json, Value as J};
 use std::{
@@ -327,6 +327,68 @@ fn inspect(d: &mut AutoCommit) -> Result<J> {
     }))
 }
 
+fn key(p: &Prop) -> J {
+    match p {
+        Prop::Map(k) => json!(k),
+        Prop::Seq(i) => json!(i),
+    }
+}
+// A new object starts empty. Later patches fill it.
+fn put_value(v: &Value<'_>) -> Result<J> {
+    Ok(match v {
+        Value::Object(ObjType::List) => json!({"list":[]}),
+        Value::Object(ObjType::Text) => json!({"text":""}),
+        Value::Object(_) => json!({"map":{}}),
+        Value::Scalar(s) => tagged(s.as_ref())?,
+    })
+}
+fn packed_patches(patches: Vec<Patch>) -> Result<J> {
+    let mut out = Vec::new();
+    for patch in patches {
+        let path: Vec<J> = patch.path.iter().map(|(_, p)| key(p)).collect();
+        let to = |last: J| [path.clone(), vec![last]].concat();
+        out.push(match &patch.action {
+            PatchAction::PutMap { key, value, .. } => {
+                json!(["put", to(json!(key)), put_value(&value.0)?])
+            }
+            PatchAction::PutSeq { index, value, .. } => {
+                json!(["put", to(json!(index)), put_value(&value.0)?])
+            }
+            PatchAction::Insert { index, values } => {
+                let values = values.iter().map(|v| put_value(&v.0));
+                json!(["insert", to(json!(index)), values.collect::<Result<Vec<_>>>()?])
+            }
+            PatchAction::SpliceText {
+                index,
+                value,
+                marks,
+            } => {
+                let mut active = json!({});
+                for (name, value) in marks.iter().flat_map(|m| m.iter()) {
+                    active[name] = tagged(value)?;
+                }
+                json!(["splice", path, index, value.make_string(), active])
+            }
+            PatchAction::Increment { prop, value } => {
+                json!(["inc", to(key(prop)), value.to_string()])
+            }
+            PatchAction::DeleteMap { key } => json!(["del", to(json!(key))]),
+            PatchAction::DeleteSeq { index, length } => json!(["del", to(json!(index)), length]),
+            PatchAction::Mark { marks } => {
+                let marks = marks.iter().map(|m| {
+                    Ok(json!({"name":m.name(),"start":m.start,"end":m.end,"value":tagged(m.value())?}))
+                });
+                json!(["mark", path, marks.collect::<Result<Vec<_>>>()?])
+            }
+            PatchAction::Conflict { .. } => continue,
+        });
+    }
+    Ok(json!({"unit":"scalar","patches":out}))
+}
+fn saved(bytes: &[u8]) -> J {
+    json!((!bytes.is_empty()).then(|| hex::encode(bytes)))
+}
+
 // Reads that follow a path to a list or text and anchor to its elements.
 struct Sequence<'a> {
     doc: &'a AutoCommit,
@@ -364,6 +426,8 @@ impl<'a> Sequence<'a> {
             Some(_) => CursorPosition::End,
             None => CursorPosition::Index(number(&r["index"])?),
         };
+        // Only 0.13.0 has a type of its own for versions.
+        #[allow(clippy::useless_conversion)]
         let at = self.at.as_deref().map(Into::into);
         let cursor = match r["move"].as_str() {
             Some("before") => {
@@ -380,6 +444,8 @@ impl<'a> Sequence<'a> {
             return Ok(json!(self.elements()?.iter().position(|x| x == id)));
         }
         let cursor = Cursor::try_from(string(&r["cursor"])?)?;
+        // Only 0.13.0 has a type of its own for versions.
+        #[allow(clippy::useless_conversion)]
         let at = self.at.as_deref().map(Into::into);
         Ok(json!(self
             .doc
@@ -405,7 +471,8 @@ fn request(docs: &mut HashMap<String, AutoCommit>, sessions: &mut Sessions, r: J
                 "core@1", "list@1", "text@1", "counter@1", "binary@1", "changes@1",
                 "history@1", "conflicts@1", "conflict-values@1", "queue@1", "numeric64@1",
                 "list-text@1", "marks@1", "spans@1", "cursors@1", "cursor-before@1",
-                "list-cursors@1", "cursor-exchange@1", "elements@1", "sync@1"
+                "list-cursors@1", "cursor-exchange@1", "elements@1", "sync@1",
+                "patches@1", "incremental@1"
             ]
         }));
     }
@@ -431,6 +498,10 @@ fn request(docs: &mut HashMap<String, AutoCommit>, sessions: &mut Sessions, r: J
         return Ok(J::Null);
     }
     let mut doc = docs.remove(name).ok_or("missing document")?;
+    let watched = !r["patches"].is_null();
+    if watched {
+        doc.update_diff_cursor();
+    }
     let out = (|| -> Result<J> {
         Ok(match op {
             "edit" => {
@@ -458,6 +529,18 @@ fn request(docs: &mut HashMap<String, AutoCommit>, sessions: &mut Sessions, r: J
             "position" => Sequence::open(&doc, &r)?.position(&r)?,
             "elements" => json!(Sequence::open(&doc, &r)?.elements()?),
             "save" => json!(hex::encode(doc.save())),
+            "saveIncremental" => match &r["since"] {
+                J::Null => saved(&doc.save_incremental()),
+                since => saved(&doc.save_after(&heads(since)?)),
+            },
+            "loadIncremental" => {
+                doc.load_incremental(&hex::decode(string(&r["data"])?)?)?;
+                J::Null
+            }
+            "diff" => {
+                let (before, after) = (heads(&r["before"])?, heads(&r["after"])?);
+                packed_patches(doc.diff(&before[..], &after[..]))?
+            }
             "changes" => json!(doc
                 .get_changes(&heads(&r["since"])?)
                 .iter()
@@ -503,6 +586,10 @@ fn request(docs: &mut HashMap<String, AutoCommit>, sessions: &mut Sessions, r: J
             _ => return Err("unknown operation".into()),
         })
     })();
+    let out = match out {
+        Ok(_) if watched => packed_patches(doc.diff_incremental()),
+        out => out,
+    };
     docs.insert(name.into(), doc);
     out
 }

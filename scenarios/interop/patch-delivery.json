@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "patch-delivery",
+  "description": "Changes that arrive early report nothing until the change they need arrives, which reports them all.",
+  "category": "interop",
+  "basis": "invariant",
+  "source": "Applying patches leaves a view of the current state, https://github.com/automerge/automerge/issues/802",
+  "requires": ["queue@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "a"}]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 1, 0, "b"]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 2, 0, "c"], ["put", ["k"], {"int": "1"}]]},
+    {"op": "check", "doc": "a", "as": "source"},
+    {"op": "changes", "doc": "a", "count": 3, "as": "all"},
+    {"op": "create", "doc": "b", "actor": "bb", "side": "reader"},
+    {"op": "check", "doc": "b", "as": "empty", "expect": {"state": {}}},
+    {"op": "apply", "doc": "b", "data": "all", "indices": [2, 1], "patches": "empty"},
+    {"op": "check", "doc": "b", "as": "waiting", "same": "empty"},
+    {"op": "apply", "doc": "b", "data": "all", "indices": [0], "patches": "waiting"},
+    {"op": "check", "doc": "b", "as": "whole", "same": "source"},
+    {"op": "apply", "doc": "b", "data": "all", "patches": "whole"},
+    {"op": "check", "doc": "b", "as": "again", "same": "source"}
+  ]
+}

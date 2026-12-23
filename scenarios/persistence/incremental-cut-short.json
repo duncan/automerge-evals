@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "incremental-cut-short",
+  "description": "A piece whose end was lost in a crash leaves the earlier changes readable.",
+  "category": "persistence",
+  "basis": "reference",
+  "source": "Ported from incremental_load_retains_change_before_incomplete_prefix, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/partial_load_tails.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"int": "1"}]]},
+    {"op": "save", "doc": "a", "as": "full"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"int": "2"}]]},
+    {"op": "saveIncremental", "doc": "a", "as": "p1"},
+    {"op": "check", "doc": "a", "as": "saved"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"int": "3"}]]},
+    {"op": "saveIncremental", "doc": "a", "as": "p2"},
+    {"op": "rejectLoad", "doc": "strict", "actor": "ee", "data": ["full", "p1", "p2"], "drop": 1},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "full"},
+    {"op": "loadIncremental", "doc": "b", "data": ["p1", "p2"], "drop": 1},
+    {"op": "check", "doc": "b", "as": "recovered", "same": "saved"},
+    {"op": "loadIncremental", "doc": "b", "data": "p2"},
+    {"op": "check", "doc": "b", "as": "repaired", "expect": {"state": {"k": {"int": "3"}}, "changeCount": 3}}
+  ]
+}

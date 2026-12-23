@@ -9,11 +9,11 @@ This is an independent project, not currently affiliated with or endorsed by Aut
 <!-- results:start -->
 | Implementation | Version | Scenarios | Interop pairs | Fixture imports |
 | --- | --- | --- | --- | --- |
-| Rust | 0.13.0 | 109 passed, 3 known failures | 143 passed, 2 known failures, 8 unsupported | 18 passed |
-| Rust | 0.12.0 | 106 passed, 6 known failures | 143 passed, 2 known failures, 8 unsupported | 18 passed |
-| JavaScript | 3.6.0 | 95 passed, 8 known failures, 9 unsupported | 139 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
-| JavaScript | 3.5.0 | 91 passed, 12 known failures, 9 unsupported | 139 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
-| Swift | 0.7.2 | 72 passed, 5 known failures, 35 unsupported | 115 passed, 2 known failures, 36 unsupported | 15 passed, 3 unsupported |
+| Rust | 0.13.0 | 123 passed, 5 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
+| Rust | 0.12.0 | 118 passed, 10 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
+| JavaScript | 3.6.0 | 109 passed, 10 known failures, 9 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
+| JavaScript | 3.5.0 | 103 passed, 16 known failures, 9 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
+| Swift | 0.7.2 | 82 passed, 10 known failures, 36 unsupported | 133 passed, 2 known failures, 36 unsupported | 15 passed, 3 unsupported |
 <!-- results:end -->
 
 * **Known failures** are differences with a known explanation, including bugs already fixed in newer releases. [The full list](docs/results.md#known-failures) gives the reason for each.
@@ -45,6 +45,8 @@ Other people found and reported these first. Where there is a case here, it supp
 | What happens | Seen in | Report | Case |
 | --- | --- | --- | --- |
 | Incrementing a conflicted counter shows one value now and another after a reload | JavaScript | [automerge#1829](https://github.com/automerge/automerge/issues/1829) | [counter-candidates](scenarios/regressions/counter-candidates.json) |
+| After some merges, a deleted value stays visible instead of the one that survives | JavaScript 3.5.0, Rust 0.12.0, Swift | [automerge#1745](https://github.com/automerge/automerge/issues/1745) | [patch-surviving-value](scenarios/patches/patch-surviving-value.json) |
+| Loading a damaged file into an empty document drops the valid changes before the damage | All | [automerge#1590](https://github.com/automerge/automerge/issues/1590) | [incremental-cut-short-empty](scenarios/persistence/incremental-cut-short-empty.json) |
 | A bad dependency index in a file causes a panic | All | [automerge#1714](https://github.com/automerge/automerge/pull/1714) | [`dependency-bounds`](docs/binary-format.md) |
 | Malformed cursor text, such as an empty string, causes a panic | Rust, JavaScript | [automerge#1424](https://github.com/automerge/automerge/pull/1424), which also fixes it | None yet |
 

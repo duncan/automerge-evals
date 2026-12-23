@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "incremental-out-of-order",
+  "description": "Pieces loaded in the wrong order wait for the ones that they need.",
+  "category": "persistence",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "requires": ["queue@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"int": "1"}]]},
+    {"op": "save", "doc": "a", "as": "full"},
+    {"op": "check", "doc": "a", "as": "start"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"int": "2"}]]},
+    {"op": "saveIncremental", "doc": "a", "as": "p1"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"int": "1"}]]},
+    {"op": "saveIncremental", "doc": "a", "as": "p2"},
+    {"op": "check", "doc": "a", "as": "end"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "full"},
+    {"op": "loadIncremental", "doc": "b", "data": "p2"},
+    {"op": "check", "doc": "b", "as": "waiting", "same": "start"},
+    {"op": "loadIncremental", "doc": "b", "data": "p1"},
+    {"op": "check", "doc": "b", "as": "caught_up", "same": "end"}
+  ]
+}
