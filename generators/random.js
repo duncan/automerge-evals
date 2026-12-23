@@ -1,5 +1,7 @@
 import { CONFLICT_PROFILES, generateConflicts } from "./conflicts.js"
 import { CURSOR_PROFILES, generateCursors } from "./cursors.js"
+import { generateIncremental, INCREMENTAL_PROFILES } from "./incremental.js"
+import { generatePatches, PATCH_PROFILES } from "./patches.js"
 import { generateSync, SYNC_PROFILES } from "./sync.js"
 
 // Fixed 32-bit LCG. Its first draws barely differ between nearby seeds, so mix the seed first
@@ -122,6 +124,8 @@ const MODELS = [
   ["cursors", CURSOR_PROFILES, generateCursors],
   ["sync", SYNC_PROFILES, generateSync],
   ["conflicts", CONFLICT_PROFILES, generateConflicts],
+  ["patches", PATCH_PROFILES, generatePatches],
+  ["incremental", INCREMENTAL_PROFILES, generateIncremental],
 ]
 export const MODELLED = MODELS.flatMap(([, profiles]) => profiles)
 export const PROFILES = [...Object.keys(CAPABILITIES), ...MODELLED]
@@ -139,7 +143,7 @@ export function generate(seed, { disjoint = false, profile = "rich" } = {}) {
       description: "Generated " + profile + " schedule (seed " + seed + ")",
       source: "generators/" + file + ".js v1 (" + profile + ")",
       basis: "invariant",
-      ...model(pick, profile),
+      ...model(pick, profile, generate),
     }
   }
   const capabilities = [...CAPABILITIES[profile], ...(disjoint ? [] : ["conflicts"])]

@@ -46,7 +46,7 @@ class Containers {
     this.gone = this.gone.union(other.gone)
   }
   // A sync message can carry any part of what its sender had, so nothing is surely replaced.
-  mayAdd(other) {
+  mayAdd(other = new Containers()) {
     this.put = this.put.union(other.put)
   }
   at(path) {
@@ -192,6 +192,15 @@ export function validateScenario(s) {
     containers = new Map(),
     snapshots = new Map(),
     connections = new Connections()
+  // Every container that the saved pieces of a step may hold.
+  function held({ data }) {
+    if (snapshots.has(data)) return snapshots.get(data)
+    const all = new Containers()
+    for (const name of [data ?? []].flat()) all.mayAdd(snapshots.get(name))
+    return all
+  }
+  // The check that shows what each document holds now, if any.
+  const current = new Map()
   for (const step of s.steps) {
     const { op, doc, actor, from, side } = step
     if (side && s.category !== "interop") throw Error("reader role requires interop category")
@@ -205,6 +214,14 @@ export function validateScenario(s) {
     if (from && (from === doc || docs.get(from) !== docs.get(doc)))
       throw Error("invalid local fork/merge")
     if (step.at || step.since) requireName(step.at || step.since, "check")
+    for (const checkpoint of [step.before, step.after]) if (checkpoint) requireName(checkpoint, "check")
+    if (step.patches && current.get(doc) !== step.patches)
+      throw Error(step.patches + " must be a check of " + doc + " as it is before this step")
+    if (step.patches || op === "diff") need.add("patches@1")
+    // Reads leave the current check in place.
+    if (op === "check" && !step.at) current.set(doc, step.as)
+    else if (["merge", "edit", "apply", "receive", "loadIncremental", "sync"].includes(op)) current.delete(doc)
+    if (op === "sync") current.delete(step.peer)
     if (step.at) need.add("history@1")
     if (step.same) requireName(step.same, op)
     if (["cursor", "position", "elements"].includes(op)) checkAnchor(step, docs.get(doc))
@@ -246,21 +263,25 @@ export function validateScenario(s) {
       for (const val of Object.values(step.expect.state)) checkTaggedValue(val, false)
     }
     // A document loaded from a file holds unknown containers.
-    if (actor) containers.set(doc, (containers.get(from) ?? snapshots.get(step.data))?.copy() ?? new Containers())
+    if (actor) containers.set(doc, (containers.get(from) ?? held(step))?.copy() ?? new Containers())
     else if (op === "merge") containers.get(doc).add(containers.get(from))
     else if (op === "sync") {
       containers.get(doc).add(containers.get(step.peer))
       containers.get(step.peer).add(containers.get(doc))
     } else if (op === "receive") containers.get(doc).mayAdd(snapshots.get(step.data))
     else if (op === "apply" && snapshots.has(step.data)) containers.get(doc).add(snapshots.get(step.data))
-    if (["save", "changes", "check", "send"].includes(op)) snapshots.set(step.as, containers.get(doc).copy())
+    else if (op === "loadIncremental") containers.get(doc).mayAdd(held(step))
+    if (["save", "saveIncremental", "changes", "check", "send"].includes(op)) snapshots.set(step.as, containers.get(doc).copy())
     if (op === "rejectLoad") docs.delete(doc)
     if (["save", "load", "rejectLoad"].includes(op)) need.add("binary@1")
     if (["changes", "apply"].includes(op)) need.add("changes@1")
-    if (op === "load") {
-      if (step.data) requireName(step.data, "save")
-      else readUpstreamBinary(step.file, step.sha256)
+    if (["load", "rejectLoad", "loadIncremental"].includes(op) && step.data) {
+      const kinds = [step.data].flat().map((name) => names.get(name))
+      if (!kinds.every((kind) => ["save", "saveIncremental"].includes(kind))) throw Error("missing saved bytes " + step.data)
+      if (op !== "load" || step.drop || kinds.length > 1 || kinds[0] !== "save") need.add("incremental@1")
     }
+    if (op === "saveIncremental") need.add("incremental@1")
+    if (op === "load" && step.file) readUpstreamBinary(step.file, step.sha256)
     if (op === "rejectLoad" && step.file) readUpstreamBinary(step.file, step.sha256)
     if (op === "apply") requireName(step.data, "changes")
     if (step.as) {
@@ -294,7 +315,7 @@ export function validateScenario(s) {
     need.add("changes@1")
   }
   if (s.fixture && !docs.has(s.fixture)) throw Error("missing fixture document")
-  if (!s.steps.some((x) => x.expect !== undefined || x.same)) throw Error("missing assertion")
+  if (!s.steps.some((x) => x.expect !== undefined || x.same || x.patches || x.op === "diff")) throw Error("missing assertion")
   const { requires = [], steps, ...rest } = s
   return { ...rest, requires: [...need.union(new Set(requires))].sort(), steps }
 }

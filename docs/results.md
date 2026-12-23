@@ -15,12 +15,19 @@ Differences that a scenario expects from a particular build. If one starts to pa
 * `cursor-history-shortened` · Compares the position with the current length, so a position past it makes a cursor at the end.
 * `cursor-trailing-deleted` · Fixed in core 0.13.0. Earlier, a cursor on a deleted last character could not be resolved at past heads.
 * `deleted-anchor` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 as float64 instead of int (splice_from_hydrate) ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
+* `incremental-cut-short-empty` · Loading into an empty document keeps only the first chunk when a later one is damaged ([automerge/automerge#1590](https://github.com/automerge/automerge/issues/1590))
 * `interleaved-actors` · automerge-swift 0.7.2 (automerge 0.7.2) panics with MissingOps in Document.forkAt(heads:) after interleaved actor writes
 * `list-counter-conflict` · @automerge/automerge 3.5.0 and 3.6.0: returns visible list counter 5 before reload and 8 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
 * `list-increment-conflict` · An increment that removes a conflicting plain value marks two counters as current, so the item counts twice until a reload and later edits reach the wrong item ([automerge/automerge#1847](https://github.com/automerge/automerge/issues/1847))
 * `list-integer-types` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 and -1 as float64 instead of int ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
 * `list-resolve` · @automerge/automerge 3.5.0: view at earlier heads omits conflicts that a later edit resolved. Fixed in 3.6.0
 * `mixed-increment` · @automerge/automerge 3.5.0 and 3.6.0: returns visible counter 5 before reload and 15 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
+* `patch-list-winner` · A diff gives a losing value of a list item when its writer had set the item twice
+* `patch-restored-text` · The diff also removes characters that it never added
+* `patch-surviving-text` · A merge reports a conflict, but not the value that survives the deletion ([automerge/automerge#1745](https://github.com/automerge/automerge/issues/1745))
+* `patch-surviving-text` · The document shows the deleted value, because it is updated from the patches ([automerge/automerge#1745](https://github.com/automerge/automerge/issues/1745))
+* `patch-surviving-value` · A merge reports a conflict, but not the value that survives the deletion ([automerge/automerge#1745](https://github.com/automerge/automerge/issues/1745))
+* `patch-surviving-value` · The document shows the deleted value, because it is updated from the patches ([automerge/automerge#1745](https://github.com/automerge/automerge/issues/1745))
 * `sync-waiting-change` · Automerge 0.7.2 asks for the missing dependency of every waiting change, and leaves out the summary of what it has until they arrive. Without the summary, the peer cannot tell what to send.
 * `update-spans-graphemes` · updateSpans deletes one scalar for each grapheme it removes, so text stays behind and later edits in the same call are misplaced ([automerge/automerge#1840](https://github.com/automerge/automerge/issues/1840))
 * `update-spans-shorten-parents` · Core 0.12.0 removes the first parents rather than the last when updateSpans shortens the list; fixed in 0.13.0

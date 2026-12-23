@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "patch-blocks",
+  "description": "Patches describe block markers, their contents and the text around them.",
+  "category": "patches",
+  "basis": "invariant",
+  "source": "Applying patches leaves a view of the current state, https://github.com/automerge/automerge/issues/802",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "one 💡 two"}]]},
+    {"op": "check", "doc": "a", "as": "plain"},
+    {"op": "edit", "doc": "a", "do": [["splitBlock", ["t"], 0, {"type": {"str": "paragraph"}, "parents": {"list": []}}], ["splitBlock", ["t"], 7, {"type": {"str": "item"}, "parents": {"list": [{"str": "list"}]}}]]},
+    {"op": "check", "doc": "a", "as": "split", "expect": {"spans": {"/t": [{"block": {"type": {"str": "paragraph"}, "parents": {"list": []}}}, {"text": "one 💡 "}, {"block": {"type": {"str": "item"}, "parents": {"list": [{"str": "list"}]}}}, {"text": "two"}]}}},
+    {"op": "edit", "doc": "a", "do": [["joinBlock", ["t"], 0], ["updateSpans", ["t"], [{"text": "one 💡 "}, {"block": {"type": {"str": "heading"}, "parents": {"list": []}}}, {"text": "three", "marks": {"bold": {"bool": true}}}], {"default": "after"}]]},
+    {"op": "check", "doc": "a", "as": "updated", "expect": {"spans": {"/t": [{"text": "one 💡 "}, {"block": {"type": {"str": "heading"}, "parents": {"list": []}}}, {"text": "three", "marks": {"bold": {"bool": true}}}]}}},
+    {"op": "diff", "doc": "a", "before": "plain", "after": "split", "as": "plain_to_split"},
+    {"op": "diff", "doc": "a", "before": "split", "after": "updated", "as": "split_to_updated"},
+    {"op": "diff", "doc": "a", "before": "plain", "after": "updated", "as": "plain_to_updated"},
+    {"op": "diff", "doc": "a", "before": "updated", "after": "split", "as": "updated_to_split"},
+    {"op": "diff", "doc": "a", "before": "updated", "after": "plain", "as": "updated_to_plain"}
+  ]
+}

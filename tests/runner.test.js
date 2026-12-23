@@ -203,6 +203,8 @@ test("seeds reproduce valid schedules", () => {
 })
 test("nearby seeds vary the first replica's schedule", () => {
   for (const profile of PROFILES) {
+    // These have no step that marks a round. Their own tests check that they vary.
+    if (["patches", "incremental"].includes(profile)) continue
     const rounds = MODELLED.includes(profile)
     const lengths = new Map()
     for (let seed = 42; seed < 142; seed++) {

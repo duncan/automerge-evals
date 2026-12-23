@@ -30,6 +30,8 @@ const REPLIES = {
   elements: "operationIds",
   send: "message",
   saveSync: "hex",
+  saveIncremental: "message",
+  diff: "patches",
 }
 export class Adapter {
   constructor({ command, version, family }, { timeout = 15 } = {}) {
@@ -65,7 +67,7 @@ export class Adapter {
         validate("reply", reply)
         if ("error" in reply) call.reject(new Rejection(reply.error))
         else {
-          const type = REPLIES[call.op]
+          const type = call.patches ? "patches" : REPLIES[call.op]
           if (type) validate(type, reply.ok)
           else if (call.op === "changes" ? !Array.isArray(reply.ok) : reply.ok !== null)
             throw Error("wrong response type for " + call.op)
@@ -96,7 +98,7 @@ export class Adapter {
       return await new Promise((resolve, reject) => {
         // What earlier requests said does not explain a crash in this one.
         this.stderr = ""
-        this.pending = { op: request.op, resolve, reject }
+        this.pending = { op: request.op, patches: request.patches, resolve, reject }
         this.child.stdin.write(JSON.stringify(request) + "\n")
       })
     } finally {

@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "incremental-reopened",
+  "description": "Opening a file does not count as saving it, so the first piece after that holds everything. Naming the heads of the file gives only what is new.",
+  "category": "persistence",
+  "basis": "reference",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"int": "1"}]]},
+    {"op": "save", "doc": "a", "as": "full"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "full"},
+    {"op": "check", "doc": "b", "as": "opened"},
+    {"op": "edit", "doc": "b", "do": [["put", ["k"], {"int": "2"}]]},
+    {"op": "saveIncremental", "doc": "b", "quiet": false, "as": "everything"},
+    {"op": "saveIncremental", "doc": "b", "since": "opened", "quiet": false, "as": "new"},
+    {"op": "check", "doc": "b", "as": "end"},
+    {"op": "load", "doc": "d", "actor": "dd", "data": "everything"},
+    {"op": "check", "doc": "d", "same": "end", "as": "d_end"},
+    {"op": "loadIncremental", "doc": "a", "data": "everything"},
+    {"op": "check", "doc": "a", "as": "a_end", "same": "end"},
+    {"op": "load", "doc": "c", "actor": "cc", "data": ["full", "new"]},
+    {"op": "check", "doc": "c", "as": "c_end", "same": "end", "expect": {"changeCount": 2}}
+  ]
+}

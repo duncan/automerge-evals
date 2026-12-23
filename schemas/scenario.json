@@ -331,7 +331,8 @@
           "properties": {
             "op": {"const": "merge"},
             "doc": {"$ref": "#/definitions/name"},
-            "from": {"$ref": "#/definitions/name"}
+            "from": {"$ref": "#/definitions/name"},
+            "patches": {"$ref": "#/definitions/name"}
           },
           "required": ["op", "doc", "from"]
         },
@@ -352,7 +353,8 @@
             "op": {"const": "load"},
             "doc": {"$ref": "#/definitions/name"},
             "actor": {"$ref": "#/definitions/actor"},
-            "data": {"$ref": "#/definitions/name"},
+            "data": {"$ref": "#/definitions/pieces"},
+            "drop": {"$ref": "#/definitions/index"},
             "side": {"const": "reader"}
           },
           "required": ["op", "doc", "actor", "data"]
@@ -399,7 +401,8 @@
             "op": {"const": "apply"},
             "doc": {"$ref": "#/definitions/name"},
             "data": {"$ref": "#/definitions/name"},
-            "indices": {"type": "array", "items": {"$ref": "#/definitions/index"}, "minItems": 1}
+            "indices": {"type": "array", "items": {"$ref": "#/definitions/index"}, "minItems": 1},
+            "patches": {"$ref": "#/definitions/name"}
           },
           "required": ["op", "doc", "data"]
         },
@@ -427,6 +430,18 @@
             "doc": {"$ref": "#/definitions/name"},
             "actor": {"$ref": "#/definitions/actor"},
             "hex": {"$ref": "#/definitions/hex"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "actor", "doc", "data"],
+          "properties": {
+            "op": {"const": "rejectLoad"},
+            "doc": {"$ref": "#/definitions/name"},
+            "actor": {"$ref": "#/definitions/actor"},
+            "data": {"$ref": "#/definitions/pieces"},
+            "drop": {"$ref": "#/definitions/index"}
           }
         },
         {
@@ -540,7 +555,8 @@
             "op": {"const": "receive"},
             "doc": {"$ref": "#/definitions/name"},
             "peer": {"$ref": "#/definitions/name"},
-            "data": {"$ref": "#/definitions/name"}
+            "data": {"$ref": "#/definitions/name"},
+            "patches": {"$ref": "#/definitions/name"}
           },
           "required": ["op", "doc", "peer", "data"]
         },
@@ -566,6 +582,46 @@
             "source": {"$ref": "#/definitions/text"}
           },
           "required": ["op", "doc", "peer"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "saveIncremental"},
+            "doc": {"$ref": "#/definitions/name"},
+            "since": {"$ref": "#/definitions/name"},
+            "quiet": {"type": "boolean"},
+            "basis": {"$ref": "#/definitions/basis"},
+            "source": {"$ref": "#/definitions/text"},
+            "as": {"$ref": "#/definitions/name"}
+          },
+          "required": ["op", "doc", "as"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "loadIncremental"},
+            "doc": {"$ref": "#/definitions/name"},
+            "data": {"$ref": "#/definitions/pieces"},
+            "drop": {"$ref": "#/definitions/index"},
+            "patches": {"$ref": "#/definitions/name"}
+          },
+          "required": ["op", "doc", "data"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "diff"},
+            "doc": {"$ref": "#/definitions/name"},
+            "before": {"$ref": "#/definitions/name"},
+            "after": {"$ref": "#/definitions/name"},
+            "basis": {"$ref": "#/definitions/basis"},
+            "source": {"$ref": "#/definitions/text"},
+            "as": {"$ref": "#/definitions/name"}
+          },
+          "required": ["op", "doc", "before", "after", "as"]
         }
       ]
     },
@@ -598,7 +654,8 @@
           "properties": {
             "op": {"const": "merge"},
             "doc": {"$ref": "#/definitions/name"},
-            "from": {"$ref": "#/definitions/name"}
+            "from": {"$ref": "#/definitions/name"},
+            "patches": {"const": true}
           },
           "required": ["op", "doc", "from"]
         },
@@ -651,7 +708,8 @@
           "properties": {
             "op": {"const": "apply"},
             "doc": {"$ref": "#/definitions/name"},
-            "data": {"type": "array", "items": {"$ref": "#/definitions/hex"}, "minItems": 0}
+            "data": {"type": "array", "items": {"$ref": "#/definitions/hex"}, "minItems": 0},
+            "patches": {"const": true}
           },
           "required": ["op", "doc", "data"]
         },
@@ -741,7 +799,8 @@
             "op": {"const": "receive"},
             "doc": {"$ref": "#/definitions/name"},
             "peer": {"$ref": "#/definitions/name"},
-            "data": {"$ref": "#/definitions/hex"}
+            "data": {"$ref": "#/definitions/hex"},
+            "patches": {"const": true}
           },
           "required": ["op", "doc", "peer", "data"]
         },
@@ -754,6 +813,38 @@
             "peer": {"$ref": "#/definitions/name"}
           },
           "required": ["op", "doc", "peer"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "saveIncremental"},
+            "doc": {"$ref": "#/definitions/name"},
+            "since": {"$ref": "#/definitions/heads"}
+          },
+          "required": ["op", "doc"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "loadIncremental"},
+            "doc": {"$ref": "#/definitions/name"},
+            "data": {"$ref": "#/definitions/hex"},
+            "patches": {"const": true}
+          },
+          "required": ["op", "doc", "data"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "diff"},
+            "doc": {"$ref": "#/definitions/name"},
+            "before": {"$ref": "#/definitions/heads"},
+            "after": {"$ref": "#/definitions/heads"}
+          },
+          "required": ["op", "doc", "before", "after"]
         }
       ]
     },
@@ -788,12 +879,74 @@
                 {"type": "array", "items": {"$ref": "#/definitions/hex"}, "minItems": 0},
                 {"$ref": "#/definitions/cursor"},
                 {"$ref": "#/definitions/position"},
-                {"$ref": "#/definitions/operationIds"}
+                {"$ref": "#/definitions/operationIds"},
+                {"$ref": "#/definitions/patches"}
               ]
             }
           },
           "required": ["ok"]
         }
+      ]
+    },
+    "patches": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "unit": {"enum": ["scalar", "utf16"]},
+        "patches": {"type": "array", "items": {"$ref": "#/definitions/patch"}, "minItems": 0}
+      },
+      "required": ["unit", "patches"]
+    },
+    "patch": {
+      "oneOf": [
+        {
+          "type": "array",
+          "items": [{"const": "put"}, {"$ref": "#/definitions/path"}, {"$ref": "#/definitions/input"}],
+          "minItems": 3,
+          "maxItems": 3
+        },
+        {
+          "type": "array",
+          "items": [{"const": "insert"}, {"$ref": "#/definitions/path"}, {"type": "array", "items": {"$ref": "#/definitions/input"}, "minItems": 1}],
+          "minItems": 3,
+          "maxItems": 3
+        },
+        {
+          "type": "array",
+          "items": [{"const": "del"}, {"$ref": "#/definitions/path"}],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        {
+          "type": "array",
+          "items": [{"const": "del"}, {"$ref": "#/definitions/path"}, {"$ref": "#/definitions/index"}],
+          "minItems": 3,
+          "maxItems": 3
+        },
+        {
+          "type": "array",
+          "items": [{"const": "inc"}, {"$ref": "#/definitions/path"}, {"$ref": "#/definitions/integer"}],
+          "minItems": 3,
+          "maxItems": 3
+        },
+        {
+          "type": "array",
+          "items": [{"const": "splice"}, {"$ref": "#/definitions/path"}, {"$ref": "#/definitions/index"}, {"type": "string"}, {"type": "object", "additionalProperties": {"$ref": "#/definitions/scalar"}}],
+          "minItems": 5,
+          "maxItems": 5
+        },
+        {
+          "type": "array",
+          "items": [{"const": "mark"}, {"$ref": "#/definitions/path"}, {"type": "array", "items": {"$ref": "#/definitions/mark"}, "minItems": 0}],
+          "minItems": 3,
+          "maxItems": 3
+        }
+      ]
+    },
+    "pieces": {
+      "oneOf": [
+        {"$ref": "#/definitions/name"},
+        {"type": "array", "items": {"$ref": "#/definitions/name"}, "minItems": 1}
       ]
     },
     "expand": {"enum": ["before", "after", "both", "none"]},

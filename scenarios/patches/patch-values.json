@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "patch-values",
+  "description": "Patches between two versions turn one into the other for every kind of value, forward and backward.",
+  "category": "patches",
+  "basis": "invariant",
+  "source": "Applying patches leaves a view of the current state, https://github.com/automerge/automerge/issues/802",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "check", "doc": "a", "as": "empty", "expect": {"state": {}}},
+    {"op": "edit", "doc": "a", "do": [["put", ["n"], {"null": null}], ["put", ["b"], {"bool": true}], ["put", ["i"], {"int": "-5"}], ["put", ["s"], {"str": "scalar"}], ["put", ["t"], {"text": "shared"}], ["put", ["d"], {"time": "1700000000123"}], ["put", ["raw"], {"bytes": "00ff"}], ["put", ["c"], {"counter": "3"}]]},
+    {"op": "edit", "doc": "a", "do": [["put", ["m"], {"map": {}}], ["put", ["m", "x"], {"int": "1"}], ["put", ["l"], {"list": []}], ["insert", ["l", 0], {"map": {}}], ["put", ["l", 0, "deep"], {"text": "a"}], ["insert", ["l", 1], {"str": "z"}], ["insert", ["l", 2], {"int": "7"}]]},
+    {"op": "check", "doc": "a", "as": "filled"},
+    {"op": "diff", "doc": "a", "before": "empty", "after": "filled", "as": "empty_to_filled"},
+    {"op": "diff", "doc": "a", "before": "filled", "after": "empty", "as": "filled_to_empty"},
+    {"op": "edit", "doc": "a", "do": [["inc", ["c"], "-4"], ["put", ["i"], {"str": "now a string"}], ["del", ["n"]], ["put", ["m"], {"map": {}}], ["put", ["m", "y"], {"bool": false}], ["insert", ["l", 0], {"int": "8"}], ["del", ["l", 2]], ["put", ["l", 2], {"list": []}], ["insert", ["l", 2, 0], {"int": "9"}], ["splice", ["l", 1, "deep"], 1, 0, "b"]]},
+    {"op": "check", "doc": "a", "as": "edited", "expect": {"state": {"b": {"bool": true}, "i": {"str": "now a string"}, "s": {"str": "scalar"}, "t": {"text": "shared"}, "d": {"time": "1700000000123"}, "raw": {"bytes": "00ff"}, "c": {"counter": "-1"}, "m": {"map": {"y": {"bool": false}}}, "l": {"list": [{"int": "8"}, {"map": {"deep": {"text": "ab"}}}, {"list": [{"int": "9"}]}]}}}},
+    {"op": "diff", "doc": "a", "before": "filled", "after": "edited", "as": "filled_to_edited"},
+    {"op": "diff", "doc": "a", "before": "edited", "after": "filled", "as": "edited_to_filled"},
+    {"op": "diff", "doc": "a", "before": "empty", "after": "edited", "as": "empty_to_edited"},
+    {"op": "diff", "doc": "a", "before": "edited", "after": "edited", "as": "unchanged"}
+  ]
+}

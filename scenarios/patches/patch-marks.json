@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "patch-marks",
+  "description": "A document that receives formatting reports it, even on the last character of a text.",
+  "category": "patches",
+  "basis": "invariant",
+  "source": "Ported from mark_patches_at_end_of_text, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test_mark_patches.rs#L9",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "sample"}]]},
+    {"op": "check", "doc": "a", "as": "plain"},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file"},
+    {"op": "check", "doc": "b", "as": "before", "same": "plain"},
+    {"op": "edit", "doc": "a", "do": [["mark", ["t"], 5, 6, "bold", {"bool": true}, "after"]]},
+    {"op": "saveIncremental", "doc": "a", "since": "plain", "quiet": false, "as": "new"},
+    {"op": "loadIncremental", "doc": "b", "data": "new", "patches": "before"},
+    {"op": "check", "doc": "b", "as": "bold", "expect": {"marks": {"/t": [{"name": "bold", "start": 5, "end": 6, "value": {"bool": true}}]}}},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 6, 0, "💡s"], ["mark", ["t"], 0, 3, "link", {"str": "x"}, "none"], ["unmark", ["t"], 5, 7, "bold", "none"]]},
+    {"op": "check", "doc": "b", "as": "changed", "expect": {"state": {"t": {"text": "sample💡s"}}, "marks": {"/t": [{"name": "link", "start": 0, "end": 3, "value": {"str": "x"}}, {"name": "bold", "start": 7, "end": 8, "value": {"bool": true}}]}}},
+    {"op": "diff", "doc": "b", "before": "bold", "after": "changed", "as": "bold_to_changed"},
+    {"op": "diff", "doc": "b", "before": "changed", "after": "bold", "as": "changed_to_bold"},
+    {"op": "diff", "doc": "b", "before": "before", "after": "changed", "as": "before_to_changed"}
+  ]
+}

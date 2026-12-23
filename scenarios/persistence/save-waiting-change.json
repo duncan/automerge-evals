@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "save-waiting-change",
+  "description": "A full save keeps a change that is waiting for another, so that it can still take effect after reopening.",
+  "category": "persistence",
+  "basis": "reference",
+  "source": "Ported from save_orphaned_changes, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test_save_load_orphans.rs#L30",
+  "requires": ["queue@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["key"], {"int": "1"}]]},
+    {"op": "check", "doc": "a", "as": "start"},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "b", "do": [["put", ["key"], {"int": "2"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["key"], {"int": "3"}]]},
+    {"op": "changes", "doc": "b", "since": "start", "count": 2, "as": "later"},
+    {"op": "check", "doc": "b", "as": "end"},
+    {"op": "apply", "doc": "a", "data": "later", "indices": [1]},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "c", "actor": "cc", "data": "file"},
+    {"op": "check", "doc": "c", "as": "waiting", "same": "start"},
+    {"op": "apply", "doc": "c", "data": "later", "indices": [0]},
+    {"op": "check", "doc": "c", "as": "complete", "same": "end"}
+  ]
+}

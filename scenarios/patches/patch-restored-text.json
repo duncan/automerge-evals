@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "patch-restored-text",
+  "description": "Going back to a version from before a text was deleted restores that version's characters, without the edits made after it.",
+  "category": "patches",
+  "basis": "invariant",
+  "source": "Reduced from generators/patches.js. Applying patches leaves a view of the current state, https://github.com/automerge/automerge/issues/802",
+  "xfail": {
+    "swift": {"path": "restored_short/2", "reason": "The diff also removes characters that it never added"},
+    "swift-fork": null
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["m"], {"map": {}}], ["put", ["t"], {"text": "b"}]]},
+    {"op": "check", "doc": "a", "as": "short"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 0, 0, "a💡"]]},
+    {"op": "check", "doc": "a", "as": "long"},
+    {"op": "edit", "doc": "a", "do": [["del", ["t"]], ["del", ["m"]]]},
+    {"op": "check", "doc": "a", "as": "deleted", "expect": {"state": {}}},
+    {"op": "diff", "doc": "a", "before": "deleted", "after": "long", "as": "restored_long"},
+    {"op": "diff", "doc": "a", "before": "deleted", "after": "short", "as": "restored_short"}
+  ]
+}

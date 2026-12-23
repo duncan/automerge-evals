@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "incremental-needs-start",
+  "description": "A piece that depends on earlier changes cannot be opened by itself.",
+  "category": "persistence",
+  "basis": "reference",
+  "source": "Ported from load_incremental_change_without_deps_throws, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test_save_load_orphans.rs#L72",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"int": "1"}]]},
+    {"op": "save", "doc": "a", "as": "full"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"int": "2"}]]},
+    {"op": "saveIncremental", "doc": "a", "as": "piece"},
+    {"op": "rejectLoad", "doc": "b", "actor": "bb", "data": "piece"},
+    {"op": "load", "doc": "c", "actor": "cc", "data": ["full", "piece"]},
+    {"op": "check", "doc": "c", "as": "whole", "expect": {"state": {"k": {"int": "2"}}}}
+  ]
+}

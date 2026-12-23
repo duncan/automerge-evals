@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "id": "patch-list-winner",
+  "description": "A list item was set twice by one person and once by another. A diff that starts between the first two gives the value that the document shows.",
+  "category": "patches",
+  "basis": "invariant",
+  "source": "Reduced from generators/patches.js. Applying patches leaves a view of the current state, https://github.com/automerge/automerge/issues/802",
+  "xfail": {
+    "rust": {"path": "across/state/l/list/0/int", "reason": "A diff gives a losing value of a list item when its writer had set the item twice"},
+    "javascript": {"path": "across/state/l/list/0/int", "reason": "A diff gives a losing value of a list item when its writer had set the item twice"},
+    "swift": {"path": "across/state/l/list/0/int", "reason": "A diff gives a losing value of a list item when its writer had set the item twice"}
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"int": "1"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "fork", "doc": "c", "actor": "cc", "from": "a"},
+    {"op": "edit", "doc": "b", "do": [["put", ["l", 0], {"int": "2"}]]},
+    {"op": "edit", "doc": "c", "do": [["put", ["l", 0], {"int": "3"}]]},
+    {"op": "check", "doc": "c", "as": "once"},
+    {"op": "edit", "doc": "c", "do": [["put", ["l", 0], {"int": "4"}]]},
+    {"op": "check", "doc": "c", "as": "twice"},
+    {"op": "merge", "doc": "c", "from": "b", "patches": "twice"},
+    {"op": "check", "doc": "c", "as": "merged", "expect": {"state": {"l": {"list": [{"int": "4"}]}}}},
+    {"op": "diff", "doc": "c", "before": "twice", "after": "merged", "as": "near"},
+    {"op": "diff", "doc": "c", "before": "once", "after": "merged", "as": "across"}
+  ]
+}

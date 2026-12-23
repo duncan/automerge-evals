@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util"
 import { Crash, Rejection } from "./adapter.js"
+import { comparePatched } from "./patches.js"
 import { readUpstreamBinary } from "./schema.js"
 
 export class Difference extends Error {
@@ -252,6 +253,14 @@ export function compareWithOracle(oracleObs, candidateObs) {
   }
 }
 
+// The bytes of one saved piece, or of several joined as an append-only file would hold them. A send or
+// saveIncremental with nothing to give binds null. drop leaves out the last bytes, like a write cut short.
+function pieces(bindings, { data, drop = 0 }) {
+  const bytes = [data].flat().map((name) => bindings.get(name) ?? "").join("")
+  if (drop * 2 >= bytes.length) throw new Difference([data].flat().join("+"), "more than " + drop + " bytes", bytes.length / 2)
+  return bytes.slice(0, bytes.length - drop * 2)
+}
+
 // Far more rounds than any connection needs. Reaching it means that the two sides never settle.
 const ROUNDS = 100
 
@@ -267,10 +276,15 @@ export async function execute(s, writer, reader, result) {
     const send = (op, fields = {}) => adapter.send({ op, doc, ...fields })
     const then = at ? { at: bindings.get(at).heads } : {}
     let value
+    // Make a change that reports its own patches, if the step names what the document held before.
+    const change = async (fields) => {
+      const reported = await send(op, { ...fields, ...(step.patches && { patches: true }) })
+      if (step.patches)
+        comparePatched(reported, bindings.get(step.patches), await inspect(s, adapter, doc), step.patches + "/patched")
+    }
     switch (op) {
       case "create":
       case "fork":
-      case "merge":
       case "edit":
         await send(op, {
           ...(actor && { actor }),
@@ -278,15 +292,32 @@ export async function execute(s, writer, reader, result) {
           ...(step.do && { do: step.do }),
         })
         break
+      case "merge":
+        await change({ from })
+        break
       case "load":
         await send(op, {
           actor,
-          data: step.file ? readUpstreamBinary(step.file, step.sha256) : bindings.get(data),
+          data: step.file ? readUpstreamBinary(step.file, step.sha256) : pieces(bindings, step),
         })
         break
+      case "saveIncremental":
+        value = await send(op, since && { since: bindings.get(since).heads })
+        if (step.quiet !== undefined) compare(step.quiet, value === null, step.as + "/quiet")
+        break
+      case "loadIncremental":
+        // Null means that there was nothing new to save.
+        if (Array.isArray(data) || bindings.get(data) !== null) await change({ data: pieces(bindings, step) })
+        break
+      case "diff": {
+        const [before, after] = [bindings.get(step.before), bindings.get(step.after)]
+        value = await send(op, { before: before.heads, after: after.heads })
+        comparePatched(value, before, after, step.as)
+        break
+      }
       case "rejectLoad":
         try {
-          const payload = step.file ? readUpstreamBinary(step.file, step.sha256) : step.hex
+          const payload = step.file ? readUpstreamBinary(step.file, step.sha256) : (step.hex ?? pieces(bindings, step))
           await send("load", { actor, data: payload })
           throw new Difference(doc, "load rejection", "accepted")
         } catch (e) {
@@ -305,7 +336,7 @@ export async function execute(s, writer, reader, result) {
         const selected = indices ? indices.map((i) => batch[i]) : batch
         if (selected.includes(undefined))
           throw new Difference(data, "requested indices " + indices, batch.length + " changes")
-        await send(op, { data: selected })
+        await change({ data: selected })
         break
       }
       case "cursor":
@@ -334,7 +365,7 @@ export async function execute(s, writer, reader, result) {
         break
       case "receive":
         // Null means that the other side had nothing to send.
-        if (bindings.get(data) !== null) await send(op, { peer, data: bindings.get(data) })
+        if (bindings.get(data) !== null) await change({ peer, data: bindings.get(data) })
         break
       case "saveSync":
         value = await send(op, { peer })

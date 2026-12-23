@@ -21,7 +21,8 @@ struct Adapter {
                 "capabilities": [
                     "core@1", "list@1", "text@1", "list-text@1", "counter@1", "numeric64@1",
                     "binary@1", "changes@1", "queue@1", "history@1", "conflict-values@1",
-                    "marks@1", "cursors@1", "list-cursors@1", "sync@1",
+                    "marks@1", "cursors@1", "list-cursors@1", "sync@1", "patches@1",
+                    "incremental@1",
                 ],
             ] as JSON
         }
@@ -54,8 +55,19 @@ struct Adapter {
         case "edit":
             for mutation in try required(r["do"] as? [[Any]]) { try doc.edit(mutation) }
             doc.commitWith(timestamp: Date(timeIntervalSince1970: 0))
-        case "merge": try doc.merge(other: required(docs[from], "Missing source"))
+        case "merge":
+            let other = try required(docs[from], "Missing source")
+            if r["patches"] != nil { return try packed(doc.mergeWithPatches(other: other)) }
+            try doc.merge(other: other)
         case "save": return doc.save().hex
+        case "saveIncremental":
+            let new = try r["since"].map { try doc.encodeChangesSince(heads: heads($0)) } ?? doc.encodeNewChanges()
+            return new.isEmpty ? NSNull() : new.hex
+        case "loadIncremental":
+            let data = try Data(hex: required(r["data"] as? String))
+            if r["patches"] != nil { return try packed(doc.applyEncodedChangesWithPatches(encoded: data)) }
+            try doc.applyEncodedChanges(encoded: data)
+        case "diff": return try packed(doc.difference(from: heads(r["before"]), to: heads(r["after"])))
         case "inspect":
             let view = try r["at"].map { try doc.forkAt(heads: heads($0)) } ?? doc
             var observation = Observation(view)
@@ -88,6 +100,7 @@ struct Adapter {
             for bytes in try required(r["data"] as? [String]) {
                 batch.append(try Data(hex: bytes))
             }
+            if r["patches"] != nil { return try packed(doc.applyEncodedChangesWithPatches(encoded: batch)) }
             if !batch.isEmpty { try doc.applyEncodedChanges(encoded: batch) }
         case "connect":
             sessions[session] = try (r["state"] as? String).map { try SyncState(bytes: Data(hex: $0)) } ?? SyncState()
@@ -97,7 +110,11 @@ struct Adapter {
             return doc.generateSyncMessage(state: state)?.hex ?? NSNull()
         case "receive":
             let state = try required(sessions[session], "Not connected")
-            try doc.receiveSyncMessage(state: state, message: Data(hex: required(r["data"] as? String)))
+            let message = try Data(hex: required(r["data"] as? String))
+            if r["patches"] != nil {
+                return try packed(doc.receiveSyncMessageWithPatches(state: state, message: message))
+            }
+            try doc.receiveSyncMessage(state: state, message: message)
         default: throw Invalid("Unknown operation \(op)")
         }
         return NSNull()

@@ -81,17 +81,17 @@ jobs:
         if: ${{ !cancelled() }}
         shell: bash
         env:
-          RANDOM_PROFILES: core seq history rich marks spans graphemes cursors elements blocks conflicts
+          RANDOM_PROFILES: core seq history rich marks spans graphemes cursors elements blocks conflicts patches
         run: >-
           tests/random.sh "$((GITHUB_RUN_NUMBER * 1000))" 100
           --adapter swift-fork --manifest generated/head/automerge-swift/Evals/.build/versions.json
           | tee swift-fork-random.md >> "$GITHUB_STEP_SUMMARY"
       # These profiles need two implementations, so pair the fork with each release, both ways.
-      - name: Share cursors and sync between the fork and the pinned releases
+      - name: Share cursors, sync and saved pieces between the fork and the pinned releases
         if: ${{ !cancelled() }}
         shell: bash
         env:
-          RANDOM_PROFILES: transfer sync
+          RANDOM_PROFILES: transfer sync incremental
         run: |
           {
             status=0
