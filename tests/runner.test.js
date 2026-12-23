@@ -593,12 +593,16 @@ test("the transfer profile resolves cursors that the other implementation made",
 
 test("the sync profile drops messages, reuses states and predicts the outcome", () => {
   const seen = new Set()
+  let lost = 0
   for (let seed = 0; seed < 30; seed++) {
     const s = validateScenario(generate(seed, { profile: "sync" }))
     assert.equal(s.category, "interop")
     assert.deepEqual(s.requires, ["binary@1", "core@1", "sync@1"].filter((c) => s.requires.includes(c)))
     const received = new Set(s.steps.filter((x) => x.op === "receive").map((x) => x.data))
-    for (const { op, as, state } of s.steps) {
+    for (const [i, { op, as, state, doc }] of s.steps.entries()) {
+      // A message sent right after an edit carries it, unless the sides have yet to exchange summaries.
+      const news = s.steps[i - 1]?.op === "edit" && s.steps[i - 1].doc === doc
+      if (op === "send" && !received.has(as) && news) lost++
       if (op === "send") seen.add(received.has(as) ? "delivered" : "lost")
       if (op === "connect") seen.add(state ? "saved state" : "fresh state")
       if (op === "load") seen.add("older copy")
@@ -608,6 +612,7 @@ test("the sync profile drops messages, reuses states and predicts the outcome", 
     const last = s.steps.findLast((x) => x.op === "check" && x.same)
     assert.equal(last.expect.changeCount, edits)
   }
+  assert.ok(lost >= 30, "only " + lost + " messages lost right after an edit")
   assert.deepEqual([...seen].sort(), ["delivered", "fresh state", "lost", "older copy", "saved state"])
 })
 
@@ -646,8 +651,33 @@ test("sync steps follow the order that the protocol assumes", () => {
     [[connect("a", "a")], /invalid peer/],
     [[connect("a", "z")], /invalid peer/],
     [[{ op: "create", doc: "c", actor: "cc" }, { ...save, peer: "c" }], /never connected/],
+    // A send that must be quiet leaves nothing to receive.
+    [[receive("m1"), receive("m2"), { op: "send", doc: "a", peer: "b", as: "m3", quiet: true }, receive("m3")], /must receive nothing/],
   ])
     assert.throws(() => steps(...more), error)
+})
+
+test("a sync state stays with the side that made it", () => {
+  const s = read(root + "scenarios/interop/sync-exchange.json")
+  validateScenario(s)
+  s.steps.find((x) => x.op === "connect" && x.state === "a_state").state = "b_state"
+  assert.throws(() => validateScenario(s), /b_state belongs to the other side/)
+})
+
+test("a received message may not replace what its sender did", () => {
+  const steps = [
+    { op: "create", doc: "a", actor: "aa" },
+    { op: "edit", doc: "a", do: [["put", ["x"], { list: [] }]] },
+    { op: "fork", doc: "b", from: "a", actor: "bb" },
+    { op: "edit", doc: "a", do: [["put", ["x"], { text: "t" }]] },
+    { op: "connect", doc: "a", peer: "b" },
+    { op: "connect", doc: "b", peer: "a" },
+    { op: "send", doc: "a", peer: "b", as: "m" },
+    { op: "receive", doc: "b", peer: "a", data: "m" },
+    { op: "cursor", doc: "b", path: ["x"], index: "end", as: "c" },
+    { op: "check", doc: "b", as: "done", expect: { changeCount: 1 } },
+  ]
+  assert.ok(validateScenario({ ...example(), steps }).requires.includes("list-cursors@1"))
 })
 
 test("a peer that never settles, stays silent or answers wrongly fails", async () => {

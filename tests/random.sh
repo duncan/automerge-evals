@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run every generator profile, with shared and disjoint keys, and print a Markdown summary.
-# The runner saves failing schedules in failures/. Exits 1 if any failed.
+# The runner saves failing schedules in failures/. Exits 1 if any failed, or if a profile ran nothing.
 #
 # Usage: tests/random.sh SEED COUNT [OPTION...]
 # Options go to the generate command, for example --adapter javascript.
@@ -33,7 +33,13 @@ for profile in ${RANDOM_PROFILES:-core seq history rich marks spans cursors elem
         esac
         if [ "$keys" = disjoint ]; then options+=(--disjoint); fi
         if log="$(./automerge-eval generate "${options[@]}")"; then
-            echo "* $profile, $keys keys: \`${log##*$'\n'}\`"
+            summary="\`${log##*$'\n'}\`"
+            # A chosen adapter or pair that lacks a capability would otherwise look like a success.
+            if [[ "$summary" != *'"passed"'* ]]; then
+                status=1
+                summary="**nothing ran** $summary"
+            fi
+            echo "* $profile, $keys keys: $summary"
         else
             status=1
             echo "* $profile, $keys keys: **failed** \`${log##*$'\n'}\`"

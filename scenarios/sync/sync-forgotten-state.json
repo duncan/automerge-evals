@@ -1,8 +1,8 @@
 {
   "format": 1,
-  "id": "sync-forgotten-state-sender",
+  "id": "sync-forgotten-state",
   "category": "sync",
-  "description": "The side that has the new changes forgets its sync state and starts afresh, while the other resumes from its saved state.",
+  "description": "Both sides lose a message with new changes. One then forgets its sync state and starts afresh, while the other resumes from its saved state.",
   "basis": "invariant",
   "source": "Sync protocol, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/sync.rs#L1",
   "steps": [
@@ -14,6 +14,8 @@
     {"op": "sync", "doc": "a", "peer": "b"},
     {"op": "edit", "doc": "a", "do": [["put", ["k2"], {"str": "x"}]]},
     {"op": "edit", "doc": "b", "do": [["put", ["k3"], {"str": "x"}]]},
+    {"op": "send", "doc": "a", "peer": "b", "quiet": false, "as": "lost_a"},
+    {"op": "send", "doc": "b", "peer": "a", "quiet": false, "as": "lost_b"},
     {"op": "saveSync", "doc": "b", "peer": "a", "as": "state"},
     {"op": "connect", "doc": "a", "peer": "b"},
     {"op": "connect", "doc": "b", "peer": "a", "state": "state"},
