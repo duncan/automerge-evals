@@ -7,7 +7,7 @@ export const PATCH_PROFILES = ["patches"]
 // The schedules to build on. Without shared keys, seq needs no conflicts@1, so more adapters can run it.
 // Automerge has two bugs in diffs, but not in the patches that a merge reports. So avoid diffs that go
 // back to deleted text where Swift 0.7.2 can run (see patch-restored-text), and all diffs where several
-// people set the same list item (see patch-list-winner).
+// people set the same list item (automerge/automerge#1848, see patch-list-winner).
 const SOURCES = [
   { profile: "seq", disjoint: true, diffs: "forward" },
   { profile: "core" },
