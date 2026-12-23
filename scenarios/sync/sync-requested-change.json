@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "sync-requested-change",
+  "category": "sync",
+  "description": "A document already holds the peer's latest change, but not the one it depends on. It asks for that change by its hash, and the peer sends it.",
+  "basis": "invariant",
+  "source": "Automerge::get_hashes_to_send sends the changes that a peer needs, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/sync.rs#L351",
+  "requires": ["queue@1"],
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k0"], {"str": "x"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "check", "doc": "a", "as": "base"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k1"], {"str": "x"}]]},
+    {"op": "edit", "doc": "a", "do": [["put", ["k2"], {"str": "x"}]]},
+    {"op": "changes", "doc": "a", "since": "base", "count": 2, "as": "both"},
+    {"op": "apply", "doc": "b", "data": "both", "indices": [1]},
+    {"op": "check", "doc": "b", "same": "base", "as": "b_waiting"},
+    {"op": "connect", "doc": "a", "peer": "b"},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "send", "doc": "a", "peer": "b", "quiet": false, "as": "latest"},
+    {"op": "receive", "doc": "b", "peer": "a", "data": "latest"},
+    {"op": "send", "doc": "b", "peer": "a", "quiet": false, "as": "request"},
+    {"op": "receive", "doc": "a", "peer": "b", "data": "request"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "b", "as": "b_done", "expect": {"state": {"k0": {"str": "x"}, "k1": {"str": "x"}, "k2": {"str": "x"}}, "changeCount": 3}},
+    {"op": "check", "doc": "a", "same": "b_done", "as": "a_done"}
+  ]
+}
