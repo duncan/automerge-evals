@@ -172,7 +172,7 @@ export const RULES = [
   {
     id: "column-unique", section: "Column Metadata", level: "must",
     text: "Reject two columns with the same ID and type, even if one is compressed.",
-    note: "Automerge ignores a repeated column. In a change, it then saves a document that cannot be opened, as for `unknown-column`.",
+    note: "Automerge ignores a repeated column. In a change, it then saves a document that cannot be opened, as for `unknown-column`. Reported in [a comment on automerge#1844](https://github.com/automerge/automerge/issues/1844#issuecomment-8000312966).",
     read: [
       goodDocument,
       bad("the action column twice in a change", change({ edit: add([66, one(1)]) })),
