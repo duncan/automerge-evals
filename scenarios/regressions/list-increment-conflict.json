@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "id": "list-increment-conflict",
+  "category": "regressions",
+  "source": "OpSet::add_succ_with_undo, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/op_set2/op_set.rs#L321",
+  "description": "Three people set the same list item, to a counter, a string and another counter. Incrementing it removes the string, and a later edit still reaches the item it names.",
+  "basis": "invariant",
+  "xfail": {
+    "rust": {
+      "path": "edited/state/l/list/1/str",
+      "reason": "An increment that removes a conflicting plain value marks two counters as current, so the item counts twice until a reload and later edits reach the wrong item",
+      "issue": "https://github.com/automerge/automerge/issues/1847"
+    },
+    "javascript": {
+      "path": "reloaded/state/l/list/1/str",
+      "reason": "An increment that removes a conflicting plain value marks two counters as current, so the item counts twice until a reload and later edits reach the wrong item",
+      "issue": "https://github.com/automerge/automerge/issues/1847"
+    },
+    "swift-fork": {
+      "path": "edited/state/l/list/1/str",
+      "reason": "An increment that removes a conflicting plain value marks two counters as current, so the item counts twice until a reload and later edits reach the wrong item",
+      "issue": "https://github.com/automerge/automerge/issues/1847"
+    }
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"str": "a"}], ["insert", ["l", 1], {"str": "b"}], ["insert", ["l", 2], {"str": "c"}], ["insert", ["l", 3], {"str": "d"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "fork", "doc": "c", "actor": "cc", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l", 0], {"counter": "0"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["l", 0], {"str": "x"}]]},
+    {"op": "edit", "doc": "c", "do": [["put", ["l", 0], {"counter": "0"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "merge", "doc": "a", "from": "c"},
+    {"op": "edit", "doc": "a", "do": [["inc", ["l", 0], "1"]]},
+    {"op": "edit", "doc": "a", "do": [["del", ["l", 2]]]},
+    {"op": "check", "doc": "a", "as": "edited", "expect": {"state": {"l": {"list": [{"counter": "1"}, {"str": "b"}, {"str": "d"}]}}}},
+    {"op": "save", "doc": "a", "as": "bytes"},
+    {"op": "load", "doc": "d", "actor": "dd", "data": "bytes"},
+    {"op": "check", "doc": "d", "same": "edited", "as": "reloaded"}
+  ]
+}
