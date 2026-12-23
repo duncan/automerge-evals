@@ -64,6 +64,45 @@ class Containers {
   }
 }
 
+// The connections between documents. Automerge's sync protocol assumes that messages arrive once and in
+// order, so a message can only be lost by reconnecting, which both sides must do.
+class Connections {
+  constructor() {
+    this.open = new Map()
+    this.met = new Set()
+  }
+  key(doc, peer) {
+    return JSON.stringify([doc, peer].sort())
+  }
+  connect(doc, peer) {
+    const key = this.key(doc, peer)
+    const now = this.open.get(key)
+    // The first side to reconnect ends the old connection for both.
+    if (now && !now.sides.has(doc)) now.sides.add(doc)
+    else this.open.set(key, { sides: new Set([doc]), queues: { [doc]: [], [peer]: [] } })
+    this.met.add(doc + " " + peer)
+  }
+  get(doc, peer) {
+    const now = this.open.get(this.key(doc, peer))
+    if (now?.sides.size !== 2) throw Error(doc + " and " + peer + " are not connected")
+    return now
+  }
+  send(doc, peer, as) {
+    this.get(doc, peer).queues[doc].push(as)
+  }
+  receive(doc, peer, data) {
+    const next = this.get(doc, peer).queues[peer].shift()
+    if (next !== data) throw Error(doc + " must receive " + (next ?? "nothing") + " from " + peer + " before " + data)
+  }
+  sync(doc, peer) {
+    const waiting = Object.values(this.get(doc, peer).queues).flat()
+    if (waiting.length) throw Error("sync leaves messages undelivered: " + waiting.join(", "))
+  }
+  save(doc, peer) {
+    if (!this.met.has(doc + " " + peer)) throw Error(doc + " never connected to " + peer)
+  }
+}
+
 // Check a scenario and return it with every capability that it needs. A scenario lists only those that
 // its steps do not show, such as queue@1.
 export function validateScenario(s) {
@@ -145,7 +184,8 @@ export function validateScenario(s) {
   }
   const cursorSides = new Map(),
     containers = new Map(),
-    snapshots = new Map()
+    snapshots = new Map(),
+    connections = new Connections()
   for (const step of s.steps) {
     const { op, doc, actor, from, side } = step
     if (side && s.category !== "interop") throw Error("reader role requires interop category")
@@ -162,6 +202,14 @@ export function validateScenario(s) {
     if (step.at) need.add("history@1")
     if (step.same) requireName(step.same, op)
     if (["cursor", "position", "elements"].includes(op)) checkAnchor(step, docs.get(doc))
+    if (["connect", "send", "receive", "saveSync", "sync"].includes(op)) {
+      const { peer, state, data, as } = step
+      need.add("sync@1")
+      if (!docs.has(peer) || peer === doc) throw Error("invalid peer " + peer)
+      if (state) requireName(state, "saveSync")
+      if (data) requireName(data, "send")
+      connections[op === "saveSync" ? "save" : op](doc, peer, data ?? as)
+    }
     if (step.expect?.conflicts) {
       need.add("conflicts@1")
       for (const [ptr, candidates] of Object.entries(step.expect.conflicts)) {
@@ -190,8 +238,11 @@ export function validateScenario(s) {
     // A document loaded from a file holds unknown containers.
     if (actor) containers.set(doc, (containers.get(from) ?? snapshots.get(step.data))?.copy() ?? new Containers())
     else if (op === "merge") containers.get(doc).add(containers.get(from))
-    else if (op === "apply" && snapshots.has(step.data)) containers.get(doc).add(snapshots.get(step.data))
-    if (["save", "changes", "check"].includes(op)) snapshots.set(step.as, containers.get(doc).copy())
+    else if (op === "sync") {
+      containers.get(doc).add(containers.get(step.peer))
+      containers.get(step.peer).add(containers.get(doc))
+    } else if (["apply", "receive"].includes(op) && snapshots.has(step.data)) containers.get(doc).add(snapshots.get(step.data))
+    if (["save", "changes", "check", "send"].includes(op)) snapshots.set(step.as, containers.get(doc).copy())
     if (op === "rejectLoad") docs.delete(doc)
     if (["save", "load", "rejectLoad"].includes(op)) need.add("binary@1")
     if (["changes", "apply"].includes(op)) need.add("changes@1")

@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "sync-new-peer",
+  "category": "sync",
+  "description": "Sync a document with several changes to a peer that has nothing. The peer ends with the same state, IDs and history.",
+  "basis": "invariant",
+  "source": "Sync protocol, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/sync.rs#L1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "create", "doc": "b", "actor": "bb"},
+    {"op": "edit", "doc": "a", "do": [["put", ["title"], {"text": "a💡b"}]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["title"], 1, 1, "XY"]]},
+    {"op": "edit", "doc": "a", "do": [["put", ["n"], {"counter": "2"}]]},
+    {"op": "connect", "doc": "a", "peer": "b"},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "a", "as": "a_done", "expect": {"state": {"title": {"text": "aXYb"}, "n": {"counter": "2"}}, "changeCount": 3, "headCount": 1}},
+    {"op": "check", "doc": "b", "same": "a_done", "as": "b_done"},
+    {"op": "edit", "doc": "b", "do": [["splice", ["title"], 0, 0, "!"]]},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "a", "as": "a_after", "expect": {"state": {"title": {"text": "!aXYb"}, "n": {"counter": "2"}}, "changeCount": 4}},
+    {"op": "check", "doc": "b", "same": "a_after", "as": "b_after"}
+  ]
+}

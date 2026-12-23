@@ -16,7 +16,7 @@ import {
   Difference,
 } from "../runner/evaluate.js"
 import { read, root, validate, compact, validateScenario } from "../runner/schema.js"
-import { Sequence } from "../generators/cursors.js"
+import { CURSOR_PROFILES, Sequence } from "../generators/cursors.js"
 import { generate, MODELLED, PROFILES } from "../generators/random.js"
 import { shrinkScenario } from "../runner/shrink.js"
 import { verifyCoverageReport } from "./check-coverage.js"
@@ -207,7 +207,9 @@ test("nearby seeds vary the first replica's schedule", () => {
     for (let seed = 42; seed < 142; seed++) {
       const { steps } = generate(seed, { profile })
       // The cursor profiles make one cursor per round and spread the rounds over all replicas.
-      const edits = steps.filter((s) => (rounds ? s.op === "cursor" : s.op === "edit" && s.doc === "a"))
+      // The sync profile varies the edits before its first connection.
+      if (profile === "sync") steps.splice(steps.findIndex((s) => s.op === "connect"))
+      const edits = steps.filter((s) => (rounds && profile !== "sync" ? s.op === "cursor" : s.op === "edit" && s.doc === "a"))
       lengths.set(edits.length, (lengths.get(edits.length) ?? 0) + 1)
     }
     // Each of the four lengths should appear about 25 times in 100 seeds.
@@ -532,7 +534,7 @@ test("the cursor model orders concurrent text and resolves deleted anchors", () 
 })
 
 test("cursor profiles predict current, past and deleted positions", () => {
-  for (const profile of MODELLED) {
+  for (const profile of CURSOR_PROFILES) {
     const seen = new Set()
     for (let seed = 0; seed < 20; seed++) {
       const s = validateScenario(generate(seed, { profile }))
@@ -587,6 +589,103 @@ test("the transfer profile resolves cursors that the other implementation made",
     }
   }
   assert.deepEqual([...seen].sort(), ["all changes", "new changes", "reader now", "reader past", "writer now", "writer past"])
+})
+
+test("the sync profile drops messages, reuses states and predicts the outcome", () => {
+  const seen = new Set()
+  for (let seed = 0; seed < 30; seed++) {
+    const s = validateScenario(generate(seed, { profile: "sync" }))
+    assert.equal(s.category, "interop")
+    assert.deepEqual(s.requires, ["binary@1", "core@1", "sync@1"].filter((c) => s.requires.includes(c)))
+    const received = new Set(s.steps.filter((x) => x.op === "receive").map((x) => x.data))
+    for (const { op, as, state } of s.steps) {
+      if (op === "send") seen.add(received.has(as) ? "delivered" : "lost")
+      if (op === "connect") seen.add(state ? "saved state" : "fresh state")
+      if (op === "load") seen.add("older copy")
+    }
+    // At the end, every replica must have every edit.
+    const edits = s.steps.filter((x) => x.op === "edit").length
+    const last = s.steps.findLast((x) => x.op === "check" && x.same)
+    assert.equal(last.expect.changeCount, edits)
+  }
+  assert.deepEqual([...seen].sort(), ["delivered", "fresh state", "lost", "older copy", "saved state"])
+})
+
+test("sync steps follow the order that the protocol assumes", () => {
+  const base = () => ({
+    ...example(),
+    steps: [
+      { op: "create", doc: "a", actor: "aa" },
+      { op: "create", doc: "b", actor: "bb" },
+      { op: "connect", doc: "a", peer: "b" },
+      { op: "connect", doc: "b", peer: "a" },
+      { op: "send", doc: "a", peer: "b", as: "m1", quiet: false },
+      { op: "send", doc: "a", peer: "b", as: "m2" },
+      { op: "check", doc: "a", as: "empty", expect: { state: {} } },
+    ],
+  })
+  const receive = (data) => ({ op: "receive", doc: "b", peer: "a", data })
+  const connect = (doc, peer, state) => ({ op: "connect", doc, peer, ...(state && { state }) })
+  const save = { op: "saveSync", doc: "a", peer: "b", as: "s" }
+  const sync = { op: "sync", doc: "a", peer: "b" }
+  const steps = (...more) => {
+    const s = base()
+    s.steps.push(...more)
+    return validateScenario(s)
+  }
+  assert.deepEqual(steps(receive("m1"), receive("m2"), sync).requires, ["core@1", "sync@1"])
+  // Reconnecting loses what was on its way.
+  steps(save, connect("a", "b", "s"), connect("b", "a"), sync)
+  for (const [more, error] of [
+    [[receive("m2")], /must receive m1/],
+    [[receive("m1"), receive("m1")], /must receive m2/],
+    [[receive("m1"), sync], /undelivered: m2/],
+    [[connect("a", "b"), sync], /not connected/],
+    [[connect("a", "b"), connect("b", "a"), receive("m1")], /must receive nothing/],
+    [[connect("a", "b", "m1")], /missing saveSync/],
+    [[connect("a", "a")], /invalid peer/],
+    [[connect("a", "z")], /invalid peer/],
+    [[{ op: "create", doc: "c", actor: "cc" }, { ...save, peer: "c" }], /never connected/],
+  ])
+    assert.throws(() => steps(...more), error)
+})
+
+test("a peer that never settles, stays silent or answers wrongly fails", async () => {
+  // A stand-in whose only behavior is its reply to send.
+  const run = async (reply, last) => {
+    const script = `
+      require("node:readline").createInterface({input:process.stdin}).on("line",line=>{
+        const {op}=JSON.parse(line)
+        const ok=op==="hello"?{version:"1",protocol:2,capabilities:["core@1","sync@1"]}:
+          op==="inspect"?${JSON.stringify(obs)}:op==="send"?${JSON.stringify(reply)}:null
+        console.log(JSON.stringify({ok}))
+      })`
+    const adapter = new Adapter({ command: [process.execPath, "-e", script], version: "1" })
+    const s = example()
+    s.steps = [
+      { op: "create", doc: "a", actor: "aa" },
+      { op: "create", doc: "b", actor: "bb" },
+      { op: "connect", doc: "a", peer: "b" },
+      { op: "connect", doc: "b", peer: "a" },
+      last,
+      { op: "check", doc: "a", as: "done", expect: { state: obs.state } },
+    ]
+    delete s.requires
+    try {
+      return await evaluate(validateScenario(s), ["x"], new Map([["x", adapter]]))
+    } finally {
+      adapter.stop()
+    }
+  }
+  const sync = { op: "sync", doc: "a", peer: "b" }
+  const send = { op: "send", doc: "a", peer: "b", as: "m", quiet: false }
+  assert.equal((await run(null, sync)).status, "passed")
+  assert.equal((await run("42", send)).status, "passed")
+  const endless = await run("42", sync)
+  assert.deepEqual([endless.status, endless.path], ["failed", "a-b/sync"])
+  const silent = await run(null, send)
+  assert.deepEqual([silent.status, silent.path], ["failed", "m/quiet"])
+  assert.equal((await run(7, send)).status, "infrastructure-error")
 })
 
 test("rich text profiles cover every edit and check each whole-text update", () => {

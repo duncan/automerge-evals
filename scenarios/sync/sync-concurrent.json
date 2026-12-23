@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "sync-concurrent",
+  "category": "sync",
+  "description": "Two peers that both edited offline sync. Each ends with every change from both.",
+  "basis": "invariant",
+  "source": "Sync protocol, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/sync.rs#L1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "mid"}], ["put", ["n"], {"counter": "0"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 0, 0, "<"], ["inc", ["n"], "2"]]},
+    {"op": "edit", "doc": "a", "do": [["put", ["left"], {"str": "a"}]]},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 3, 0, ">"], ["inc", ["n"], "3"]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["right"], {"str": "b"}]]},
+    {"op": "connect", "doc": "a", "peer": "b"},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "a", "as": "a_done", "expect": {"state": {"t": {"text": "<mid>"}, "n": {"counter": "5"}, "left": {"str": "a"}, "right": {"str": "b"}}, "changeCount": 5, "headCount": 2}},
+    {"op": "check", "doc": "b", "same": "a_done", "as": "b_done"}
+  ]
+}

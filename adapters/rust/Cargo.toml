@@ -6,7 +6,7 @@ edition = "2021"
 publish = false
 
 [features]
-# Before 0.13.0, with_actor returned the document instead of a Result.
+# Before 0.13.0, with_actor and sync returned their value instead of a Result.
 infallible-actor = []
 
 [dependencies]

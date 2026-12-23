@@ -86,12 +86,12 @@ jobs:
           tests/random.sh "$((GITHUB_RUN_NUMBER * 1000))" 100
           --adapter swift-fork --manifest generated/head/automerge-swift/Evals/.build/versions.json
           | tee swift-fork-random.md >> "$GITHUB_STEP_SUMMARY"
-      # The transfer profile needs two implementations, so pair the fork with each release, both ways.
-      - name: Share cursors between the fork and the pinned releases
+      # These profiles need two implementations, so pair the fork with each release, both ways.
+      - name: Share cursors and sync between the fork and the pinned releases
         if: ${{ !cancelled() }}
         shell: bash
         env:
-          RANDOM_PROFILES: transfer
+          RANDOM_PROFILES: transfer sync
         run: |
           {
             status=0
@@ -101,7 +101,7 @@ jobs:
                 --pair "$pair" --manifest generated/head/automerge-swift/Evals/.build/versions.json || status=1
             done
             exit $status
-          } | tee swift-fork-transfer.md >> "$GITHUB_STEP_SUMMARY"
+          } | tee swift-fork-pairs.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -109,5 +109,5 @@ jobs:
           path: |
             swift-fork.md
             swift-fork-random.md
-            swift-fork-transfer.md
+            swift-fork-pairs.md
             failures/

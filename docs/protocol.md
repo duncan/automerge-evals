@@ -35,6 +35,10 @@ Version is the implementation release string checked against the manifest. Reset
 | load | actor, data | Open hex document as a fresh writable handle |
 | changes | since, an array of hashes | Array of individual hex changes since heads, dependencies first. Empty heads mean all |
 | apply | data | Apply the supplied array of hex changes in order, preserving identities |
+| connect | peer, optional state, in hex | Start a connection to that peer, with an empty sync state or a saved one |
+| send | peer | The next sync message for that peer as hex, or null when there is nothing to say |
+| receive | peer, data | Take in a hex message from that peer |
+| saveSync | peer | The sync state for that peer as hex, encoded to be kept for a later connection |
 
 A handle must have a unique actor for new writes. Actor IDs are nonempty lowercase hex byte strings. Hashes are 64 lowercase hex characters. An operation or non-root object ID is a positive decimal counter followed by `@` and the actor. Byte strings use lowercase hex throughout.
 
@@ -106,6 +110,21 @@ These reads take the path of a visible list or text. With `at`, they follow the 
 {"ok":4}
 ```
 
+## Sync
+
+`sync@1` covers Automerge's sync protocol. A document keeps one sync state for each peer that it connects to. `peer` is only a name for that state, since the other document may belong to another adapter. Connecting again replaces the state. A saved state is opaque, and only the implementation that made it has to read it.
+
+The protocol [assumes](https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/sync.rs#L1) that messages arrive once and in order. So the runner rejects a scenario that repeats, skips or reorders messages within a connection. A message is lost when the connection ends before it arrives, and then both sides must connect again.
+
+```jsonl
+{"op":"connect","doc":"a","peer":"b"}
+{"ok":null}
+{"op":"send","doc":"a","peer":"b"}
+{"ok":"42000001000000020284"}
+{"op":"send","doc":"a","peer":"b"}
+{"ok":null}
+```
+
 ## Observation
 
 * `state` contains all visible entries. A missing key differs from `{"null":null}`.
@@ -118,7 +137,7 @@ These reads take the path of a visible list or text. With `at`, they follow the 
 
 ## Capability gates
 
-Both participants must declare all requirements of a case. The runner derives them from its steps and adds any that the scenario lists in `requires`. `core@1` includes the lifecycle, map edits, null, booleans, safe signed integers, millisecond dates within the JS Date range, bytes, scalar strings and the complete observation shape. `list@1`, `counter@1`, `text@1` extend mutations and reads. `list-text@1` adds collaborative text directly in lists. `numeric64@1` adds wide integers, unsigned and binary64 values and wider timestamps. Keep counter arithmetic within the declared range. `marks@1` covers mark, unmark and the `marks` field. `spans@1` covers the other rich text mutations and the `spans` field. The runner ignores either field in cases that do not require it. `cursors@1` covers cursors that move after, on text. `cursor-before@1` adds `"move":"before"`, `list-cursors@1` adds cursors on lists and `cursor-exchange@1` adds passing cursors between implementations. `elements@1` covers element IDs. `history@1` enables at, `conflicts@1` requires all conflict candidates keyed by operation ID, `conflict-values@1` requires distinct candidate values (without operation IDs or equal-value multiplicity), `binary@1` covers save/load, `changes@1` covers export/apply and `queue@1` adds out-of-order buffering. Without `conflicts@1`, only cases not requiring it can run, with an empty `conflicts` map.
+Both participants must declare all requirements of a case. The runner derives them from its steps and adds any that the scenario lists in `requires`. `core@1` includes the lifecycle, map edits, null, booleans, safe signed integers, millisecond dates within the JS Date range, bytes, scalar strings and the complete observation shape. `list@1`, `counter@1`, `text@1` extend mutations and reads. `list-text@1` adds collaborative text directly in lists. `numeric64@1` adds wide integers, unsigned and binary64 values and wider timestamps. Keep counter arithmetic within the declared range. `marks@1` covers mark, unmark and the `marks` field. `spans@1` covers the other rich text mutations and the `spans` field. The runner ignores either field in cases that do not require it. `cursors@1` covers cursors that move after, on text. `cursor-before@1` adds `"move":"before"`, `list-cursors@1` adds cursors on lists and `cursor-exchange@1` adds passing cursors between implementations. `elements@1` covers element IDs. `sync@1` covers sync messages and states. `history@1` enables at, `conflicts@1` requires all conflict candidates keyed by operation ID, `conflict-values@1` requires distinct candidate values (without operation IDs or equal-value multiplicity), `binary@1` covers save/load, `changes@1` covers export/apply and `queue@1` adds out-of-order buffering. Without `conflicts@1`, only cases not requiring it can run, with an empty `conflicts` map.
 
 ### Reserved capabilities
 
@@ -127,10 +146,9 @@ These areas have no requests or scenarios yet. The names mark where they belong,
 | Capability | What it will cover | Scenario category | Upstream tests to start from |
 | --- | --- | --- | --- |
 | `incremental@1` | Saving only what is new since the last save, and loading those pieces after a full save, in part or damaged | `persistence` | `partial_load_tails.rs`, `test_save_load_orphans.rs` |
-| `sync@1` | Sync messages and per-peer state, with lost, repeated and reordered messages | `sync` | `sync_access.rs`, `test.rs` |
 | `patches@1` | Patches that describe the difference between two versions, checked by applying them | `patches` | `diff_semantics.rs`, `counter_conflict_patches.rs`, `test_mark_patches.rs` |
 
-`changes@1` already covers exporting and applying individual changes, which is separate from both `incremental@1` and `sync@1`.
+`changes@1` already covers exporting and applying individual changes, which is separate from `incremental@1`.
 
 ## Scenario-only notation
 
@@ -139,5 +157,6 @@ These areas have no requests or scenarios yet. The names mark where they belong,
 * `check` becomes inspect. Bind the observation with `as`. Optional `at` names a prior checkpoint whose heads to read. `same` names a checkpoint for full equality. `expect` selects exact fields and can include headCount and changeCount.
 * `cursor` binds a cursor with `as`. `position` takes that name as `cursor`, or `["NAME",index]` as `element` to look up an entry of an earlier `elements` step. It asserts `expect`, which is null for a missing element. `elements` binds its array and can assert `expect` or `same`. As in `check`, `at` names a checkpoint, and `basis` and `source` can override the scenario's.
 * `save` and `changes` bind results with `as`. Optional `since` names a checkpoint, defaulting to empty heads. Optional `count` asserts batch length.
+* `connect` takes a peer document, which must exist, and an optional `state` naming a `saveSync` step. Both documents must connect to each other before either sends. `send` binds its message with `as`, and optional `quiet` asserts whether there is nothing to send. `receive` takes a message's name as `data`. It does nothing if that `send` had nothing to say. `sync` exchanges messages between `doc` and `peer` until neither has more to send, with both sides sending at once. It needs every earlier message to have arrived, and fails if they have not settled after 100 rounds. It does not compare the documents, so follow it with a `check` that uses `same`.
 * Load and apply take a binding name as `data`. Load may alternatively supply `file` (relative to `fixtures/upstream/`) and `sha256` to import a static upstream binary without regenerating it. Optional apply `indices` selects zero-based entries in the given order, permitting repeats. `rejectLoad` supplies literal `hex` (or `file` and `sha256`) and a fresh name and actor. It requires a load error. A crash or malformed response fails the run.
 * Names are resolved by the runner before sending requests. No adapter needs a scenario parser.

@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "id": "sync-waiting-change",
+  "category": "sync",
+  "description": "A document holds a change whose dependency it never got. A peer that lacks that dependency too can still sync everything else.",
+  "basis": "invariant",
+  "source": "SyncDoc must not wait for changes that the peer does not have, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/sync.rs#L226",
+  "requires": ["queue@1"],
+  "xfail": {
+    "swift": {
+      "path": "b_done/state/from_c",
+      "reason": "Automerge 0.7.2 asks for the missing dependency of every waiting change, and withholds what it has until they arrive. The peer cannot send them, so neither side sends anything more."
+    },
+    "swift-fork": null
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["base"], {"str": "x"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "fork", "doc": "c", "actor": "cc", "from": "a"},
+    {"op": "check", "doc": "a", "as": "base"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k1"], {"str": "x"}]]},
+    {"op": "edit", "doc": "a", "do": [["put", ["k2"], {"str": "x"}]]},
+    {"op": "changes", "doc": "a", "since": "base", "count": 2, "as": "batch"},
+    {"op": "apply", "doc": "b", "data": "batch", "indices": [1]},
+    {"op": "check", "doc": "b", "as": "b_waiting", "expect": {"state": {"base": {"str": "x"}}, "changeCount": 1}},
+    {"op": "edit", "doc": "b", "do": [["put", ["from_b"], {"str": "x"}]]},
+    {"op": "edit", "doc": "c", "do": [["put", ["from_c"], {"str": "x"}]]},
+    {"op": "connect", "doc": "b", "peer": "c"},
+    {"op": "connect", "doc": "c", "peer": "b"},
+    {"op": "sync", "doc": "b", "peer": "c"},
+    {"op": "check", "doc": "b", "as": "b_done", "expect": {"state": {"base": {"str": "x"}, "from_b": {"str": "x"}, "from_c": {"str": "x"}}, "changeCount": 3}},
+    {"op": "check", "doc": "c", "same": "b_done", "as": "c_done"},
+    {"op": "connect", "doc": "a", "peer": "b"},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "a", "as": "a_done", "expect": {"state": {"base": {"str": "x"}, "from_b": {"str": "x"}, "from_c": {"str": "x"}, "k1": {"str": "x"}, "k2": {"str": "x"}}, "changeCount": 5}},
+    {"op": "check", "doc": "b", "same": "a_done", "as": "b_after"}
+  ]
+}

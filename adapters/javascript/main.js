@@ -6,6 +6,8 @@ const name = process.argv[2] ?? "@automerge/automerge"
 const A = await import(name)
 const { version } = createRequire(import.meta.url)("./node_modules/" + name + "/package.json")
 const docs = new Map()
+// What each document knows about each peer that it has connected to.
+const sessions = new Map()
 const hex = (data) => Buffer.from(data).toString("hex")
 const bytes = (data) => Uint8Array.from(Buffer.from(data, "hex"))
 function integer(x) {
@@ -216,6 +218,7 @@ function position(d, r) {
 function request(r) {
   const { op, doc: name, actor } = r
   let d = docs.get(name)
+  const session = name + " " + r.peer
   switch (op) {
     case "hello":
       return {
@@ -237,10 +240,12 @@ function request(r) {
           "cursors@1",
           "cursor-before@1",
           "cursor-exchange@1",
+          "sync@1",
         ],
       }
     case "reset":
       docs.clear()
+      sessions.clear()
       return null
     case "create":
       d = A.init({ actor })
@@ -270,6 +275,22 @@ function request(r) {
       return cursor(d, r)
     case "position":
       return position(d, r)
+    case "connect":
+      sessions.set(session, r.state ? A.decodeSyncState(bytes(r.state)) : A.initSyncState())
+      return null
+    case "saveSync":
+      return hex(A.encodeSyncState(sessions.get(session)))
+    case "send": {
+      const [state, message] = A.generateSyncMessage(d, sessions.get(session))
+      sessions.set(session, state)
+      return message && hex(message)
+    }
+    case "receive": {
+      const [next, state] = A.receiveSyncMessage(d, sessions.get(session), bytes(r.data))
+      sessions.set(session, state)
+      d = next
+      break
+    }
     case "inspect":
       return inspect(r.at ? A.clone(A.view(d, r.at)) : d)
     default:

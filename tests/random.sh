@@ -18,13 +18,13 @@ shift 2
 status=0
 echo "Seeds from $seed, $count per profile, on $(uname -s)"
 echo
-for profile in ${RANDOM_PROFILES:-core seq history rich marks spans cursors elements blocks transfer}; do
+for profile in ${RANDOM_PROFILES:-core seq history rich marks spans cursors elements blocks transfer sync}; do
     for keys in shared disjoint; do
         options=(--profile "$profile" --seed "$seed" --count "$count" "$@")
         case "$profile" in
-            cursors | elements | blocks | transfer)
+            cursors | elements | blocks | transfer | sync)
                 # A model predicts every result, so test Rust too instead of using it as the oracle.
-                # These have no scalar keys, so both kinds of schedule are the same.
+                # Their replicas share no scalar keys, so both kinds of schedule are the same.
                 if [ "$keys" = disjoint ]; then continue; fi
                 ;;
             # Rust has the bug that graphemes looks for, so it cannot judge those schedules.

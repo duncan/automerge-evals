@@ -507,6 +507,65 @@
             "as": {"$ref": "#/definitions/name"}
           },
           "required": ["op", "doc", "path", "element", "expect", "as"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "connect"},
+            "doc": {"$ref": "#/definitions/name"},
+            "peer": {"$ref": "#/definitions/name"},
+            "state": {"$ref": "#/definitions/name"}
+          },
+          "required": ["op", "doc", "peer"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "send"},
+            "doc": {"$ref": "#/definitions/name"},
+            "peer": {"$ref": "#/definitions/name"},
+            "quiet": {"type": "boolean"},
+            "basis": {"$ref": "#/definitions/basis"},
+            "source": {"$ref": "#/definitions/text"},
+            "as": {"$ref": "#/definitions/name"}
+          },
+          "required": ["op", "doc", "peer", "as"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "receive"},
+            "doc": {"$ref": "#/definitions/name"},
+            "peer": {"$ref": "#/definitions/name"},
+            "data": {"$ref": "#/definitions/name"}
+          },
+          "required": ["op", "doc", "peer", "data"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "saveSync"},
+            "doc": {"$ref": "#/definitions/name"},
+            "peer": {"$ref": "#/definitions/name"},
+            "as": {"$ref": "#/definitions/name"}
+          },
+          "required": ["op", "doc", "peer", "as"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "sync"},
+            "doc": {"$ref": "#/definitions/name"},
+            "peer": {"$ref": "#/definitions/name"},
+            "basis": {"$ref": "#/definitions/basis"},
+            "source": {"$ref": "#/definitions/text"}
+          },
+          "required": ["op", "doc", "peer"]
         }
       ]
     },
@@ -653,6 +712,48 @@
             "at": {"$ref": "#/definitions/heads"}
           },
           "required": ["op", "doc", "path", "element"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "connect"},
+            "doc": {"$ref": "#/definitions/name"},
+            "peer": {"$ref": "#/definitions/name"},
+            "state": {"$ref": "#/definitions/hex"}
+          },
+          "required": ["op", "doc", "peer"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "send"},
+            "doc": {"$ref": "#/definitions/name"},
+            "peer": {"$ref": "#/definitions/name"}
+          },
+          "required": ["op", "doc", "peer"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "receive"},
+            "doc": {"$ref": "#/definitions/name"},
+            "peer": {"$ref": "#/definitions/name"},
+            "data": {"$ref": "#/definitions/hex"}
+          },
+          "required": ["op", "doc", "peer", "data"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "saveSync"},
+            "doc": {"$ref": "#/definitions/name"},
+            "peer": {"$ref": "#/definitions/name"}
+          },
+          "required": ["op", "doc", "peer"]
         }
       ]
     },
@@ -732,6 +833,7 @@
     "cursorIndex": {"oneOf": [{"$ref": "#/definitions/index"}, {"const": "end"}]},
     "cursorMove": {"enum": ["before", "after"]},
     "cursor": {"type": "string", "minLength": 1},
+    "message": {"oneOf": [{"$ref": "#/definitions/hex"}, {"const": null}]},
     "position": {"oneOf": [{"$ref": "#/definitions/index"}, {"const": null}]},
     "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]*@[1-9][0-9]*$"},
     "text": {"type": "string", "minLength": 1},

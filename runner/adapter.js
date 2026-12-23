@@ -28,6 +28,8 @@ const REPLIES = {
   cursor: "cursor",
   position: "position",
   elements: "operationIds",
+  send: "message",
+  saveSync: "hex",
 }
 export class Adapter {
   constructor({ command, version, family }, { timeout = 15 } = {}) {

@@ -43,8 +43,8 @@ function withoutStep(steps, index) {
   const docs = new Set(),
     names = new Set()
   return steps.filter((s, i) => {
-    const uses = [s.data, s.at, s.since, s.same, s.cursor, s.element?.[0]]
-    if (i !== index && !docs.has(s.doc) && !docs.has(s.from) && !uses.some((n) => names.has(n))) return true
+    const uses = [s.data, s.at, s.since, s.same, s.cursor, s.element?.[0], s.state]
+    if (i !== index && !docs.has(s.doc) && !docs.has(s.from) && !docs.has(s.peer) && !uses.some((n) => names.has(n))) return true
     if (s.actor) docs.add(s.doc)
     if (s.as) names.add(s.as)
     return false

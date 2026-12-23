@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "id": "sync-quiet",
+  "category": "sync",
+  "description": "Generating a message stops once both sides agree, and while an answer is awaited. A new edit starts it again.",
+  "basis": "specified",
+  "source": "SyncDoc::generate_sync_message returns None when a message is in flight or the remote is up to date, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/sync.rs#L104; generate_sync_message_twice_does_nothing",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "create", "doc": "b", "actor": "bb"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"str": "one"}]]},
+    {"op": "connect", "doc": "a", "peer": "b"},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "send", "doc": "a", "peer": "b", "quiet": false, "as": "hello"},
+    {"op": "send", "doc": "a", "peer": "b", "quiet": true, "as": "waiting"},
+    {"op": "receive", "doc": "b", "peer": "a", "data": "hello"},
+    {"op": "receive", "doc": "b", "peer": "a", "data": "waiting"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "send", "doc": "a", "peer": "b", "quiet": true, "as": "a_agrees"},
+    {"op": "send", "doc": "b", "peer": "a", "quiet": true, "as": "b_agrees"},
+    {"op": "receive", "doc": "b", "peer": "a", "data": "a_agrees"},
+    {"op": "receive", "doc": "a", "peer": "b", "data": "b_agrees"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"str": "two"}]]},
+    {"op": "send", "doc": "b", "peer": "a", "quiet": true, "as": "b_unaware"},
+    {"op": "send", "doc": "a", "peer": "b", "quiet": false, "as": "news"},
+    {"op": "receive", "doc": "b", "peer": "a", "data": "news"},
+    {"op": "receive", "doc": "a", "peer": "b", "data": "b_unaware"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "a", "as": "a_done", "expect": {"state": {"k": {"str": "two"}}, "changeCount": 2}},
+    {"op": "check", "doc": "b", "same": "a_done", "as": "b_done"}
+  ]
+}

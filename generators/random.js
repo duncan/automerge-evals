@@ -1,4 +1,5 @@
 import { CURSOR_PROFILES, generateCursors } from "./cursors.js"
+import { generateSync, SYNC_PROFILES } from "./sync.js"
 
 // Fixed 32-bit LCG. Its first draws barely differ between nearby seeds, so mix the seed first
 // (the MurmurHash3 finalizer, which maps distinct seeds to distinct states).
@@ -115,23 +116,23 @@ const CAPABILITIES = {
   // automerge/automerge#1840, so run it only for implementations without that bug.
   graphemes: [...RICH, "marks", "spans"],
 }
-// A model in cursors.js predicts every result of these. They write no scalar keys.
-export const MODELLED = CURSOR_PROFILES
+// Models in cursors.js and sync.js predict every result of these. Their replicas share no scalar keys.
+export const MODELLED = [...CURSOR_PROFILES, ...SYNC_PROFILES]
 export const PROFILES = [...Object.keys(CAPABILITIES), ...MODELLED]
 
 export function generate(seed, { disjoint = false, profile = "rich" } = {}) {
   if (!PROFILES.includes(profile)) throw Error("unknown profile " + profile)
   const pick = rng(seed)
   if (MODELLED.includes(profile)) {
-    if (disjoint) throw Error(profile + " has no scalar keys to keep apart")
+    if (disjoint) throw Error(profile + " shares no scalar keys to keep apart")
     return {
       format: 1,
       id: profile + "-" + seed,
       seed,
       description: "Generated " + profile + " schedule (seed " + seed + ")",
-      source: "generators/cursors.js v1 (" + profile + ")",
+      source: "generators/" + (SYNC_PROFILES.includes(profile) ? "sync" : "cursors") + ".js v1 (" + profile + ")",
       basis: "invariant",
-      ...generateCursors(pick, profile),
+      ...(SYNC_PROFILES.includes(profile) ? generateSync(pick) : generateCursors(pick, profile)),
     }
   }
   const capabilities = [...CAPABILITIES[profile], ...(disjoint ? [] : ["conflicts"])]

@@ -252,11 +252,14 @@ export function compareWithOracle(oracleObs, candidateObs) {
   }
 }
 
+// Far more rounds than any connection needs. Reaching it means that the two sides never settle.
+const ROUNDS = 100
+
 export async function execute(s, writer, reader, result) {
   const bindings = new Map(),
     owners = new Map()
   for (const [i, step] of s.steps.entries()) {
-    const { op, doc, side, from, actor, data, indices, at, since, expect, same, path } = step
+    const { op, doc, side, from, actor, data, indices, at, since, expect, same, path, peer } = step
     result.step = i + 1
     result.operation = step
     if (actor) owners.set(doc, side ? reader : owners.get(from) || writer)
@@ -320,6 +323,34 @@ export async function execute(s, writer, reader, result) {
           throw new Difference(ids, "an element at " + index, bindings.get(ids).length + " elements")
         value = await send(op, { path, ...target, ...then })
         compare(expect, value, step.as)
+        break
+      }
+      case "connect":
+        await send(op, { peer, ...(step.state && { state: bindings.get(step.state) }) })
+        break
+      case "send":
+        value = await send(op, { peer })
+        if (step.quiet !== undefined) compare(step.quiet, value === null, step.as + "/quiet")
+        break
+      case "receive":
+        // Null means that the other side had nothing to send.
+        if (bindings.get(data) !== null) await send(op, { peer, data: bindings.get(data) })
+        break
+      case "saveSync":
+        value = await send(op, { peer })
+        break
+      case "sync": {
+        // Both sides send at once, so their messages cross, until neither has more to say.
+        const ends = [[doc, peer], [peer, doc]]
+        const ask = ([doc, peer], op, fields) => owners.get(doc).send({ op, doc, peer, ...fields })
+        for (let round = 1; ; round++) {
+          const messages = [await ask(ends[0], "send"), await ask(ends[1], "send")]
+          if (messages.every((m) => m === null)) break
+          if (round === ROUNDS)
+            throw new Difference(doc + "-" + peer + "/sync", "quiet within " + ROUNDS + " rounds", "still sending")
+          for (const [i, data] of messages.entries())
+            if (data !== null) await ask(ends[1 - i], "receive", { data })
+        }
         break
       }
       case "check":
