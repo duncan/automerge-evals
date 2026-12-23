@@ -342,7 +342,8 @@
           "properties": {
             "op": {"const": "edit"},
             "doc": {"$ref": "#/definitions/name"},
-            "do": {"type": "array", "items": {"$ref": "#/definitions/mutation"}, "minItems": 1}
+            "do": {"type": "array", "items": {"$ref": "#/definitions/mutation"}, "minItems": 1},
+            "rejects": {"const": true}
           },
           "required": ["op", "doc", "do"]
         },
@@ -405,6 +406,17 @@
             "patches": {"$ref": "#/definitions/name"}
           },
           "required": ["op", "doc", "data"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "apply"},
+            "doc": {"$ref": "#/definitions/name"},
+            "hex": {"type": "array", "items": {"$ref": "#/definitions/hex"}, "minItems": 1},
+            "rejects": {"const": true}
+          },
+          "required": ["op", "doc", "hex", "rejects"]
         },
         {
           "type": "object",
@@ -542,6 +554,7 @@
             "doc": {"$ref": "#/definitions/name"},
             "peer": {"$ref": "#/definitions/name"},
             "quiet": {"type": "boolean"},
+            "smallerThan": {"$ref": "#/definitions/name"},
             "basis": {"$ref": "#/definitions/basis"},
             "source": {"$ref": "#/definitions/text"},
             "as": {"$ref": "#/definitions/name"}
@@ -608,6 +621,17 @@
             "patches": {"$ref": "#/definitions/name"}
           },
           "required": ["op", "doc", "data"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "loadIncremental"},
+            "doc": {"$ref": "#/definitions/name"},
+            "hex": {"$ref": "#/definitions/hex"},
+            "rejects": {"const": true}
+          },
+          "required": ["op", "doc", "hex", "rejects"]
         },
         {
           "type": "object",

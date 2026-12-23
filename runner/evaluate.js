@@ -276,6 +276,16 @@ export async function execute(s, writer, reader, result) {
     const send = (op, fields = {}) => adapter.send({ op, doc, ...fields })
     const then = at ? { at: bindings.get(at).heads } : {}
     let value
+    // The step must be refused. A crash still fails.
+    const refused = async (what, op, fields) => {
+      try {
+        await send(op, fields)
+      } catch (e) {
+        if (e instanceof Rejection) return
+        throw e
+      }
+      throw new Difference(doc, what + " rejection", "accepted")
+    }
     // Make a change that reports its own patches, if the step names what the document held before.
     const change = async (fields) => {
       const reported = await send(op, { ...fields, ...(step.patches && { patches: true }) })
@@ -286,6 +296,10 @@ export async function execute(s, writer, reader, result) {
       case "create":
       case "fork":
       case "edit":
+        if (step.rejects) {
+          await refused(op, op, { do: step.do })
+          break
+        }
         await send(op, {
           ...(actor && { actor }),
           ...(from && { from }),
@@ -306,6 +320,10 @@ export async function execute(s, writer, reader, result) {
         if (step.quiet !== undefined) compare(step.quiet, value === null, step.as + "/quiet")
         break
       case "loadIncremental":
+        if (step.rejects) {
+          await refused(op, op, { data: step.hex })
+          break
+        }
         // Null means that there was nothing new to save.
         if (Array.isArray(data) || bindings.get(data) !== null) await change({ data: pieces(bindings, step) })
         break
@@ -316,13 +334,10 @@ export async function execute(s, writer, reader, result) {
         break
       }
       case "rejectLoad":
-        try {
-          const payload = step.file ? readUpstreamBinary(step.file, step.sha256) : (step.hex ?? pieces(bindings, step))
-          await send("load", { actor, data: payload })
-          throw new Difference(doc, "load rejection", "accepted")
-        } catch (e) {
-          if (!(e instanceof Rejection)) throw e
-        }
+        await refused("load", "load", {
+          actor,
+          data: step.file ? readUpstreamBinary(step.file, step.sha256) : (step.hex ?? pieces(bindings, step)),
+        })
         break
       case "save":
         value = await send(op)
@@ -332,6 +347,10 @@ export async function execute(s, writer, reader, result) {
         if (step.count !== undefined) compare(step.count, value.length, step.as + "/count")
         break
       case "apply": {
+        if (step.rejects) {
+          await refused(op, op, { data: step.hex })
+          break
+        }
         const batch = bindings.get(data)
         const selected = indices ? indices.map((i) => batch[i]) : batch
         if (selected.includes(undefined))
@@ -362,6 +381,8 @@ export async function execute(s, writer, reader, result) {
       case "send":
         value = await send(op, { peer })
         if (step.quiet !== undefined) compare(step.quiet, value === null, step.as + "/quiet")
+        if (step.smallerThan)
+          compare(true, (value ?? "").length < (bindings.get(step.smallerThan) ?? "").length, step.as + "/smallerThan")
         break
       case "receive":
         // Null means that the other side had nothing to send.
