@@ -40,12 +40,13 @@ These reports came from this project and are open upstream. Each links to the ca
 
 ### Reported by others
 
-Other people found and reported these first. The cases here support their reports.
+Other people found and reported these first. Where there is a case here, it supports their report.
 
 | What happens | Seen in | Report | Case |
 | --- | --- | --- | --- |
 | Incrementing a conflicted counter shows one value now and another after a reload | JavaScript | [automerge#1829](https://github.com/automerge/automerge/issues/1829) | [counter-candidates](scenarios/regressions/counter-candidates.json) |
 | A bad dependency index in a file causes a panic | All | [automerge#1714](https://github.com/automerge/automerge/pull/1714) | [`dependency-bounds`](docs/binary-format.md) |
+| Malformed cursor text, such as an empty string, causes a panic | Rust, JavaScript | [automerge#1424](https://github.com/automerge/automerge/pull/1424), which also fixes it | None yet |
 
 ## Why a set of evals
 
@@ -75,7 +76,7 @@ To run a single case:
 
 ## How it works
 
-Each [scenario](scenarios) is a JSON file with steps and expected results, and says where each expectation comes from. A small adapter for each implementation carries out the steps through its public API, over [JSON Lines](docs/protocol.md). The 117 scenarios include cases ported from Automerge's own tests, with [their sources](docs/upstream-candidates.md).
+Each [scenario](scenarios) is a JSON file with steps and expected results, and says where each expectation comes from. A small adapter for each implementation carries out the steps through its public API, over [JSON Lines](docs/protocol.md). The 129 scenarios include cases ported from Automerge's own tests, with [their sources](docs/upstream-candidates.md).
 
 A new implementation can use the evals from its first day, starting with [14 small files](docs/binary-ladder.md) that each add one feature. They don't replace Automerge's own tests, and they don't measure speed.
 
