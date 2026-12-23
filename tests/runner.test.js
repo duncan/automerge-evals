@@ -556,13 +556,15 @@ test("the blocks profile predicts text around split and joined blocks", () => {
     assert.ok(s.requires.includes("spans@1") && !s.requires.includes("marks@1"))
     for (const step of s.steps) {
       for (const [action] of step.do ?? []) used.add(action)
-      if (step.op !== "check" || !step.expect.spans) continue
-      const spans = step.expect.spans["/line"]
+      if (step.op !== "check") continue
+      // An empty text has no spans, and the check says so.
+      const spans = step.expect.spans["/line"] ?? []
+      if (!spans.length) used.add("checked empty text")
       assert.equal(spans.map((x) => x.text ?? "\ufffc").join(""), step.expect.state.line.text)
       if (spans.some((x) => x.block)) used.add("checked block")
     }
   }
-  assert.deepEqual([...used].sort(), ["checked block", "joinBlock", "put", "splice", "splitBlock"])
+  assert.deepEqual([...used].sort(), ["checked block", "checked empty text", "joinBlock", "put", "splice", "splitBlock"])
 })
 
 test("the transfer profile resolves cursors that the other implementation made", () => {
@@ -573,10 +575,14 @@ test("the transfer profile resolves cursors that the other implementation made",
     assert.ok(s.requires.includes("cursor-exchange@1") && !s.requires.includes("spans@1"))
     const sides = new Map(),
       madeBy = new Map()
-    for (const { op, doc, from, side, actor, as, cursor, at, since } of s.steps) {
+    for (const { op, doc, from, side, actor, as, cursor, at, since, count } of s.steps) {
       if (actor) sides.set(doc, side ?? sides.get(from) ?? "writer")
       if (op === "cursor") madeBy.set(as, sides.get(doc))
-      if (op === "changes") seen.add(since ? "new changes" : "all changes")
+      if (op === "changes") {
+        // Applying ignores duplicates, so only the count shows that no more than the new changes were sent.
+        assert.equal(typeof count, "number")
+        seen.add(since ? "new changes" : "all changes")
+      }
       if (op === "position" && madeBy.get(cursor) !== sides.get(doc)) seen.add(sides.get(doc) + (at ? " past" : " now"))
     }
   }

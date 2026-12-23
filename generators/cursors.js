@@ -61,19 +61,14 @@ const MARKER = "\ufffc"
 const TEXT = ["line"]
 const LIST = ["items"]
 
-// Each profile edits a text and resolves cursors in it, and adds one thing to that.
-export const CURSOR_PROFILES = {
-  cursors: {},
-  // A list, and lookups by element ID.
-  elements: { elements: true },
-  // Blocks that split and join the text.
-  blocks: { blocks: true },
-  // Two implementations that exchange their changes and cursors.
-  transfer: { transfer: true },
-}
+// Each profile edits a text and resolves cursors in it, and adds one thing to that:
+// - elements: a list, and lookups by element ID
+// - blocks: blocks that split and join the text
+// - transfer: two implementations that exchange their changes and cursors
+export const CURSOR_PROFILES = ["cursors", "elements", "blocks", "transfer"]
 
 export function generateCursors(pick, profile) {
-  const { elements = false, blocks = false, transfer = false } = CURSOR_PROFILES[profile]
+  const [elements, blocks, transfer] = ["elements", "blocks", "transfer"].map((p) => p === profile)
   // automerge-swift 0.7.2 runs only the first profile, which avoids two old bugs.
   const old = profile === "cursors"
   const steps = []
@@ -87,7 +82,7 @@ export function generateCursors(pick, profile) {
   const add = (op, doc, fields) => steps.push({ op, doc, ...fields })
   const paths = elements ? [TEXT, LIST] : [TEXT]
   const sequence = (state, path) => (path === TEXT ? state.text : state.list)
-  const snapshot = ({ text, list }) => ({ text: text.clone(), list: list.clone() })
+  const snapshot = ({ text, list, changes }) => ({ text: text.clone(), list: list.clone(), changes: new Set(changes) })
 
   function insert(r, path, index, value) {
     if (path === LIST) {
@@ -144,7 +139,7 @@ export function generateCursors(pick, profile) {
     const state = { line: { text: r.text.text() } }
     if (elements) state.items = { list: r.list.visible().map((e) => ({ str: e.value })) }
     const expect = { state }
-    if (blocks && r.text.visible().length) expect.spans = { "/line": spans(r.text) }
+    if (blocks) expect.spans = r.text.visible().length ? { "/line": spans(r.text) } : {}
     add("check", doc, { as, expect })
     checkpoints.push({ as, state: snapshot(r), docs: new Set([doc]) })
   }
@@ -205,12 +200,16 @@ export function generateCursors(pick, profile) {
     into.text.merge(other.text)
     into.list.merge(other.list)
     into.max = Math.max(into.max, other.max)
+    for (const c of other.changes) into.changes.add(c)
     if (into.side === other.side) add("merge", doc, { from })
     else {
       // Send everything, or only what is new since a state that both have.
       const shared = checkpoints.filter((c) => c.docs.has(doc) && c.docs.has(from))
       const as = name("changes")
-      add("changes", from, { as, ...(pick([true, false]) && { since: pick(shared).as }) })
+      const since = pick([true, false]) && pick(shared)
+      const had = since ? since.state.changes : new Set()
+      const count = [...other.changes].filter((c) => !had.has(c)).length
+      add("changes", from, { as, ...(since && { since: since.as }), count })
       add("apply", doc, { data: as })
     }
     for (const c of checkpoints) if (c.docs.has(from)) c.docs.add(doc)
@@ -222,7 +221,7 @@ export function generateCursors(pick, profile) {
   }
 
   add("create", "a", { actor: "aa" })
-  const first = { text: new Sequence(), list: new Sequence(), actor: "aa", max: 0 }
+  const first = { text: new Sequence(), list: new Sequence(), actor: "aa", max: 0, changes: new Set([0]) }
   replicas.set("a", first)
   first.max++ // the text object itself
   const initial = pick(["", "ab", "Plan 💡 it"])
@@ -246,6 +245,7 @@ export function generateCursors(pick, profile) {
     if (pick([true, false, false, false])) merge(doc, pick(["a", "b", "c"].filter((d) => d !== doc)))
     else {
       const count = pick([1, 1, 2, 3])
+      replicas.get(doc).changes.add(steps.length)
       add("edit", doc, { do: Array.from({ length: count }, () => randomEdit(replicas.get(doc))) })
     }
     if (pick([true, false, false])) check(doc)

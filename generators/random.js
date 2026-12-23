@@ -116,7 +116,7 @@ const CAPABILITIES = {
   graphemes: [...RICH, "marks", "spans"],
 }
 // A model in cursors.js predicts every result of these. They write no scalar keys.
-export const MODELLED = Object.keys(CURSOR_PROFILES)
+export const MODELLED = CURSOR_PROFILES
 export const PROFILES = [...Object.keys(CAPABILITIES), ...MODELLED]
 
 export function generate(seed, { disjoint = false, profile = "rich" } = {}) {
