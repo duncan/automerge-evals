@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "mark-deleted-typing",
+  "category": "rich-text",
+  "description": "The only character of two texts is bold, and in the first it is also linked. Both are deleted. The link must not make text typed next bold.",
+  "basis": "invariant",
+  "source": "Ported from https://github.com/automerge/automerge/issues/1650",
+  "xfail": {
+    "rust": {"path": "typed/spans/~1linked/0/marks", "reason": "Text typed where a bold, linked character was deleted becomes bold", "issue": "https://github.com/automerge/automerge/issues/1650"},
+    "javascript": {"path": "typed/spans/~1linked/0/marks", "reason": "Text typed where a bold, linked character was deleted becomes bold", "issue": "https://github.com/automerge/automerge/issues/1650"}
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["linked"], {"text": "q"}], ["mark", ["linked"], 0, 1, "bold", {"bool": true}, "after"], ["put", ["plain"], {"text": "q"}], ["mark", ["plain"], 0, 1, "bold", {"bool": true}, "after"]]},
+    {"op": "edit", "doc": "a", "do": [["mark", ["linked"], 0, 1, "link", {"str": "u"}, "none"]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["linked"], 0, 1, ""]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["plain"], 0, 1, ""]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["linked"], 0, 0, "i"]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["plain"], 0, 0, "i"]]},
+    {"op": "check", "doc": "a", "as": "typed", "expect": {"spans": {"/linked": [{"text": "i"}], "/plain": [{"text": "i"}]}}}
+  ]
+}

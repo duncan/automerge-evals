@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "text-element-restored",
+  "category": "text",
+  "description": "Deleting the winning replacement of a text element brings back the other one at its full length.",
+  "basis": "reference",
+  "source": "Splice in Transactable, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/transaction/transactable.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": ""}], ["insert", ["t", 0], {"str": "o"}], ["splice", ["t"], 1, 0, "z"]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "fork", "doc": "d", "actor": "dd", "from": "a"},
+    {"op": "edit", "doc": "b", "do": [["put", ["t", 0], {"str": "left"}]]},
+    {"op": "edit", "doc": "d", "do": [["put", ["t", 0], {"str": "right"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "merge", "doc": "a", "from": "d"},
+    {"op": "check", "doc": "a", "as": "won", "expect": {"state": {"t": {"text": "rightz"}}}},
+    {"op": "edit", "doc": "d", "do": [["del", ["t", 0]]]},
+    {"op": "merge", "doc": "a", "from": "d", "patches": "won"},
+    {"op": "check", "doc": "a", "as": "restored", "expect": {"state": {"t": {"text": "leftz"}}}},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 4, 0, "!"]]},
+    {"op": "check", "doc": "a", "as": "typed", "expect": {"state": {"t": {"text": "left!z"}}}}
+  ]
+}

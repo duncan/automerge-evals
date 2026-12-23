@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "mark-inside-element",
+  "category": "rich-text",
+  "description": "A mark that starts and ends inside one multi-character element leaves a file that loads.",
+  "basis": "invariant",
+  "source": "mark_within_single_multi_width_element_from_fuzz_trace, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/mark_order.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": ""}], ["insert", ["t", 0], {"str": "hello world"}]]},
+    {"op": "edit", "doc": "a", "do": [["mark", ["t"], 3, 8, "bold", {"bool": true}, "none"]]},
+    {"op": "check", "doc": "a", "as": "marked", "expect": {"state": {"t": {"text": "hello world"}}}},
+    {"op": "save", "doc": "a", "as": "reloaded_file"},
+    {"op": "load", "doc": "reloaded", "actor": "f8", "data": "reloaded_file"},
+    {"op": "check", "doc": "reloaded", "as": "reloaded_check", "same": "marked"}
+  ]
+}

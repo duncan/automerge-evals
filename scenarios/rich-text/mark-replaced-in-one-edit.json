@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "id": "mark-replaced-in-one-edit",
+  "category": "rich-text",
+  "description": "One edit replaces all the text that is bold and linked. The new text stays bold, because that mark expands, but is not linked.",
+  "basis": "specified",
+  "source": "ExpandMark, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/marks.rs. Ported from test_splice_with_mark, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/block_tests.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "abc"}], ["mark", ["t"], 1, 2, "link", {"str": "u"}, "none"], ["mark", ["t"], 1, 2, "bold", {"bool": true}, "both"]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 1, 1, "X"]]},
+    {"op": "check", "doc": "a", "as": "replaced", "expect": {"state": {"t": {"text": "aXc"}}, "marks": {"/t": [{"name": "bold", "start": 1, "end": 2, "value": {"bool": true}}]}}}
+  ]
+}

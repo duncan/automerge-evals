@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "reject-inverted-mark",
+  "category": "persistence",
+  "description": "A file in which a mark ends before it begins is refused. Automerge once wrote such files, and editing them could crash.",
+  "basis": "reference",
+  "source": "load_rejects_historical_zero_width_mark_end_before_begin, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/mark_order.rs",
+  "xfail": {
+    "swift": {"path": "a", "reason": "The file loads, because nothing checks the order of marks"},
+    "swift-fork": null
+  },
+  "steps": [
+    {"op": "rejectLoad", "doc": "a", "actor": "aa", "hex": "856f4a838623309a00c401020100010101de961f4f792d907f0bd9f5714fe1331f082f59d3992a4d69322a2b64d561f5e70701040305130523024004430456020e0106020611041308150b210623083402420656065704800102940103a5010c0200020102017e7f017c0102010404007f0003017f000201040700020200040100020201040400050301000203007f0502017e026f31047465787400067f01030004017b047d027f030301020602040207040103007f02041674737873080002010500037f066974616c6963000403"},
+    {"op": "create", "doc": "ok", "actor": "bb"},
+    {"op": "edit", "doc": "ok", "do": [["put", ["k"], {"int": "1"}]]},
+    {"op": "check", "doc": "ok", "as": "still", "expect": {"changeCount": 1}}
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "patch-list-last-counter",
+  "category": "patches",
+  "description": "One merge increments the last item of a list and adds another after it. The patches put the new item after the counter.",
+  "basis": "invariant",
+  "source": "Regression fixed in https://github.com/automerge/automerge/commit/31d2dab87",
+  "xfail": {
+    "swift": {"step": 7, "reject": "rustPanic", "reason": "Merging an increment of the last list item with an insert after it panics"},
+    "swift-fork": null,
+    "rust-0.12.0": {"path": "before/patched/state/l/list/0/counter", "reason": "A merge that increments the last list item and adds another gives the new item the counter's index"},
+    "javascript-3.5.0": {"path": "after/state/l/list/0/counter", "reason": "A merge that increments the last list item and adds another gives the new item the counter's index"}
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"counter": "1"}]]},
+    {"op": "check", "doc": "a", "as": "before"},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "b", "do": [["inc", ["l", 0], "2"]]},
+    {"op": "edit", "doc": "b", "do": [["insert", ["l", 1], {"str": "next"}]]},
+    {"op": "merge", "doc": "a", "from": "b", "patches": "before"},
+    {"op": "check", "doc": "a", "as": "after", "expect": {"state": {"l": {"list": [{"counter": "3"}, {"str": "next"}]}}}}
+  ]
+}

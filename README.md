@@ -9,11 +9,11 @@ This is an independent project, not currently affiliated with or endorsed by Aut
 <!-- results:start -->
 | Implementation | Version | Scenarios | Interop pairs | Fixture imports |
 | --- | --- | --- | --- | --- |
-| Rust | 0.13.0 | 131 passed, 5 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
-| Rust | 0.12.0 | 126 passed, 10 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
-| JavaScript | 3.6.0 | 116 passed, 10 known failures, 10 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
-| JavaScript | 3.5.0 | 110 passed, 16 known failures, 10 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
-| Swift | 0.7.2 | 88 passed, 10 known failures, 38 unsupported | 133 passed, 2 known failures, 36 unsupported | 15 passed, 3 unsupported |
+| Rust | 0.13.0 | 143 passed, 8 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
+| Rust | 0.12.0 | 137 passed, 14 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
+| JavaScript | 3.6.0 | 123 passed, 14 known failures, 14 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
+| JavaScript | 3.5.0 | 116 passed, 21 known failures, 14 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
+| Swift | 0.7.2 | 92 passed, 14 known failures, 45 unsupported | 133 passed, 2 known failures, 36 unsupported | 15 passed, 3 unsupported |
 <!-- results:end -->
 
 * **Known failures** are differences with a known explanation, including bugs already fixed in newer releases. [The full list](docs/results.md#known-failures) gives the reason for each.
@@ -49,6 +49,9 @@ Other people found and reported these first. Where there is a case here, it supp
 | After some merges, a deleted value stays visible instead of the one that survives | JavaScript 3.5.0, Rust 0.12.0, Swift | [automerge#1745](https://github.com/automerge/automerge/issues/1745) | [patch-surviving-value](scenarios/patches/patch-surviving-value.json) |
 | Loading a damaged file into an empty document drops the valid changes before the damage | All | [automerge#1590](https://github.com/automerge/automerge/issues/1590) | [incremental-cut-short-empty](scenarios/persistence/incremental-cut-short-empty.json) |
 | A bad dependency index in a file causes a panic | All | [automerge#1714](https://github.com/automerge/automerge/pull/1714) | [`dependency-bounds`](docs/binary-format.md) |
+| Text typed beside a mark at the same time can join it, whatever its expand setting | Rust, JavaScript | [automerge#1649](https://github.com/automerge/automerge/issues/1649) | [mark-concurrent-start](scenarios/rich-text/mark-concurrent-start.json), [mark-concurrent-end](scenarios/rich-text/mark-concurrent-end.json) |
+| Text typed where a bold, linked character was deleted becomes bold | Rust, JavaScript | [automerge#1650](https://github.com/automerge/automerge/issues/1650) | [mark-deleted-typing](scenarios/rich-text/mark-deleted-typing.json) |
+| Editing a text whose key contains a slash can change a different text | JavaScript | [automerge#1740](https://github.com/automerge/automerge/issues/1740) | [text-slash-key](scenarios/text/text-slash-key.json) |
 | Malformed cursor text, such as an empty string, causes a panic | Rust, JavaScript | [automerge#1424](https://github.com/automerge/automerge/pull/1424), which also fixes it | None yet |
 
 ## Why a set of evals
@@ -79,7 +82,7 @@ To run a single case:
 
 ## How it works
 
-Each [scenario](scenarios) is a JSON file with steps and expected results, and says where each expectation comes from. A small adapter for each implementation carries out the steps through its public API, over [JSON Lines](docs/protocol.md). The 155 scenarios include cases ported from Automerge's own tests, with [their sources](docs/upstream-candidates.md).
+Each [scenario](scenarios) is a JSON file with steps and expected results, and says where each expectation comes from. A small adapter for each implementation carries out the steps through its public API, over [JSON Lines](docs/protocol.md). The 170 scenarios include cases ported from Automerge's own tests, with [their sources](docs/upstream-candidates.md).
 
 A new implementation can use the evals from its first day, starting with [14 small files](docs/binary-ladder.md) that each add one feature. When it's ready, [one command](docs/implementing-an-adapter.md) judges it with every check. They don't replace Automerge's own tests, and they don't measure speed.
 

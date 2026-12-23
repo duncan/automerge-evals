@@ -385,8 +385,9 @@ export async function execute(s, writer, reader, result) {
           compare(true, (value ?? "").length < (bindings.get(step.smallerThan) ?? "").length, step.as + "/smallerThan")
         break
       case "receive":
+        if (step.hex) await change({ peer, data: step.hex })
         // Null means that the other side had nothing to send.
-        if (bindings.get(data) !== null) await change({ peer, data: bindings.get(data) })
+        else if (bindings.get(data) !== null) await change({ peer, data: bindings.get(data) })
         break
       case "saveSync":
         value = await send(op, { peer })

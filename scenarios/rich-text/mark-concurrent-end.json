@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "mark-concurrent-end",
+  "category": "rich-text",
+  "description": "Text typed after a mark that does not expand at its end, at the same time as the mark, stays outside it, whichever writer has made more edits.",
+  "basis": "specified",
+  "source": "ExpandMark, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/marks.rs. Ported from https://github.com/automerge/automerge/issues/1649",
+  "xfail": {
+    "rust": {"path": "merged/spans/~1t/0/text", "reason": "A mark can cover text typed beside it at the same time, whatever its expand setting", "issue": "https://github.com/automerge/automerge/issues/1649"},
+    "javascript": {"path": "merged/spans/~1t/0/text", "reason": "A mark can cover text typed beside it at the same time, whatever its expand setting", "issue": "https://github.com/automerge/automerge/issues/1649"}
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "a"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "b", "do": [["put", ["n"], {"int": "1"}]]},
+    {"op": "edit", "doc": "a", "do": [["mark", ["t"], 0, 1, "bold", {"bool": true}, "none"]]},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 1, 0, "x"]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "merged", "expect": {"spans": {"/t": [{"text": "a", "marks": {"bold": {"bool": true}}}, {"text": "x"}]}}},
+    {"op": "merge", "doc": "b", "from": "a"},
+    {"op": "check", "doc": "b", "as": "converged", "same": "merged"}
+  ]
+}
