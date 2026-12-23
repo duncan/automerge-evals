@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "id": "sync-crossing",
+  "category": "sync",
+  "description": "Both sides send at the same time and keep editing while messages are on their way.",
+  "basis": "invariant",
+  "source": "should_allow_simultaneous_messages_during_synchronisation, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/sync.rs#L1082",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "create", "doc": "b", "actor": "bb"},
+    {"op": "edit", "doc": "a", "do": [["put", ["a1"], {"str": "x"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["b1"], {"str": "x"}]]},
+    {"op": "connect", "doc": "a", "peer": "b"},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "send", "doc": "a", "peer": "b", "as": "m1"},
+    {"op": "send", "doc": "b", "peer": "a", "as": "m2"},
+    {"op": "edit", "doc": "a", "do": [["put", ["a2"], {"str": "x"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["b2"], {"str": "x"}]]},
+    {"op": "receive", "doc": "a", "peer": "b", "data": "m2"},
+    {"op": "receive", "doc": "b", "peer": "a", "data": "m1"},
+    {"op": "send", "doc": "a", "peer": "b", "as": "m3"},
+    {"op": "edit", "doc": "a", "do": [["put", ["a3"], {"str": "x"}]]},
+    {"op": "send", "doc": "b", "peer": "a", "as": "m4"},
+    {"op": "receive", "doc": "b", "peer": "a", "data": "m3"},
+    {"op": "edit", "doc": "b", "do": [["put", ["b3"], {"str": "x"}]]},
+    {"op": "receive", "doc": "a", "peer": "b", "data": "m4"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "a", "as": "a_done", "expect": {"state": {"a1": {"str": "x"}, "a2": {"str": "x"}, "a3": {"str": "x"}, "b1": {"str": "x"}, "b2": {"str": "x"}, "b3": {"str": "x"}}, "changeCount": 6}},
+    {"op": "check", "doc": "b", "same": "a_done", "as": "b_done"}
+  ]
+}

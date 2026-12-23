@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "sync-older-copy",
+  "category": "sync",
+  "description": "A peer reopens an older copy of its document and has forgotten its sync state. It gets back what it lost, though the other side remembers that they once shared it.",
+  "basis": "invariant",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/javascript/test/sync_test.ts#L417",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "create", "doc": "b", "actor": "bb"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k1"], {"str": "x"}]]},
+    {"op": "connect", "doc": "a", "peer": "b"},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "save", "doc": "b", "as": "backup"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k2"], {"str": "x"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["k3"], {"str": "x"}]]},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "b", "as": "b_before", "expect": {"changeCount": 3}},
+    {"op": "saveSync", "doc": "a", "peer": "b", "as": "a_state"},
+    {"op": "load", "doc": "b2", "actor": "cc", "data": "backup"},
+    {"op": "edit", "doc": "b2", "do": [["put", ["k4"], {"str": "x"}]]},
+    {"op": "connect", "doc": "a", "peer": "b2", "state": "a_state"},
+    {"op": "connect", "doc": "b2", "peer": "a"},
+    {"op": "sync", "doc": "a", "peer": "b2"},
+    {"op": "check", "doc": "a", "as": "a_done", "expect": {"state": {"k1": {"str": "x"}, "k2": {"str": "x"}, "k3": {"str": "x"}, "k4": {"str": "x"}}, "changeCount": 4}},
+    {"op": "check", "doc": "b2", "same": "a_done", "as": "b_done"}
+  ]
+}

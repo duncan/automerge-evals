@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "id": "sync-lost-message",
+  "category": "sync",
+  "description": "A message with changes is lost with its connection. Both sides reconnect from their saved states, and the changes arrive.",
+  "basis": "invariant",
+  "source": "State::encode keeps only what a new connection can reuse, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/sync/state.rs#L29",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "create", "doc": "b", "actor": "bb"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k1"], {"str": "x"}]]},
+    {"op": "connect", "doc": "a", "peer": "b"},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k2"], {"str": "x"}]]},
+    {"op": "edit", "doc": "a", "do": [["put", ["k3"], {"str": "x"}]]},
+    {"op": "send", "doc": "a", "peer": "b", "quiet": false, "as": "lost"},
+    {"op": "saveSync", "doc": "a", "peer": "b", "as": "a_state"},
+    {"op": "saveSync", "doc": "b", "peer": "a", "as": "b_state"},
+    {"op": "check", "doc": "b", "as": "b_before", "expect": {"state": {"k1": {"str": "x"}}}},
+    {"op": "connect", "doc": "a", "peer": "b", "state": "a_state"},
+    {"op": "connect", "doc": "b", "peer": "a", "state": "b_state"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "a", "as": "a_done", "expect": {"state": {"k1": {"str": "x"}, "k2": {"str": "x"}, "k3": {"str": "x"}}, "changeCount": 3}},
+    {"op": "check", "doc": "b", "same": "a_done", "as": "b_done"}
+  ]
+}

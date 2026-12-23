@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "sync-forgotten-state-receiver",
+  "category": "sync",
+  "description": "The side that needs the new changes forgets its sync state and starts afresh, while the other resumes from its saved state.",
+  "basis": "invariant",
+  "source": "Sync protocol, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/sync.rs#L1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "create", "doc": "b", "actor": "bb"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k1"], {"str": "x"}]]},
+    {"op": "connect", "doc": "a", "peer": "b"},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k2"], {"str": "x"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["k3"], {"str": "x"}]]},
+    {"op": "saveSync", "doc": "a", "peer": "b", "as": "state"},
+    {"op": "connect", "doc": "a", "peer": "b", "state": "state"},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "a", "as": "a_done", "expect": {"state": {"k1": {"str": "x"}, "k2": {"str": "x"}, "k3": {"str": "x"}}, "changeCount": 3}},
+    {"op": "check", "doc": "b", "same": "a_done", "as": "b_done"}
+  ]
+}

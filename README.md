@@ -1,6 +1,6 @@
 # automerge-evals
 
-Small, runnable cases that check whether [Automerge](https://github.com/automerge/automerge) implementations agree. Adapters exist for Rust, JavaScript and Swift, and more can be added. They look past the visible text, at types, conflicts, formatting, cursors, history and what survives a save. A replica can look right today and still lose a concurrent edit tomorrow.
+Small, runnable cases that check whether [Automerge](https://github.com/automerge/automerge) implementations agree. Adapters exist for Rust, JavaScript and Swift, and more can be added. They look past the visible text, at types, conflicts, formatting, cursors, history, sync and what survives a save. A replica can look right today and still lose a concurrent edit tomorrow.
 
 This is an independent project, not currently affiliated with or endorsed by Automerge. I'd be happy for the Automerge project to adopt it, in whole or in part. Or not.
 
@@ -9,11 +9,11 @@ This is an independent project, not currently affiliated with or endorsed by Aut
 <!-- results:start -->
 | Implementation | Version | Scenarios | Interop pairs | Fixture imports |
 | --- | --- | --- | --- | --- |
-| Rust | 0.13.0 | 99 passed, 2 known failures | 134 passed, 2 known failures, 8 unsupported | 18 passed |
-| Rust | 0.12.0 | 96 passed, 5 known failures | 134 passed, 2 known failures, 8 unsupported | 18 passed |
-| JavaScript | 3.6.0 | 85 passed, 7 known failures, 9 unsupported | 130 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
-| JavaScript | 3.5.0 | 81 passed, 11 known failures, 9 unsupported | 130 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
-| Swift | 0.7.2 | 62 passed, 4 known failures, 35 unsupported | 106 passed, 2 known failures, 36 unsupported | 15 passed, 3 unsupported |
+| Rust | 0.13.0 | 109 passed, 2 known failures | 143 passed, 2 known failures, 8 unsupported | 18 passed |
+| Rust | 0.12.0 | 106 passed, 5 known failures | 143 passed, 2 known failures, 8 unsupported | 18 passed |
+| JavaScript | 3.6.0 | 95 passed, 7 known failures, 9 unsupported | 139 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
+| JavaScript | 3.5.0 | 91 passed, 11 known failures, 9 unsupported | 139 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
+| Swift | 0.7.2 | 71 passed, 5 known failures, 35 unsupported | 115 passed, 2 known failures, 36 unsupported | 15 passed, 3 unsupported |
 <!-- results:end -->
 
 * **Known failures** are differences with a known explanation, including bugs already fixed in newer releases. [The full list](docs/results.md#known-failures) gives the reason for each.

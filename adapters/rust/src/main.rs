@@ -1,6 +1,7 @@
 use automerge::{
     hydrate,
     marks::{ExpandMark, Mark, UpdateSpansConfig},
+    sync::{Message, State, SyncDoc},
     transaction::{CommitOptions, Transactable},
     ActorId, AutoCommit, Change, ChangeHash, Cursor, CursorPosition, MoveCursor, ObjId, ObjType,
     Prop, ReadDoc, ScalarValue as S, Span, TextEncoding, Value, ROOT,
@@ -387,8 +388,14 @@ impl<'a> Sequence<'a> {
 }
 
 // Pin actor IDs for reproducible unattested test histories.
+// What each document knows about each peer that it has connected to.
+type Sessions = HashMap<(String, String), State>;
+fn session(r: &J) -> Result<(String, String)> {
+    Ok((string(&r["doc"])?.into(), string(&r["peer"])?.into()))
+}
+
 #[allow(deprecated)]
-fn request(docs: &mut HashMap<String, AutoCommit>, r: J) -> Result<J> {
+fn request(docs: &mut HashMap<String, AutoCommit>, sessions: &mut Sessions, r: J) -> Result<J> {
     let op = string(&r["op"])?;
     if op == "hello" {
         return Ok(json!({
@@ -398,12 +405,13 @@ fn request(docs: &mut HashMap<String, AutoCommit>, r: J) -> Result<J> {
                 "core@1", "list@1", "text@1", "counter@1", "binary@1", "changes@1",
                 "history@1", "conflicts@1", "conflict-values@1", "queue@1", "numeric64@1",
                 "list-text@1", "marks@1", "spans@1", "cursors@1", "cursor-before@1",
-                "list-cursors@1", "cursor-exchange@1", "elements@1"
+                "list-cursors@1", "cursor-exchange@1", "elements@1", "sync@1"
             ]
         }));
     }
     if op == "reset" {
         docs.clear();
+        sessions.clear();
         return Ok(J::Null);
     }
     let name = string(&r["doc"])?;
@@ -463,6 +471,35 @@ fn request(docs: &mut HashMap<String, AutoCommit>, r: J) -> Result<J> {
                 doc.apply_changes(changes)?;
                 J::Null
             }
+            "connect" => {
+                let state = match &r["state"] {
+                    J::Null => State::new(),
+                    s => State::decode(&hex::decode(string(s)?)?)?,
+                };
+                sessions.insert(session(&r)?, state);
+                J::Null
+            }
+            "saveSync" => {
+                json!(hex::encode(
+                    sessions.get(&session(&r)?).ok_or("not connected")?.encode()
+                ))
+            }
+            "send" | "receive" => {
+                let state = sessions.get_mut(&session(&r)?).ok_or("not connected")?;
+                let sync = doc.sync();
+                #[cfg(not(feature = "infallible-actor"))]
+                let sync = sync?;
+                let mut sync = sync;
+                if op == "send" {
+                    json!(sync
+                        .generate_sync_message(state)
+                        .map(|m| hex::encode(m.encode())))
+                } else {
+                    let message = Message::decode(&hex::decode(string(&r["data"])?)?)?;
+                    sync.receive_sync_message(state, message)?;
+                    J::Null
+                }
+            }
             _ => return Err("unknown operation".into()),
         })
     })();
@@ -471,12 +508,17 @@ fn request(docs: &mut HashMap<String, AutoCommit>, r: J) -> Result<J> {
 }
 fn main() {
     let mut docs = HashMap::new();
+    let mut sessions = Sessions::new();
     for line in io::stdin()
         .lock()
         .lines()
         .map_while(std::result::Result::ok)
     {
-        let reply = match request(&mut docs, serde_json::from_str(&line).unwrap_or(J::Null)) {
+        let reply = match request(
+            &mut docs,
+            &mut sessions,
+            serde_json::from_str(&line).unwrap_or(J::Null),
+        ) {
             Ok(v) => json!({"ok":v}),
             Err(e) => json!({"error":e.to_string()}),
         };

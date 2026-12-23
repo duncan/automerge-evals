@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "id": "sync-relay",
+  "category": "sync",
+  "description": "Two peers that never connect to each other sync through a third, with both connections open at once.",
+  "basis": "invariant",
+  "source": "Sync protocol, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/sync.rs#L1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "create", "doc": "hub", "actor": "bb"},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "edit", "doc": "a", "do": [["put", ["from_a"], {"str": "x"}]]},
+    {"op": "edit", "doc": "c", "do": [["put", ["from_c"], {"str": "x"}]]},
+    {"op": "connect", "doc": "a", "peer": "hub"},
+    {"op": "connect", "doc": "hub", "peer": "a"},
+    {"op": "connect", "doc": "c", "peer": "hub"},
+    {"op": "connect", "doc": "hub", "peer": "c"},
+    {"op": "sync", "doc": "a", "peer": "hub"},
+    {"op": "sync", "doc": "c", "peer": "hub"},
+    {"op": "sync", "doc": "a", "peer": "hub"},
+    {"op": "check", "doc": "a", "as": "a_done", "expect": {"state": {"from_a": {"str": "x"}, "from_c": {"str": "x"}}, "changeCount": 2, "headCount": 2}},
+    {"op": "check", "doc": "c", "same": "a_done", "as": "c_done"},
+    {"op": "check", "doc": "hub", "same": "a_done", "as": "hub_done"},
+    {"op": "edit", "doc": "c", "do": [["del", ["from_a"]]]},
+    {"op": "sync", "doc": "c", "peer": "hub"},
+    {"op": "sync", "doc": "a", "peer": "hub"},
+    {"op": "check", "doc": "a", "as": "a_after", "expect": {"state": {"from_c": {"str": "x"}}, "changeCount": 3, "headCount": 1}},
+    {"op": "check", "doc": "c", "same": "a_after", "as": "c_after"}
+  ]
+}

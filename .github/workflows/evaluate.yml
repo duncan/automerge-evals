@@ -57,6 +57,7 @@ jobs:
       - run: ./automerge-eval generate --profile elements --seed 42 --count 10
       - run: ./automerge-eval generate --profile blocks --seed 42 --count 10
       - run: ./automerge-eval generate --profile transfer --seed 42 --count 10
+      - run: ./automerge-eval generate --profile sync --seed 42 --count 10
       - run: node tests/check-coverage.js behavior.json interop.json reference.json random.json disjoint.json
       # The results check below runs the same cases, on every build.
       - if: runner.os != 'macOS'
