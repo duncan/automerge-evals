@@ -84,4 +84,4 @@ npm run --silent results:head
 
 Everything it builds goes in `generated/head/`, which Git ignores.
 
-A second job, on macOS, evaluates `main` of [duncan/automerge-swift](https://github.com/duncan/automerge-swift), a fork of the Swift package that builds on a newer Automerge core. The fork has its own adapter. To run it locally, build all the adapters above, then run its `scripts/evals.sh` with the path to this repository.
+A second job, on macOS, evaluates `main` of [duncan/automerge-swift](https://github.com/duncan/automerge-swift), a fork of the Swift package that builds on a newer Automerge core. The fork has its own adapter. The job also runs `transfer` between the fork and the pinned Rust and JavaScript releases. To run it locally, build all the adapters above, then run its `scripts/evals.sh` with the path to this repository.
