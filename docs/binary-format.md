@@ -55,7 +55,7 @@ Differences:
   * action 60: rejects (every build)
 * `actor-order`
   * two actors out of order: accepts (Rust 0.12.0, JavaScript 3.5.0, Swift 0.7.2)
-* `column-unique` · Automerge ignores a repeated column. In a change, it then saves a document that cannot be opened, as for `unknown-column`.
+* `column-unique` · Automerge ignores a repeated column. In a change, it then saves a document that cannot be opened, as for `unknown-column`. Reported in [a comment on automerge#1844](https://github.com/automerge/automerge/issues/1844#issuecomment-8000312966).
   * the action column twice in a change: accepts (every build)
   * a column both compressed and not in a document: accepts (every build)
 * `column-equal-length`
