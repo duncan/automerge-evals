@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "sync-conflict",
+  "category": "sync",
+  "description": "Concurrent values that meet through sync are all kept as conflicts, on both sides.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "create", "doc": "b", "actor": "bb"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"str": "from a"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["k"], {"str": "from b"}]]},
+    {"op": "connect", "doc": "a", "peer": "b"},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "a", "as": "a_done", "expect": {"state": {"k": {"str": "from b"}}, "conflicts": {"/k": {"1@aa": {"str": "from a"}, "1@bb": {"str": "from b"}}}, "changeCount": 2}},
+    {"op": "check", "doc": "b", "as": "b_done", "same": "a_done"}
+  ]
+}

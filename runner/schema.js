@@ -235,6 +235,7 @@ export function validateScenario(s) {
         if (stateSides.get(state) !== docs.get(doc)) throw Error("sync state " + state + " belongs to the other side")
       }
       if (data) requireName(data, "send")
+      if (step.smallerThan) requireName(step.smallerThan, "send")
       connections[op === "saveSync" ? "save" : op](doc, peer, step)
     }
     if (step.expect?.conflicts) {
@@ -280,10 +281,10 @@ export function validateScenario(s) {
       if (!kinds.every((kind) => ["save", "saveIncremental"].includes(kind))) throw Error("missing saved bytes " + step.data)
       if (op !== "load" || step.drop || kinds.length > 1 || kinds[0] !== "save") need.add("incremental@1")
     }
-    if (op === "saveIncremental") need.add("incremental@1")
+    if (op === "saveIncremental" || op === "loadIncremental") need.add("incremental@1")
     if (op === "load" && step.file) readUpstreamBinary(step.file, step.sha256)
     if (op === "rejectLoad" && step.file) readUpstreamBinary(step.file, step.sha256)
-    if (op === "apply") requireName(step.data, "changes")
+    if (op === "apply" && !step.hex) requireName(step.data, "changes")
     if (step.as) {
       if (names.has(step.as)) throw Error("duplicate binding " + step.as)
       names.set(step.as, op)
@@ -291,7 +292,7 @@ export function validateScenario(s) {
     for (const mutation of step.do || []) {
       const [action, path, v] = mutation
       const [tag, x] = Object.entries(v ?? {})[0] || []
-      containers.get(doc).edit(mutation)
+      if (!step.rejects) containers.get(doc).edit(mutation)
       if (action === "insert" && typeof path.at(-1) !== "number")
         throw Error("insert needs an index")
       if (action === "inc") numeric("counter", v)

@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "nan-payloads",
+  "category": "persistence",
+  "description": "Quiet NaNs keep their sign and payload bits when read and after reloading.",
+  "basis": "reference",
+  "source": "Original automerge-evals scenario, checked against Automerge",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["quiet"], {"f64": "7ff8000000000000"}], ["put", ["payload"], {"f64": "7ff80000deadbeef"}], ["put", ["negative"], {"f64": "fff8000000000001"}]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"quiet": {"f64": "7ff8000000000000"}, "payload": {"f64": "7ff80000deadbeef"}, "negative": {"f64": "fff8000000000001"}}}},
+    {"op": "save", "doc": "a", "as": "bytes"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "bytes"},
+    {"op": "check", "doc": "b", "as": "reloaded", "same": "before"}
+  ]
+}
