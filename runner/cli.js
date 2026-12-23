@@ -12,12 +12,14 @@ import {
   checkReference,
   writeReference,
 } from "./fixtures.js"
+import { judge } from "./judge.js"
 import { shrinkScenario } from "./shrink.js"
 import { generate, PROFILES } from "../generators/random.js"
 
 const str = { type: "string" },
   bool = { type: "boolean" }
 const help = `automerge-eval list | validate | run | interop | replay FILE
+               judge --adapter NAME [--manifest FILE] [--without CAPABILITY,...] [--seed N] [--count N]
                generate --seed 42 --count 10 [--profile rich|core|seq|history|marks|spans|graphemes|cursors|elements|blocks|transfer|sync|conflicts|patches|incremental] [--out DIR] [--disjoint]
                shrink FILE [--adapter NAME | --pair WRITER,READER] [--oracle NAME] [--out FILE] [--timeout SECONDS]
                fixtures generate|verify|run
@@ -60,6 +62,20 @@ function output(results, json) {
   if (summary.failed || summary["infrastructure-error"]) process.exitCode = 1
 }
 
+// A missing seed stays undefined unless there is a default, so that judge can choose one.
+function seeds(o, defaults) {
+  const seed = o.seed === undefined ? defaults.seed : Number(o.seed)
+  const count = Number(o.count ?? defaults.count)
+  if (
+    (seed !== undefined && (!Number.isInteger(seed) || seed < 0)) ||
+    !Number.isInteger(count) ||
+    count < 1 ||
+    (seed ?? 0) + count > 2147483648
+  )
+    throw Error("expected nonnegative 31-bit seed and positive count within range")
+  return { seed, count }
+}
+
 async function main() {
   const {
     values: o,
@@ -81,10 +97,12 @@ async function main() {
       out: str,
       manifest: str,
       timeout: str,
+      without: str,
       help: bool,
     },
   })
   if (!cmd || o.help) return console.log(help)
+  if (o.without && cmd !== "judge") throw Error("--without requires judge")
   if (o.disjoint && cmd !== "generate") throw Error("--disjoint requires generate")
   if (o.profile && cmd !== "generate") throw Error("--profile requires generate")
   if (o.timeout && cmd !== "shrink") throw Error("--timeout requires shrink")
@@ -103,7 +121,7 @@ async function main() {
     if (differences.length) process.exitCode = 1
     return
   }
-  if (!["list", "validate", "run", "interop", "replay", "generate", "shrink", "fixtures"].includes(cmd))
+  if (!["list", "validate", "run", "interop", "replay", "generate", "shrink", "fixtures", "judge"].includes(cmd))
     throw Error(help)
   const manifest = read(o.manifest || root + "versions.json")
   if (manifest.protocol !== 2) throw Error("unsupported manifest")
@@ -119,6 +137,18 @@ async function main() {
   if (!Object.keys(manifest.adapters).length) throw Error("manifest must declare adapters")
   if ([o.pair, o.adapter, o.all, o.versions].filter(Boolean).length > 1)
     throw Error("choose just one of --pair, --all, --versions and --adapter")
+  if (cmd === "judge") {
+    if (!o.adapter) throw Error("judge requires --adapter NAME")
+    if (o.id || o.json) throw Error("judge runs everything and prints text, so it takes no --id or --json")
+    const { text, passed } = await judge(manifest, o.adapter, {
+      file: o.manifest,
+      ...seeds(o, { count: 50 }),
+      without: o.without?.split(","),
+    })
+    console.log(text)
+    if (!passed) process.exitCode = 1
+    return
+  }
   const ids = new Set()
   function load(path) {
     const scenario = validateScenario(read(path))
@@ -129,19 +159,10 @@ async function main() {
   let cases
   if (cmd === "replay" || cmd === "shrink") cases = [load(arg)]
   else if (cmd === "generate") {
-    const seed = Number(o.seed ?? 42),
-      count = Number(o.count ?? 1),
-      profile = o.profile || "rich"
+    const { seed, count } = seeds(o, { seed: 42, count: 1 })
+    const profile = o.profile || "rich"
     if (!PROFILES.includes(profile))
       throw Error("expected --profile in " + PROFILES.join(", "))
-    if (
-      !Number.isInteger(seed) ||
-      !Number.isInteger(count) ||
-      seed < 0 ||
-      count < 1 ||
-      seed + count > 2147483648
-    )
-      throw Error("expected nonnegative 31-bit seed and positive count within range")
     cases = Array.from({ length: count }, (_, i) =>
       validateScenario(generate(seed + i, { disjoint: o.disjoint, profile })),
     )

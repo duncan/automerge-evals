@@ -63,6 +63,10 @@ Omit the directory to run the full matrix for your platform after building the a
 * **Shrinking:** generated failures go to `failures/`. Prefer `shrink ... --oracle rust` whenever an oracle is available, so that reductions keep the oracle passing. Without one, shrinking preserves the exact failure but cannot guarantee that the reduced scenario still makes sense. A crash counts as the same one if it has the same message, ignoring numbers, at the same place in the source. To reduce a timeout, set a lower limit with `--timeout SECONDS`, because every attempt waits for it. The default is 15.
 * **Output:** use `--json` for full observations and reproduction commands. Exit 1 indicates a failure, infrastructure error or report difference. Usage and input errors exit 2.
 
+## Judge one implementation
+
+`./automerge-eval judge --adapter NAME` runs every layer against one adapter and ends with one verdict. [Add an implementation](implementing-an-adapter.md) says what it takes to pass.
+
 ## Random schedules
 
 Pull requests replay fixed seeds, so they never fail by chance. The [random schedules workflow](../.github/workflows/random.yml) runs every generator profile on 300 new seeds each night. Its job summary gives the seed range and a command for each failure, and its artifact holds the failing schedules. To run a range locally, use `tests/random.sh SEED COUNT`.

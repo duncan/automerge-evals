@@ -81,7 +81,7 @@ To run a single case:
 
 Each [scenario](scenarios) is a JSON file with steps and expected results, and says where each expectation comes from. A small adapter for each implementation carries out the steps through its public API, over [JSON Lines](docs/protocol.md). The 147 scenarios include cases ported from Automerge's own tests, with [their sources](docs/upstream-candidates.md).
 
-A new implementation can use the evals from its first day, starting with [14 small files](docs/binary-ladder.md) that each add one feature. They don't replace Automerge's own tests, and they don't measure speed.
+A new implementation can use the evals from its first day, starting with [14 small files](docs/binary-ladder.md) that each add one feature. When it's ready, [one command](docs/implementing-an-adapter.md) judges it with every check. They don't replace Automerge's own tests, and they don't measure speed.
 
 ## If you work on Automerge
 
