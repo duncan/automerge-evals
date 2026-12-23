@@ -45,6 +45,10 @@ class Containers {
     this.put = this.put.union(other.put)
     this.gone = this.gone.union(other.gone)
   }
+  // A sync message can carry any part of what its sender had, so nothing is surely replaced.
+  mayAdd(other) {
+    this.put = this.put.union(other.put)
+  }
   at(path) {
     let found = [null]
     for (const key of path)
@@ -87,10 +91,11 @@ class Connections {
     if (now?.sides.size !== 2) throw Error(doc + " and " + peer + " are not connected")
     return now
   }
-  send(doc, peer, as) {
-    this.get(doc, peer).queues[doc].push(as)
+  send(doc, peer, { as, quiet }) {
+    const { queues } = this.get(doc, peer)
+    if (!quiet) queues[doc].push(as)
   }
-  receive(doc, peer, data) {
+  receive(doc, peer, { data }) {
     const next = this.get(doc, peer).queues[peer].shift()
     if (next !== data) throw Error(doc + " must receive " + (next ?? "nothing") + " from " + peer + " before " + data)
   }
@@ -183,6 +188,7 @@ export function validateScenario(s) {
     for (const v of Object.values(marks ?? {})) checkMark(v)
   }
   const cursorSides = new Map(),
+    stateSides = new Map(),
     containers = new Map(),
     snapshots = new Map(),
     connections = new Connections()
@@ -205,10 +211,14 @@ export function validateScenario(s) {
     if (["connect", "send", "receive", "saveSync", "sync"].includes(op)) {
       const { peer, state, data, as } = step
       need.add("sync@1")
+      if (op === "saveSync") stateSides.set(as, docs.get(doc))
       if (!docs.has(peer) || peer === doc) throw Error("invalid peer " + peer)
-      if (state) requireName(state, "saveSync")
+      if (state) {
+        requireName(state, "saveSync")
+        if (stateSides.get(state) !== docs.get(doc)) throw Error("sync state " + state + " belongs to the other side")
+      }
       if (data) requireName(data, "send")
-      connections[op === "saveSync" ? "save" : op](doc, peer, data ?? as)
+      connections[op === "saveSync" ? "save" : op](doc, peer, step)
     }
     if (step.expect?.conflicts) {
       need.add("conflicts@1")
@@ -241,7 +251,8 @@ export function validateScenario(s) {
     else if (op === "sync") {
       containers.get(doc).add(containers.get(step.peer))
       containers.get(step.peer).add(containers.get(doc))
-    } else if (["apply", "receive"].includes(op) && snapshots.has(step.data)) containers.get(doc).add(snapshots.get(step.data))
+    } else if (op === "receive") containers.get(doc).mayAdd(snapshots.get(step.data))
+    else if (op === "apply" && snapshots.has(step.data)) containers.get(doc).add(snapshots.get(step.data))
     if (["save", "changes", "check", "send"].includes(op)) snapshots.set(step.as, containers.get(doc).copy())
     if (op === "rejectLoad") docs.delete(doc)
     if (["save", "load", "rejectLoad"].includes(op)) need.add("binary@1")

@@ -131,7 +131,14 @@ export function generateSync(pick) {
     if (action === "edit") for (let n = pick([1, 1, 2, 12]); n > 0; n--) edit(r)
     if (action === "send") send(link, r)
     if (action === "receive" && link.queues.get(other(link, r)).length) receive(link, r)
-    if (action === "drop") connect(link)
+    if (action === "drop") {
+      // Often lose new changes with the connection.
+      if (pick([true, false])) {
+        edit(r)
+        send(link, r)
+      }
+      connect(link)
+    }
     if (action === "sync") sync(link)
     if (action === "back up") backUp(r)
     if (action === "reopen") {

@@ -387,13 +387,13 @@ impl<'a> Sequence<'a> {
     }
 }
 
-// Pin actor IDs for reproducible unattested test histories.
 // What each document knows about each peer that it has connected to.
 type Sessions = HashMap<(String, String), State>;
 fn session(r: &J) -> Result<(String, String)> {
     Ok((string(&r["doc"])?.into(), string(&r["peer"])?.into()))
 }
 
+// Pin actor IDs for reproducible unattested test histories.
 #[allow(deprecated)]
 fn request(docs: &mut HashMap<String, AutoCommit>, sessions: &mut Sessions, r: J) -> Result<J> {
     let op = string(&r["op"])?;
