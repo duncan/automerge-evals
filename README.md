@@ -32,7 +32,7 @@ These reports came from this project and are open upstream. Each links to the ca
 | --- | --- | --- | --- |
 | 0 and negative integers inserted in a list become floats | JavaScript | [automerge#1839](https://github.com/automerge/automerge/issues/1839) | [list-integer-types](scenarios/interop/list-integer-types.json) |
 | `updateSpans` leaves part of an emoji behind | Rust, JavaScript | [automerge#1840](https://github.com/automerge/automerge/issues/1840) | [update-spans-graphemes](scenarios/rich-text/update-spans-graphemes.json) |
-| A `before` cursor on a deleted character jumps too far back | Rust, JavaScript | [automerge#1843](https://github.com/automerge/automerge/issues/1843) | [cursor-before-typed-earlier](scenarios/cursors/cursor-before-typed-earlier.json) |
+| A `before` cursor on a deleted character doesn't go where the docs say. Which rule is intended is an open question | Rust, JavaScript | [automerge#1843](https://github.com/automerge/automerge/issues/1843) | [cursor-before-typed-earlier](scenarios/cursors/cursor-before-typed-earlier.json) |
 | A change with an unknown column makes the saved document unloadable | Rust, JavaScript | [automerge#1844](https://github.com/automerge/automerge/issues/1844) | [`unknown-column`](docs/binary-format.md) |
 | A loaded file can show a value that none of its changes contains | All | [automerge#1845](https://github.com/automerge/automerge/issues/1845) | [`operation-has-change`](docs/binary-format.md) |
 | After an increment resolves a conflict in a list, later edits reach the wrong item | Rust, JavaScript | [automerge#1847](https://github.com/automerge/automerge/issues/1847) | [list-increment-conflict](scenarios/regressions/list-increment-conflict.json) |
@@ -79,7 +79,7 @@ To run a single case:
 
 ## How it works
 
-Each [scenario](scenarios) is a JSON file with steps and expected results, and says where each expectation comes from. A small adapter for each implementation carries out the steps through its public API, over [JSON Lines](docs/protocol.md). The 129 scenarios include cases ported from Automerge's own tests, with [their sources](docs/upstream-candidates.md).
+Each [scenario](scenarios) is a JSON file with steps and expected results, and says where each expectation comes from. A small adapter for each implementation carries out the steps through its public API, over [JSON Lines](docs/protocol.md). The 147 scenarios include cases ported from Automerge's own tests, with [their sources](docs/upstream-candidates.md).
 
 A new implementation can use the evals from its first day, starting with [14 small files](docs/binary-ladder.md) that each add one feature. They don't replace Automerge's own tests, and they don't measure speed.
 
