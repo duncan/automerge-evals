@@ -1,3 +1,4 @@
+import { CONFLICT_PROFILES, generateConflicts } from "./conflicts.js"
 import { CURSOR_PROFILES, generateCursors } from "./cursors.js"
 import { generateSync, SYNC_PROFILES } from "./sync.js"
 
@@ -116,23 +117,29 @@ const CAPABILITIES = {
   // automerge/automerge#1840, so run it only for implementations without that bug.
   graphemes: [...RICH, "marks", "spans"],
 }
-// Models in cursors.js and sync.js predict every result of these. Their replicas share no scalar keys.
-export const MODELLED = [...CURSOR_PROFILES, ...SYNC_PROFILES]
+// The models in these files predict every result. They decide which keys replicas share.
+const MODELS = [
+  ["cursors", CURSOR_PROFILES, generateCursors],
+  ["sync", SYNC_PROFILES, generateSync],
+  ["conflicts", CONFLICT_PROFILES, generateConflicts],
+]
+export const MODELLED = MODELS.flatMap(([, profiles]) => profiles)
 export const PROFILES = [...Object.keys(CAPABILITIES), ...MODELLED]
 
 export function generate(seed, { disjoint = false, profile = "rich" } = {}) {
   if (!PROFILES.includes(profile)) throw Error("unknown profile " + profile)
   const pick = rng(seed)
   if (MODELLED.includes(profile)) {
-    if (disjoint) throw Error(profile + " shares no scalar keys to keep apart")
+    if (disjoint) throw Error(profile + " decides itself which keys replicas share")
+    const [file, , model] = MODELS.find(([, profiles]) => profiles.includes(profile))
     return {
       format: 1,
       id: profile + "-" + seed,
       seed,
       description: "Generated " + profile + " schedule (seed " + seed + ")",
-      source: "generators/" + (SYNC_PROFILES.includes(profile) ? "sync" : "cursors") + ".js v1 (" + profile + ")",
+      source: "generators/" + file + ".js v1 (" + profile + ")",
       basis: "invariant",
-      ...(SYNC_PROFILES.includes(profile) ? generateSync(pick) : generateCursors(pick, profile)),
+      ...model(pick, profile),
     }
   }
   const capabilities = [...CAPABILITIES[profile], ...(disjoint ? [] : ["conflicts"])]

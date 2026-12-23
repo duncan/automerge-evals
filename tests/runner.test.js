@@ -16,6 +16,7 @@ import {
   Difference,
 } from "../runner/evaluate.js"
 import { read, root, validate, compact, validateScenario } from "../runner/schema.js"
+import { Candidates, valueOf } from "../generators/conflicts.js"
 import { CURSOR_PROFILES, Sequence } from "../generators/cursors.js"
 import { generate, MODELLED, PROFILES } from "../generators/random.js"
 import { shrinkScenario } from "../runner/shrink.js"
@@ -209,7 +210,9 @@ test("nearby seeds vary the first replica's schedule", () => {
       // The cursor profiles make one cursor per round and spread the rounds over all replicas.
       // The sync profile varies the edits before its first connection.
       if (profile === "sync") steps.splice(steps.findIndex((s) => s.op === "connect"))
-      const edits = steps.filter((s) => (rounds && profile !== "sync" ? s.op === "cursor" : s.op === "edit" && s.doc === "a"))
+      // The conflicts profile saves once per round, and twice at the end.
+      const counted = { sync: "edit", conflicts: "save" }[profile] ?? (rounds ? "cursor" : "edit")
+      const edits = steps.filter((s) => s.op === counted && (counted !== "edit" || s.doc === "a"))
       lengths.set(edits.length, (lengths.get(edits.length) ?? 0) + 1)
     }
     // Each of the four lengths should appear about 25 times in 100 seeds.
@@ -614,6 +617,62 @@ test("the sync profile drops messages, reuses states and predicts the outcome", 
   }
   assert.ok(lost >= 30, "only " + lost + " messages lost right after an edit")
   assert.deepEqual([...seen].sort(), ["delivered", "fresh state", "lost", "older copy", "saved state"])
+})
+
+test("the conflict model counts increments and replaces plain values", () => {
+  const base = new Candidates()
+  base.set("k", { counter: "1" }, 1, "aa")
+  const [left, right] = [base.clone(), base.clone()]
+  left.set("k", { str: "x" }, 2, "aa")
+  right.increment("k", 5, 2, "bb")
+  assert.deepEqual(right.at("k").map(valueOf), [{ counter: "6" }])
+  // The increment applies only to the counter that was replaced.
+  right.merge(left)
+  assert.deepEqual(right.at("k").map(valueOf), [{ str: "x" }])
+
+  const other = base.clone()
+  other.set("k", { counter: "3" }, 2, "cc")
+  right.merge(other)
+  assert.deepEqual(right.at("k").map((op) => op.id), ["2@aa", "2@cc"])
+  right.increment("k", -1, 3, "bb")
+  assert.deepEqual(right.at("k").map(valueOf), [{ counter: "2" }])
+  // A value set at the same time as a deletion stays.
+  other.remove("k")
+  right.set("k", { bool: true }, 4, "bb")
+  right.merge(other)
+  assert.deepEqual(right.at("k").map(valueOf), [{ bool: true }])
+  // Nothing changed the original.
+  assert.deepEqual(base.at("k").map(valueOf), [{ counter: "1" }])
+})
+
+test("the conflicts profile builds on conflicts in maps and lists", () => {
+  const seen = new Set()
+  let wide = 0
+  for (let seed = 0; seed < 30; seed++) {
+    const s = validateScenario(generate(seed, { profile: "conflicts" }))
+    assert.ok(s.requires.includes("conflicts@1") && s.requires.includes("counter@1"))
+    let conflicts = {}
+    for (const { op, do: mutations = [], expect, at } of s.steps) {
+      if (at) seen.add("past")
+      if (expect) {
+        conflicts = expect.conflicts
+        for (const [pointer, found] of Object.entries(conflicts)) {
+          seen.add(pointer.startsWith("/l/") ? "list conflict" : "map conflict")
+          const tags = new Set(Object.values(found).map((v) => Object.keys(v)[0]))
+          if (tags.has("counter") && tags.size > 1 && Object.keys(found).length > 2) wide++
+        }
+      }
+      // An edit right after a check meets the conflicts that the check saw.
+      if (op !== "edit") continue
+      for (const [action, path] of mutations) if (conflicts["/" + path.join("/")]) seen.add(action + " on conflict")
+      conflicts = {}
+    }
+  }
+  assert.ok(wide >= 30, "only " + wide + " conflicts between several counters and plain values")
+  assert.deepEqual(
+    [...seen].sort(),
+    ["del on conflict", "inc on conflict", "insert on conflict", "list conflict", "map conflict", "past", "put on conflict"],
+  )
 })
 
 test("sync steps follow the order that the protocol assumes", () => {
