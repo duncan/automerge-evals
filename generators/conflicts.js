@@ -1,12 +1,13 @@
 // Random conflicts between plain values and counters, whose results this file predicts by itself.
 // Several replicas set the same map key or list item at once. Later edits then build on the conflict.
 
-import { Sequence } from "./cursors.js"
+import { CHOICE, Sequence } from "./cursors.js"
 
 export const CONFLICT_PROFILES = ["conflicts"]
 
 // Every value that was set and not yet replaced is a candidate. The latest operation wins.
 // An increment applies to every counter that its writer saw, and replaces the plain values.
+// Which candidate wins, and what an increment does to several, are Automerge's choices.
 export class Candidates {
   constructor(ops = new Map()) {
     this.ops = ops
@@ -20,6 +21,7 @@ export class Candidates {
       if (!mine) this.ops.set(id, op)
       else {
         mine.replaced ||= op.replaced
+        mine.shared ||= op.shared
         for (const [inc, by] of op.added) mine.added.set(inc, by)
       }
     }
@@ -35,11 +37,17 @@ export class Candidates {
     const id = counter + "@" + actor
     this.ops.set(id, { id, slot, counter, actor, value, replaced: false, added: new Map() })
   }
+  isChoice(slot) {
+    const found = this.at(slot)
+    return found.length > 1 || found.some((op) => op.shared)
+  }
   remove(slot) {
     for (const op of this.at(slot)) op.replaced = true
   }
   increment(slot, by, counter, actor) {
-    for (const op of this.at(slot)) {
+    const found = this.at(slot)
+    for (const op of found) {
+      op.shared ||= found.length > 1
       if (op.value.counter) op.added.set(counter + "@" + actor, by)
       else op.replaced = true
     }
@@ -63,7 +71,11 @@ export function generateConflicts(pick) {
   // The items that have a value, in order. An item that was deleted and set at the same time stays.
   const items = (r) => r.order.all().filter((e) => r.values.at(e.id).length)
   const has = (r, slot) => r.values.at(slot).length > 0
-  const pathTo = (r, slot) => (KEYS.includes(slot) ? [slot] : ["l", items(r).findIndex((e) => e.id === slot)])
+  function pathTo(r, slot) {
+    if (KEYS.includes(slot)) return [slot]
+    r.order.reach(items(r))
+    return ["l", items(r).findIndex((e) => e.id === slot)]
+  }
 
   // Counting rounds mix counters that can be incremented together with a few plain values.
   function randomValue(counting) {
@@ -91,9 +103,7 @@ export function generateConflicts(pick) {
   }
   function insert(r, index, value) {
     const id = r.max + 1 + "@" + r.actor
-    // The new item follows the visible one before it.
-    const after = index ? items(r)[index - 1].id : null
-    r.order.elements.set(id, { id, counter: r.max + 1, actor: r.actor, after, value: null, deleted: false })
+    r.order.add(index, items(r), { value: null, counter: r.max + 1, actor: r.actor })
     return write(r, "insert", ["l", index], id, value)
   }
   function remove(r, slot) {
@@ -151,8 +161,11 @@ export function generateConflicts(pick) {
   }
   function check(r) {
     const as = name("check")
-    add("check", r.doc, { as, expect: expected(r) })
+    const slots = [...KEYS, ...items(r).map((e) => e.id)]
+    const choice = slots.some((slot) => r.values.isChoice(slot)) || r.order.isChoice(items(r))
+    add("check", r.doc, { as, expect: expected(r), ...(choice && CHOICE) })
     checkpoints.push({ as, docs: new Set([r.doc]) })
+    return as
   }
   function checkPast(r) {
     const known = checkpoints.filter((c) => c.docs.has(r.doc))
@@ -172,14 +185,16 @@ export function generateConflicts(pick) {
     follow(from.doc, r.doc)
   }
   // A reopened document must agree with the open one. It may also take its place.
-  function reopen(r) {
+  function reopen(r, before) {
     const data = name("saved")
     const doc = name("opened")
     const actor = (0xd000 + names).toString(16)
     add("save", r.doc, { as: data })
     add("load", doc, { actor, data })
     follow(r.doc, doc)
-    check({ ...r, doc })
+    const as = name("check")
+    add("check", doc, { as, same: before })
+    checkpoints.push({ as, docs: new Set([doc]) })
     if (pick([true, false, false])) Object.assign(r, { doc, actor })
   }
 
@@ -209,11 +224,12 @@ export function generateConflicts(pick) {
     for (const other of replicas) if (other !== r && pick([true, true, true, false])) merge(r, other)
     check(r)
     if (counting && canIncrement(r, slot)) edit(r, increment(r, slot))
+    let last
     for (let n = pick([1, 2, 3]); n > 0; n--) {
       edit(r, randomEdit(r, slot))
-      check(r)
+      last = check(r)
     }
-    reopen(r)
+    reopen(r, last)
     checkPast(r)
     if (pick([true, false])) merge(pick(replicas.filter((x) => x !== r)), r)
   }
@@ -221,8 +237,7 @@ export function generateConflicts(pick) {
   const [a, b, c] = replicas
   for (const [r, from] of [[a, b], [a, c], [c, b], [c, a]]) merge(r, from)
   for (const r of [a, c]) {
-    check(r)
-    reopen(r)
+    reopen(r, check(r))
   }
   return { category: "conflicts", steps }
 }

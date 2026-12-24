@@ -1,16 +1,25 @@
 // Random edits to a text, and optionally a list, whose results this file predicts by itself.
 // Every expected text, cursor position and element ID comes from the model below, not from Automerge.
 
+// A prediction that another implementation could contradict and still converge.
+export const CHOICE = { basis: "reference", source: "automerge 0.13.0" }
+const NEXT = {
+  basis: "specified",
+  source: "MoveCursor::After, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/cursor.rs#L65",
+}
+
 // The documented order of a sequence. Each element follows the one it was inserted after. Of several
 // inserted after the same one, the latest comes first. Deleted elements keep their place.
 export class Sequence {
-  constructor(elements = new Map()) {
+  constructor(elements = new Map(), builtOnChoice = false) {
     this.elements = elements
+    this.builtOnChoice = builtOnChoice
   }
   clone() {
-    return new Sequence(new Map([...this.elements].map(([id, e]) => [id, { ...e }])))
+    return new Sequence(new Map([...this.elements].map(([id, e]) => [id, { ...e }])), this.builtOnChoice)
   }
   merge(other) {
+    this.builtOnChoice ||= other.builtOnChoice
     for (const [id, e] of other.elements) {
       const mine = this.elements.get(id)
       if (mine) mine.deleted ||= e.deleted
@@ -38,12 +47,41 @@ export class Sequence {
     return this.all().filter((e) => !e.deleted)
   }
   insert(index, value, counter, actor) {
+    this.add(index, this.visible(), { value, counter, actor })
+  }
+  // The new element follows the visible one before it. It remembers what its writer had and saw.
+  add(index, visible, { value, counter, actor }) {
+    this.reach(visible)
     const id = counter + "@" + actor
-    const after = index ? this.visible()[index - 1].id : null
-    this.elements.set(id, { id, counter, actor, after, value, deleted: false })
+    const after = index ? visible[index - 1].id : null
+    const [had, saw] = [this.elements.keys(), visible.map((e) => e.id)].map((ids) => new Set(ids))
+    this.elements.set(id, { id, counter, actor, after, value, deleted: false, had, saw })
+  }
+  // An edit names its place by index. If the order was a choice, so is what the edit did.
+  reach(visible) {
+    this.builtOnChoice ||= this.isChoice(visible)
+  }
+  // Whether the order of these elements is Automerge's choice. It is when two were inserted at the
+  // same time, with nothing between them that both writers saw.
+  isChoice(shown) {
+    if (this.builtOnChoice) return true
+    const all = this.all()
+    const ids = new Set(shown.map((e) => e.id))
+    const together = (x, y) => !x.had.has(y.id) && !y.had.has(x.id)
+    return all.some((x, i) => {
+      if (!ids.has(x.id)) return false
+      const fixed = []
+      for (const y of all.slice(i + 1)) {
+        if (ids.has(y.id) && together(x, y) && !fixed.some((id) => y.saw.has(id))) return true
+        if (x.saw.has(y.id)) fixed.push(y.id)
+      }
+      return false
+    })
   }
   delete(index) {
-    this.elements.get(this.visible()[index].id).deleted = true
+    const visible = this.visible()
+    this.reach(visible)
+    this.elements.get(visible[index].id).deleted = true
   }
   // Where a cursor on this element resolves: to it, or else to the next one that is not deleted.
   position(id) {
@@ -140,7 +178,8 @@ export function generateCursors(pick, profile) {
     if (elements) state.items = { list: r.list.visible().map((e) => ({ str: e.value })) }
     const expect = { state }
     if (blocks) expect.spans = r.text.visible().length ? { "/line": spans(r.text) } : {}
-    add("check", doc, { as, expect })
+    const choice = [r.text, r.list].some((seq) => seq.isChoice(seq.visible()))
+    add("check", doc, { as, expect, ...(choice && CHOICE) })
     checkpoints.push({ as, state: snapshot(r), docs: new Set([doc]) })
   }
   const known = (doc) => checkpoints.filter((c) => c.docs.has(doc))
@@ -176,24 +215,30 @@ export function generateCursors(pick, profile) {
       // Core stops at the next element, but documents that it must be one the cursor was made with.
       const all = seq.all()
       const next = all.slice(all.findIndex((e) => e.id === id)).find((e) => !e.deleted)
-      if (next && !seen.has(next.id)) Object.assign(fields, { basis: "reference", source: "automerge 0.13.0" })
+      Object.assign(fields, next && !seen.has(next.id) ? CHOICE : NEXT)
     }
+    if (id && seq.isChoice([...seq.visible(), seq.elements.get(id)])) Object.assign(fields, CHOICE)
     add("position", doc, fields)
   }
   function listElements(doc) {
     const { state, at } = view(doc)
     const path = pick(paths)
-    const ids = sequence(state, path).visible().map((e) => e.id)
+    const seq = sequence(state, path)
+    const ids = seq.visible().map((e) => e.id)
     const as = name("elements")
-    add("elements", doc, { path, ...at, as, expect: ids })
+    add("elements", doc, { path, ...at, as, expect: ids, ...(seq.isChoice(seq.visible()) && CHOICE) })
     if (ids.length) {
       const index = upTo(ids.length - 1)
       lookups.push({ element: [as, index], id: ids[index], path })
     }
   }
   function lookUp(doc, { element, id, path }, { state, at }) {
-    const index = sequence(state, path).visible().findIndex((e) => e.id === id)
-    add("position", doc, { path, element, ...at, as: name("position"), expect: index < 0 ? null : index })
+    const visible = sequence(state, path).visible()
+    const index = visible.findIndex((e) => e.id === id)
+    const choice = index >= 0 && sequence(state, path).isChoice(visible)
+    add("position", doc, {
+      path, element, ...at, as: name("position"), expect: index < 0 ? null : index, ...(choice && CHOICE),
+    })
   }
   function merge(doc, from) {
     const [into, other] = [replicas.get(doc), replicas.get(from)]

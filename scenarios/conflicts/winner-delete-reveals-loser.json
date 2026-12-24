@@ -19,7 +19,7 @@
     {"op": "create", "doc": "r1", "actor": "d1"},
     {"op": "apply", "doc": "r1", "data": "aChanges", "indices": [0]},
     {"op": "apply", "doc": "r1", "data": "cChanges", "indices": [0]},
-    {"op": "check", "doc": "r1", "as": "hidden", "expect": {"state": {"x": {"map": {"tag": {"str": "winner"}}}}, "objects": {"/x": "1@bb"}, "conflicts": {"/x": {"1@aa": {"map": {"tag": {"str": "hidden"}, "n": {"counter": "1"}}}, "1@bb": {"map": {"tag": {"str": "winner"}}}}}, "headCount": 2}},
+    {"op": "check", "doc": "r1", "as": "hidden", "basis": "reference", "source": "automerge 0.13.0", "expect": {"state": {"x": {"map": {"tag": {"str": "winner"}}}}, "objects": {"/x": "1@bb"}, "conflicts": {"/x": {"1@aa": {"map": {"tag": {"str": "hidden"}, "n": {"counter": "1"}}}, "1@bb": {"map": {"tag": {"str": "winner"}}}}}, "headCount": 2}},
     {"op": "apply", "doc": "r1", "data": "cChanges", "indices": [1]},
     {"op": "apply", "doc": "r1", "data": "aChanges", "indices": [1]},
     {"op": "check", "doc": "r1", "as": "revealed", "expect": {"state": {"x": {"map": {"tag": {"str": "hidden"}, "extra": {"str": "kept"}, "n": {"counter": "5"}}}}, "objects": {"/x": "1@aa"}, "conflicts": {}, "headCount": 2}},

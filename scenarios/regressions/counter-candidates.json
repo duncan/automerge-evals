@@ -20,7 +20,7 @@
     {"op": "merge", "doc": "a", "from": "b"},
     {"op": "check", "doc": "a", "as": "both", "expect": {"conflicts": {"/n": {"1@aa": {"counter": "1"}, "1@bb": {"counter": "3"}}}}},
     {"op": "edit", "doc": "a", "do": [["inc", ["n"], "5"]]},
-    {"op": "check", "doc": "a", "as": "more", "expect": {"conflicts": {"/n": {"1@aa": {"counter": "6"}, "1@bb": {"counter": "8"}}}}},
+    {"op": "check", "doc": "a", "as": "more", "basis": "reference", "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge-wasm/test/test.mts local inc increments all visible counters in a map", "expect": {"conflicts": {"/n": {"1@aa": {"counter": "6"}, "1@bb": {"counter": "8"}}}}},
     {"op": "save", "doc": "a", "as": "bytes"},
     {"op": "load", "doc": "c", "actor": "cc", "data": "bytes"},
     {"op": "check", "doc": "c", "same": "more", "as": "after"}

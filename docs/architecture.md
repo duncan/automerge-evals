@@ -15,8 +15,9 @@ An in-process binding would tie new implementations to Node. One process per ope
 | specified | Published specification or explicit API/portable contract | Scalar splice deletes exactly the requested span |
 | invariant | Relation independent of a particular writer | Two merge orders over identical changes converge |
 | reference | Observation from a named version or source revision | Which equal-clock concurrent assignment is visible |
+| proposed | What we think is right, though no version does it yet | Recovering a damaged file into an empty document keeps every change before the damage |
 
-A scenario sets a default basis and source. Checks may override them. The generic history consistency checks and preservation of imported identity are invariants. A committed fixture is a reference observation. In particular a regression port can preserve a valuable observation without turning it into a universal requirement. The binary draft does not settle concurrent winner selection.
+A scenario sets a default basis and source. Checks may override them. The generic history consistency checks and preservation of imported identity are invariants. A committed fixture is a reference observation. In particular a regression port can preserve a valuable observation without turning it into a universal requirement. The binary draft does not settle which concurrent value wins, the order of items inserted at the same place at the same time, or what an increment does to several counters. Expectations that depend on these are references. Another implementation can differ from them and still converge.
 
 Every failed expectation reports its basis and source. A check's own basis replaces the scenario's. Three cases do not follow the scenario. An inconsistent history is always an invariant failure. A difference from an oracle is a reference failure that names the oracle. Importing a fixture must match a reference observation, while editing and reloading it afterwards tests invariants. Crashes and timeouts have no basis.
 
