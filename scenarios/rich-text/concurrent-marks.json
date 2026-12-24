@@ -17,7 +17,7 @@
     {"op": "merge", "doc": "a", "from": "c"},
     {"op": "merge", "doc": "c", "from": "b"},
     {"op": "merge", "doc": "c", "from": "a"},
-    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"t": {"text": "The quick fox jumped."}}, "marks": {"/t": [{"name": "bold", "start": 0, "end": 13, "value": {"bool": true}}, {"name": "italic", "start": 10, "end": 20, "value": {"bool": true}}]}, "headCount": 3}},
+    {"op": "check", "doc": "a", "as": "end", "basis": "specified", "source": "ExpandMark, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/marks.rs", "expect": {"state": {"t": {"text": "The quick fox jumped."}}, "marks": {"/t": [{"name": "bold", "start": 0, "end": 13, "value": {"bool": true}}, {"name": "italic", "start": 10, "end": 20, "value": {"bool": true}}]}, "headCount": 3}},
     {"op": "check", "doc": "c", "as": "other", "same": "end"}
   ]
 }

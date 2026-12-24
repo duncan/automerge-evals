@@ -300,7 +300,7 @@
       "required": [],
       "minProperties": 1
     },
-    "basis": {"enum": ["specified", "invariant", "reference"]},
+    "basis": {"enum": ["specified", "invariant", "reference", "proposed"]},
     "step": {
       "oneOf": [
         {

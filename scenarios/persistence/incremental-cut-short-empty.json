@@ -3,7 +3,7 @@
   "id": "incremental-cut-short-empty",
   "description": "Recovering into an empty document keeps every change before the damage, just as recovering into an opened one does.",
   "category": "persistence",
-  "basis": "reference",
+  "basis": "proposed",
   "source": "Ported from the example in https://github.com/automerge/automerge/issues/1590",
   "xfail": {
     "rust": {"path": "recovered/state/k/int", "reason": "Loading into an empty document keeps only the first chunk when a later one is damaged", "issue": "https://github.com/automerge/automerge/issues/1590"},

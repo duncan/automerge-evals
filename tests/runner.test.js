@@ -1973,3 +1973,35 @@ test(
     assert.equal(rCh.result.step, undefined)
   },
 )
+
+test("generated predictions that rest on Automerge's choices are references", () => {
+  const start = new Sequence()
+  start.insert(0, "a", 1, "aa")
+  start.insert(1, "b", 2, "aa")
+  // Two writers insert without seeing each other, then merge.
+  const merged = (i, j) => {
+    const [x, y] = [start.clone(), start.clone()]
+    x.insert(i, "x", 3, "aa")
+    y.insert(j, "y", 3, "bb")
+    x.merge(y)
+    return x
+  }
+  assert.equal(start.isChoice(start.visible()), false)
+  assert.equal(merged(0, 1).isChoice(merged(0, 1).visible()), false, "a stands between them")
+  const same = merged(1, 1)
+  assert.equal(same.isChoice(same.visible()), true)
+  // Which one an index names depends on the order, so deleting one leaves a choice behind.
+  same.delete(1)
+  assert.equal(same.isChoice(same.visible()), true)
+  assert.equal(same.clone().isChoice([]), true)
+  let firm = 0
+  for (let seed = 1; seed <= 50; seed++) {
+    const { steps } = validateScenario(generate(seed, { profile: "conflicts" }))
+    const predicted = steps.filter((s) => s.expect)
+    firm += predicted.filter((s) => !s.basis).length
+    for (const s of predicted) if (Object.keys(s.expect.conflicts).length) assert.equal(s.basis, "reference")
+    // A reopened document must match the open one, whoever chose what it shows.
+    for (const s of steps.filter((s) => s.op === "check" && s.same)) assert.equal(s.basis, undefined)
+  }
+  assert.ok(firm > 50, "some predictions rest on no choice")
+})
