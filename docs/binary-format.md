@@ -73,8 +73,9 @@ Differences:
   * an unknown operation column in a document: rejects (every build)
   * an unknown change column in a document: drops it (every build)
   * an unknown column in a change: rejects (Swift 0.7.2)
-* `operation-has-change` · Automerge shows the operation's value, although no change contains it. Reported in [automerge#1845](https://github.com/automerge/automerge/issues/1845).
+* `operation-has-change` · Automerge applies an orphan operation or deletion even though no change contains it. Reported in [automerge#1845](https://github.com/automerge/automerge/issues/1845).
   * an operation after the last change: accepts (every build)
+  * a deletion after the last change: accepts (every build)
 
 Rules:
 
