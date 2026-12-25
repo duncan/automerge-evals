@@ -5,6 +5,9 @@
   "description": "Text edited at a past version stays deleted if it has been deleted since.",
   "basis": "invariant",
   "source": "Original automerge-evals scenario, v1",
+  "xfail": {
+    "javascript-3.5.0": {"step": 7, "reject": "Cannot call marks()", "reason": "A.marks ignores that a document comes from A.view, and fails if the text no longer exists"}
+  },
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "gone"}], ["put", ["k"], {"int": "1"}]]},

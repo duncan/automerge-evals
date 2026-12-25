@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "cursor-before-its-time",
+  "category": "cursors",
+  "description": "A cursor has no position in a version from before its character was typed.",
+  "basis": "specified",
+  "source": "InvalidCursor, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/error.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "ab"}]]},
+    {"op": "check", "doc": "a", "as": "early", "expect": {"state": {"t": {"text": "ab"}}}},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 1, 0, "X"]]},
+    {"op": "check", "doc": "a", "as": "late", "expect": {"state": {"t": {"text": "aXb"}}}},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 1, "as": "cursor"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "cursor", "at": "late", "as": "then", "expect": 1},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "cursor", "at": "early", "rejects": true}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "id": "update-spans-family",
+  "category": "rich-text",
+  "description": "updateSpans can replace a letter with an emoji of several characters and still change what follows in the right place.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "xbcdy"}]]},
+    {"op": "edit", "doc": "a", "do": [["updateSpans", ["t"], [{"text": "👨‍👩‍👧bcd!"}], {"default": "none"}]]},
+    {"op": "check", "doc": "a", "as": "after", "expect": {"state": {"t": {"text": "👨‍👩‍👧bcd!"}}}}
+  ]
+}

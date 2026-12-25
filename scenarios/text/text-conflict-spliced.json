@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "text-conflict-spliced",
+  "category": "text",
+  "description": "Deleting an element of a text that has two conflicting values removes both, also for others.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "abc"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t", 1], {"str": "X"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["t", 1], {"str": "Y"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "merge", "doc": "b", "from": "a"},
+    {"op": "check", "doc": "b", "as": "conflicted", "expect": {"state": {"t": {"text": "aYc"}}}},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 1, 1, ""]]},
+    {"op": "check", "doc": "a", "as": "deleted", "expect": {"state": {"t": {"text": "ac"}}}},
+    {"op": "merge", "doc": "b", "from": "a"},
+    {"op": "check", "doc": "b", "as": "received", "expect": {"state": {"t": {"text": "ac"}}}}
+  ]
+}

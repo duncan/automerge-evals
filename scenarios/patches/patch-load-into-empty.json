@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "patch-load-into-empty",
+  "category": "patches",
+  "description": "Loading a saved document into an empty one reports patches for everything in it.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["n"], {"counter": "1"}], ["put", ["l"], {"list": []}], ["insert", ["l", 0], {"str": "x"}], ["put", ["t"], {"text": "hi"}]]},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "create", "doc": "b", "actor": "bb"},
+    {"op": "check", "doc": "b", "as": "empty", "expect": {"state": {}}},
+    {"op": "loadIncremental", "doc": "b", "data": "file", "patches": "empty"},
+    {"op": "check", "doc": "b", "as": "filled", "expect": {"state": {"n": {"counter": "1"}, "l": {"list": [{"str": "x"}]}, "t": {"text": "hi"}}}}
+  ]
+}

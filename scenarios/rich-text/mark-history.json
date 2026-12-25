@@ -5,6 +5,9 @@
   "description": "A past version shows the formatting it had, not later formatting.",
   "basis": "invariant",
   "source": "automerge rust/automerge-0.13.0, rust/automerge/tests/block_tests.rs, marks_on_spans_respect_heads",
+  "xfail": {
+    "javascript-3.5.0": {"step": 7, "reject": "read marks at heads", "reason": "A.marks ignores that a document comes from A.view, and reads the current marks"}
+  },
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "hello world"}]]},

@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "queued-same-actor",
+  "category": "history",
+  "description": "An app that lost its second change gets back its first and third. The third waits, and once the app writes a new second change the two histories conflict. The new one is kept, and the saved document still opens.",
+  "basis": "reference",
+  "source": "Automerge::transaction_args, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/automerge.rs",
+  "xfail": {
+    "swift": {"step": 8, "reject": "duplicate seq 3", "reason": "The saved file holds two changes that conflict, so it cannot be opened"},
+    "swift-fork": null
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "apply", "doc": "a", "hex": ["856f4a83fc80d02301220001aa0101000000061503340142025602570370027f016b017f017f366f6e657f00", "856f4a83c1569762014c01f0fba20ae0513f03157ecae9d4c21d09a9180225acad0c10a1789c1d76cd940f01aa030300000008150334014202560257057002710273027f016b017f017f5674687265657f017f007f02"]},
+    {"op": "check", "doc": "a", "as": "waiting", "expect": {"state": {"k": {"str": "one"}}}},
+    {"op": "edit", "doc": "a", "do": [["put", ["j"], {"str": "new"}]]},
+    {"op": "edit", "doc": "a", "do": [["put", ["j"], {"str": "newer"}]]},
+    {"op": "check", "doc": "a", "as": "written", "expect": {"state": {"k": {"str": "one"}, "j": {"str": "newer"}}}},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file"},
+    {"op": "check", "doc": "b", "as": "reopened", "same": "written"}
+  ]
+}

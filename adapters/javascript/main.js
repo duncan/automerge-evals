@@ -1,4 +1,5 @@
 import { createRequire } from "node:module"
+import { isDeepStrictEqual } from "node:util"
 
 // An npm alias in package.json selects another release.
 const name = process.argv[2] ?? "@automerge/automerge"
@@ -285,6 +286,7 @@ function request(r) {
           "patches@1",
           "incremental@1",
           "edit-at@1",
+          "edit-patches@1",
         ],
       }
     case "reset":
@@ -313,7 +315,7 @@ function request(r) {
       const edit = (root) => {
         for (const m of r.do) mutate(root, m)
       }
-      d = r.at ? A.changeAt(d, r.at, { time: 0 }, edit).newDoc : A.change(d, { time: 0 }, edit)
+      d = r.at ? A.changeAt(d, r.at, { time: 0 }, edit).newDoc : A.change(d, { time: 0, ...options }, edit)
       break
     case "merge":
       // merge takes no options of its own, but uses those of the document.
@@ -346,12 +348,24 @@ function request(r) {
       break
     }
     case "inspect":
-      return inspect(r.at ? A.clone(A.view(d, r.at)) : d)
+      return r.at ? inspectAt(d, r.at) : inspect(d)
     default:
       throw Error("unknown operation")
   }
   docs.set(name, d)
   return r.patches ? packPatches(reported) : null
+}
+// A past version can be copied, or read directly from the document as it is now.
+function inspectAt(doc, at) {
+  const view = A.view(doc, at)
+  const copy = inspect(A.clone(view))
+  const direct = inspect(view)
+  for (const part of ["state", "objects", "marks", "spans"])
+    if (!isDeepStrictEqual(direct[part], copy[part])) {
+      const [was, copied] = [direct[part], copy[part]].map((x) => JSON.stringify(x))
+      throw Error("read " + part + " at heads as " + was + ", but a clone has " + copied)
+    }
+  return copy
 }
 // Node's readline also ends lines at U+2028 and U+2029, which JSON allows in a string.
 async function* lines(input) {

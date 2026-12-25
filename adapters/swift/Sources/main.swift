@@ -69,8 +69,8 @@ struct Adapter {
             try doc.applyEncodedChanges(encoded: data)
         case "diff": return try packed(doc.difference(from: heads(r["before"]), to: heads(r["after"])))
         case "inspect":
-            let view = try r["at"].map { try doc.forkAt(heads: heads($0)) } ?? doc
-            var observation = Observation(view)
+            if let at = r["at"] { return try Observation.inspect(doc, at: heads(at)) }
+            var observation = Observation(doc)
             return try observation.inspect()
         case "cursor":
             let at = try r["at"].map(heads)

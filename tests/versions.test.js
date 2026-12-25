@@ -112,15 +112,18 @@ const manifest = {
 const result = (id, adapters, status = "passed", rest = {}) => ({ id, adapters, status, ...rest })
 const suites = (...extra) => [
   [result("a", ["lib"]), result("a", ["lib-1"]), ...extra],
-  [result("b", ["lib", "lib"]), result("b", ["lib", "lib-1"]), result("b", ["lib-1", "lib-1"])],
+  [result("b", ["lib", "lib"]), result("b", ["lib", "lib-1"], "unsupported"), result("b", ["lib-1", "lib"]), result("b", ["lib-1", "lib-1"])],
   [result("c", ["lib"]), result("c", ["lib-1"], "unsupported")],
 ]
 
 test("the results table counts each status apart and links known failures", () => {
   const reason = "returns Set<Value>"
   const table = render(manifest, suites(result("d", ["lib-1"], "expected-failure", { reason, issue })))
-  assert.match(table, /\| lib \| 2 \| 1 passed \| 2 passed \| 1 passed \|/)
-  assert.match(table, /\| lib \| 1 \| 1 passed, 1 known failure \| 2 passed \| 0 passed, 1 unsupported \|/)
+  assert.match(table, /\| lib \| 2 \| 1 passed \| 1 passed \|/)
+  assert.match(table, /\| lib \| 1 \| 1 passed, 1 known failure \| 0 passed, 1 unsupported \|/)
+  // Each exchange counts once, for its writer and its reader.
+  assert.match(table, /\| \*\*lib 2\*\* \| 1 passed \| 0 passed, 1 unsupported \|/)
+  assert.match(table, /\| \*\*lib 1\*\* \| 1 passed \| 1 passed \|/)
   assert.ok(table.includes("* `d` · returns Set&lt;Value> ([automerge/automerge#1839](" + issue + "))"))
 })
 

@@ -37,11 +37,41 @@ extension ObjId {
 
 struct Observation {
     let doc: Document
+    // Read the document as it was at these heads, or as it is now.
+    let at: Set<ChangeHash>?
     private var objects: [String: String] = [:]
     private var conflictValues: [String: [JSON]] = [:]
     private var marks: [String: [JSON]] = [:]
 
-    init(_ doc: Document) { self.doc = doc }
+    init(_ doc: Document, at: Set<ChangeHash>? = nil) {
+        self.doc = doc
+        self.at = at
+    }
+
+    // A past version can be copied, or read directly from the document as it is now.
+    static func inspect(_ doc: Document, at heads: Set<ChangeHash>) throws -> JSON {
+        var copied = Observation(try doc.forkAt(heads: heads))
+        var direct = Observation(doc, at: heads)
+        let copy = try copied.inspect()
+        let read = try direct.inspect()
+        for part in ["state", "objects", "conflictValues", "marks"] {
+            let (a, b) = (read[part] ?? JSON(), copy[part] ?? JSON())
+            guard NSDictionary(dictionary: a as? JSON ?? [:]).isEqual(b) else {
+                throw Invalid("read \(part) at heads as \(a), but forkAt has \(b)")
+            }
+        }
+        return copy
+    }
+
+    private func item(_ obj: ObjId, _ prop: Prop) throws -> Value {
+        guard let at else { return try doc.read(obj, prop) }
+        let found: Value?
+        switch prop {
+        case .Key(let key): found = try doc.getAt(obj: obj, key: key, heads: at)
+        case .Index(let index): found = try doc.getAt(obj: obj, index: index, heads: at)
+        }
+        return try required(found, "Missing value")
+    }
 
     mutating func inspect() throws -> JSON {
         let state = try map(.ROOT, "", visible: true)
@@ -85,14 +115,15 @@ struct Observation {
 
     private mutating func map(_ obj: ObjId, _ path: String, visible: Bool) throws -> JSON {
         var result: JSON = [:]
-        for key in doc.keys(obj: obj) {
+        for key in at.map({ doc.keysAt(obj: obj, heads: $0) }) ?? doc.keys(obj: obj) {
             let name = key.replacingOccurrences(of: "~", with: "~0").replacingOccurrences(of: "/", with: "~1")
             let ptr = path + "/" + name
             guard result[key] == nil else { throw Invalid("Canonically equivalent map keys") }
             if visible {
-                try recordConflicts(doc.getAll(obj: obj, key: key), at: ptr)
+                let all = try at.map { try doc.getAllAt(obj: obj, key: key, heads: $0) } ?? doc.getAll(obj: obj, key: key)
+                try recordConflicts(all, at: ptr)
             }
-            result[key] = try pack(doc.read(obj, .Key(key)), ptr, visible: visible)
+            result[key] = try pack(item(obj, .Key(key)), ptr, visible: visible)
         }
         return result
     }
@@ -105,21 +136,23 @@ struct Observation {
             switch kind {
             case .Text:
                 if visible {
-                    let found = try doc.marks(obj: id).map { mark -> JSON in
+                    let current = try at.map { try doc.marksAt(obj: id, heads: $0) } ?? doc.marks(obj: id)
+                    let found = try current.map { mark -> JSON in
                         ["name": mark.name, "start": mark.start, "end": mark.end, "value": try mark.value.tagged()]
                     }
                     if !found.isEmpty { marks[path] = found }
                 }
-                return ["text": try doc.text(obj: id)]
+                return ["text": try at.map { try doc.textAt(obj: id, heads: $0) } ?? doc.text(obj: id)]
             case .Map: return ["map": try map(id, path, visible: visible)]
             case .List:
                 var list: [JSON] = []
-                for i in 0..<doc.length(obj: id) {
+                for i in 0..<(at.map { doc.lengthAt(obj: id, heads: $0) } ?? doc.length(obj: id)) {
                     let ptr = path + "/" + String(i)
                     if visible {
-                        try recordConflicts(doc.getAll(obj: id, index: i), at: ptr)
+                        let all = try at.map { try doc.getAllAt(obj: id, index: i, heads: $0) } ?? doc.getAll(obj: id, index: i)
+                        try recordConflicts(all, at: ptr)
                     }
-                    list.append(try pack(doc.read(id, .Index(i)), ptr, visible: visible))
+                    list.append(try pack(item(id, .Index(i)), ptr, visible: visible))
                 }
                 return ["list": list]
             }

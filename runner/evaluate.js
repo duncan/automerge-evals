@@ -295,17 +295,11 @@ export async function execute(s, writer, reader, result) {
     switch (op) {
       case "create":
       case "fork":
+        await send(op, { actor, ...(from && { from }) })
+        break
       case "edit":
-        if (step.rejects) {
-          await refused(op, op, { do: step.do, ...then })
-          break
-        }
-        await send(op, {
-          ...(actor && { actor }),
-          ...(from && { from }),
-          ...(step.do && { do: step.do }),
-          ...then,
-        })
+        if (step.rejects) await refused(op, op, { do: step.do, ...then })
+        else await change({ do: step.do, ...then })
         break
       case "merge":
         await change({ from })
@@ -342,6 +336,7 @@ export async function execute(s, writer, reader, result) {
         break
       case "save":
         value = await send(op)
+        if (same) compare(true, value === bindings.get(same), step.as + "/same")
         break
       case "changes":
         value = await send(op, { since: since ? bindings.get(since).heads : [] })
@@ -350,6 +345,10 @@ export async function execute(s, writer, reader, result) {
       case "apply": {
         if (step.rejects) {
           await refused(op, op, { data: step.hex })
+          break
+        }
+        if (step.hex) {
+          await change({ data: step.hex })
           break
         }
         const batch = bindings.get(data)
@@ -372,6 +371,10 @@ export async function execute(s, writer, reader, result) {
         const target = ids ? { element: bindings.get(ids)[index] } : { cursor: bindings.get(step.cursor) }
         if (ids && !target.element)
           throw new Difference(ids, "an element at " + index, bindings.get(ids).length + " elements")
+        if (step.rejects) {
+          await refused(op, op, { path, ...target, ...then })
+          break
+        }
         value = await send(op, { path, ...target, ...then })
         compare(expect, value, step.as)
         break

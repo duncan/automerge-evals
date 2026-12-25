@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "cursor-conflicted-element",
+  "category": "cursors",
+  "description": "A cursor on a text element with conflicting values follows the visible value.",
+  "basis": "reference",
+  "source": "Automerge::get_cursor_for, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/automerge.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "abc"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t", 1], {"str": "X"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["t", 1], {"str": "Y"}]]},
+    {"op": "check", "doc": "b", "as": "only_b", "expect": {"state": {"t": {"text": "aYc"}}}},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "both", "expect": {"state": {"t": {"text": "aYc"}}}},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 1, "as": "cursor"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "cursor", "as": "now", "expect": 1},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "cursor", "at": "only_b", "as": "then", "expect": 1}
+  ]
+}

@@ -217,7 +217,8 @@ export function validateScenario(s) {
     for (const checkpoint of [step.before, step.after]) if (checkpoint) requireName(checkpoint, "check")
     if (step.patches && current.get(doc) !== step.patches)
       throw Error(step.patches + " must be a check of " + doc + " as it is before this step")
-    if (step.patches || op === "diff") need.add("patches@1")
+    if (step.patches && step.at) throw Error("an edit at a checkpoint cannot report patches")
+    if (step.patches || op === "diff") need.add(op === "edit" ? "edit-patches@1" : "patches@1")
     // Reads leave the current check in place.
     if (op === "check" && !step.at) current.set(doc, step.as)
     else if (["merge", "edit", "apply", "receive", "loadIncremental", "sync"].includes(op)) current.delete(doc)

@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "past-counter-decremented",
+  "category": "history",
+  "description": "Counters in a map and a list that went up and then down keep their earlier totals when an old version is read.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["c"], {"counter": "10"}], ["put", ["l"], {"list": []}], ["insert", ["l", 0], {"counter": "10"}]]},
+    {"op": "edit", "doc": "a", "do": [["inc", ["c"], "-3"], ["inc", ["l", 0], "-3"]]},
+    {"op": "check", "doc": "a", "as": "down", "expect": {"state": {"c": {"counter": "7"}, "l": {"list": [{"counter": "7"}]}}}},
+    {"op": "edit", "doc": "a", "do": [["inc", ["c"], "5"], ["inc", ["l", 0], "5"]]},
+    {"op": "check", "doc": "a", "as": "up", "expect": {"state": {"c": {"counter": "12"}, "l": {"list": [{"counter": "12"}]}}}},
+    {"op": "check", "doc": "a", "as": "past", "at": "down", "same": "down"}
+  ]
+}

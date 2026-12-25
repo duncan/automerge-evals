@@ -5,6 +5,11 @@
   "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/historical_seek_parity.rs historical_seeks_match_fork (state projection)",
   "description": "A list insertion moves an edited text object. After reload, each branch still shows the original paths and IDs for its heads.",
   "basis": "invariant",
+  "xfail": {
+    "rust->javascript-3.5.0": {"step": 14, "reject": "Cannot call marks()", "reason": "A.marks ignores that a document comes from A.view, and looks for the text where it is now"},
+    "javascript->javascript-3.5.0": {"step": 14, "reject": "Cannot call marks()", "reason": "A.marks ignores that a document comes from A.view, and looks for the text where it is now"},
+    "swift->javascript-3.5.0": {"step": 14, "reject": "Cannot call marks()", "reason": "A.marks ignores that a document comes from A.view, and looks for the text where it is now"}
+  },
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
     {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"map": {}}], ["put", ["l", 0, "t"], {"text": "a💡b"}]]},

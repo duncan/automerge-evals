@@ -345,6 +345,7 @@
             "doc": {"$ref": "#/definitions/name"},
             "do": {"type": "array", "items": {"$ref": "#/definitions/mutation"}, "minItems": 1},
             "at": {"$ref": "#/definitions/name"},
+            "patches": {"$ref": "#/definitions/name"},
             "rejects": {"const": true}
           },
           "required": ["op", "doc", "do"]
@@ -381,6 +382,7 @@
           "properties": {
             "op": {"const": "save"},
             "doc": {"$ref": "#/definitions/name"},
+            "same": {"$ref": "#/definitions/name"},
             "as": {"$ref": "#/definitions/name"}
           },
           "required": ["op", "doc", "as"]
@@ -418,7 +420,7 @@
             "hex": {"type": "array", "items": {"$ref": "#/definitions/hex"}, "minItems": 1},
             "rejects": {"const": true}
           },
-          "required": ["op", "doc", "hex", "rejects"]
+          "required": ["op", "doc", "hex"]
         },
         {
           "type": "object",
@@ -515,6 +517,19 @@
             "as": {"$ref": "#/definitions/name"}
           },
           "required": ["op", "doc", "path", "cursor", "expect", "as"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "position"},
+            "doc": {"$ref": "#/definitions/name"},
+            "path": {"$ref": "#/definitions/path"},
+            "cursor": {"$ref": "#/definitions/name"},
+            "at": {"$ref": "#/definitions/name"},
+            "rejects": {"const": true}
+          },
+          "required": ["op", "doc", "path", "cursor", "rejects"]
         },
         {
           "type": "object",
@@ -704,7 +719,8 @@
             "op": {"const": "edit"},
             "doc": {"$ref": "#/definitions/name"},
             "do": {"type": "array", "items": {"$ref": "#/definitions/mutation"}, "minItems": 1},
-            "at": {"type": "array", "items": {"$ref": "#/definitions/hash"}}
+            "at": {"type": "array", "items": {"$ref": "#/definitions/hash"}},
+            "patches": {"const": true}
           },
           "required": ["op", "doc", "do"]
         },

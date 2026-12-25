@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "id": "list-counter-replaced",
+  "category": "persistence",
+  "description": "A saved file does not depend on whether its changes were made there or received, even after a list counter is incremented several times and replaced.",
+  "basis": "reference",
+  "source": "Original automerge-evals scenario, v1, checked against automerge/automerge@bc2d09e",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"counter": "0"}], ["insert", ["l", 1], {"str": "next"}]]},
+    {"op": "edit", "doc": "a", "do": [["inc", ["l", 0], "1"]]},
+    {"op": "edit", "doc": "a", "do": [["inc", ["l", 0], "1"]]},
+    {"op": "edit", "doc": "a", "do": [["inc", ["l", 0], "1"]]},
+    {"op": "check", "doc": "a", "as": "counted", "expect": {"state": {"l": {"list": [{"counter": "3"}, {"str": "next"}]}}}},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "changes", "doc": "a", "as": "changes"},
+    {"op": "create", "doc": "b", "actor": "bb"},
+    {"op": "apply", "doc": "b", "data": "changes"},
+    {"op": "save", "doc": "b", "as": "received", "same": "file"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l", 0], {"str": "done"}]]},
+    {"op": "check", "doc": "a", "as": "replaced", "expect": {"state": {"l": {"list": [{"str": "done"}, {"str": "next"}]}}}},
+    {"op": "save", "doc": "a", "as": "file2"},
+    {"op": "changes", "doc": "a", "as": "changes2", "since": "counted"},
+    {"op": "apply", "doc": "b", "data": "changes2"},
+    {"op": "check", "doc": "b", "as": "followed", "same": "replaced"},
+    {"op": "save", "doc": "b", "as": "received2", "same": "file2"}
+  ]
+}
