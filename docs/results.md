@@ -11,6 +11,7 @@ Differences that a scenario expects from a particular build. If one starts to pa
 * `concurrent-list` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 as float64 instead of int (splice_from_hydrate) ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
 * `conflict-values-unicode` · automerge-swift 0.7.2 getAll returns Set&lt;Value> using Swift String canonical Unicode equivalence, collapsing NFC é and NFD e\u0301 into one set element
 * `counter-candidates` · @automerge/automerge 3.5.0 and 3.6.0: returns visible counter 6 before reload and 8 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
+* `counter-max-safe-integer` · A counter incremented to Number.MAX_SAFE_INTEGER becomes a BigInt in JS, so merging another increment throws. ([automerge/automerge#1852](https://github.com/automerge/automerge/issues/1852))
 * `cursor-before-trailing-deleted` · Fixed in core 0.13.0. Earlier, a cursor on a deleted last character could not be resolved at past heads.
 * `cursor-before-typed-earlier` · The cursor goes to the character its own was typed after, not the one before it in the text. ([automerge/automerge#1843](https://github.com/automerge/automerge/issues/1843))
 * `cursor-history-shortened` · Compares the position with the current length, so a position past it makes a cursor at the end.
