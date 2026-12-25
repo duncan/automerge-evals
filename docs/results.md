@@ -4,7 +4,7 @@ Why each known failure happens, and behavior that the pass counts do not show. F
 
 ## Known failures
 
-Differences that a scenario expects from a particular build. If one starts to pass, the run fails until its entry is removed. On macOS, `npm run results` rewrites this list and the README table, and CI checks that both are current.
+Differences that a scenario expects from a particular build. If one starts to pass, the run fails until its entry is removed. On macOS, `npm run results` rewrites this list and the README tables, and CI checks that both are current.
 
 <!-- results:start -->
 * `concurrent-list` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 as float64 instead of int (splice_from_hydrate) ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
@@ -15,6 +15,7 @@ Differences that a scenario expects from a particular build. If one starts to pa
 * `cursor-history-shortened` · Compares the position with the current length, so a position past it makes a cursor at the end.
 * `cursor-trailing-deleted` · Fixed in core 0.13.0. Earlier, a cursor on a deleted last character could not be resolved at past heads.
 * `deleted-anchor` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 as float64 instead of int (splice_from_hydrate) ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
+* `edit-at-deleted-object` · A.marks ignores that a document comes from A.view, and fails if the text no longer exists
 * `edit-at-rejected` · A failed changeAt leaves the document reporting the past version's heads, so the next edit starts from there. ([automerge/automerge#1850](https://github.com/automerge/automerge/issues/1850))
 * `edit-at-spans-appended` · updateSpans at a past version compares with the current text, so its positions are past the end of the earlier text. ([automerge/automerge#1802](https://github.com/automerge/automerge/issues/1802))
 * `edit-at-spans-block` · updateSpans at a past version compares with the current text, so it looks for the block where it is now. ([automerge/automerge#1802](https://github.com/automerge/automerge/issues/1802))
@@ -30,8 +31,10 @@ Differences that a scenario expects from a particular build. If one starts to pa
 * `mark-concurrent-end` · A mark can cover text typed beside it at the same time, whatever its expand setting ([automerge/automerge#1649](https://github.com/automerge/automerge/issues/1649))
 * `mark-concurrent-start` · A mark can cover text typed beside it at the same time, whatever its expand setting ([automerge/automerge#1649](https://github.com/automerge/automerge/issues/1649))
 * `mark-deleted-typing` · Text typed where a bold, linked character was deleted becomes bold ([automerge/automerge#1650](https://github.com/automerge/automerge/issues/1650))
+* `mark-history` · A.marks ignores that a document comes from A.view, and reads the current marks
 * `mixed-increment` · @automerge/automerge 3.5.0 and 3.6.0: returns visible counter 5 before reload and 15 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
 * `past-after-merge` · Reading a loaded document at a past version panics after some merges ([automerge/automerge#1327](https://github.com/automerge/automerge/issues/1327))
+* `past-conflict-whole` · A clone of an old version leaves out the conflicts in nested maps and lists that a later edit resolved
 * `patch-list-last-counter` · Merging an increment of the last list item with an insert after it panics
 * `patch-list-last-counter` · A merge that increments the last list item and adds another gives the new item the counter's index
 * `patch-list-winner` · A diff gives a losing value of a list item when its writer had set the item twice ([automerge/automerge#1848](https://github.com/automerge/automerge/issues/1848))
@@ -40,7 +43,9 @@ Differences that a scenario expects from a particular build. If one starts to pa
 * `patch-surviving-text` · The document shows the deleted value, because it is updated from the patches ([automerge/automerge#1745](https://github.com/automerge/automerge/issues/1745))
 * `patch-surviving-value` · A merge reports a conflict, but not the value that survives the deletion ([automerge/automerge#1745](https://github.com/automerge/automerge/issues/1745))
 * `patch-surviving-value` · The document shows the deleted value, because it is updated from the patches ([automerge/automerge#1745](https://github.com/automerge/automerge/issues/1745))
+* `queued-same-actor` · The saved file holds two changes that conflict, so it cannot be opened
 * `reject-inverted-mark` · The file loads, because nothing checks the order of marks
+* `shifted-history` · A.marks ignores that a document comes from A.view, and looks for the text where it is now
 * `sync-unknown-need` · A request for an unknown change stops every reply
 * `sync-waiting-change` · Automerge 0.7.2 asks for the missing dependency of every waiting change, and leaves out the summary of what it has until they arrive. Without the summary, the peer cannot tell what to send.
 * `text-slash-key` · splice joins the path with slashes, so it edits the text at a, b ([automerge/automerge#1740](https://github.com/automerge/automerge/issues/1740))

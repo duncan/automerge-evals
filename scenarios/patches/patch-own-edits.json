@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "patch-own-edits",
+  "category": "patches",
+  "description": "The patches of an edit describe every deletion in the order in which it was made.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"str": "i0"}], ["insert", ["l", 1], {"str": "i1"}], ["insert", ["l", 2], {"str": "i2"}], ["insert", ["l", 3], {"str": "i3"}], ["insert", ["l", 4], {"str": "i4"}], ["insert", ["l", 5], {"str": "i5"}], ["put", ["t"], {"text": "abcdef"}]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"l": {"list": [{"str": "i0"}, {"str": "i1"}, {"str": "i2"}, {"str": "i3"}, {"str": "i4"}, {"str": "i5"}]}, "t": {"text": "abcdef"}}}},
+    {"op": "edit", "doc": "a", "do": [["del", ["l", 3]], ["del", ["l", 2]], ["del", ["l", 1]], ["splice", ["t"], 4, 1, ""], ["splice", ["t"], 3, 1, ""], ["splice", ["t"], 1, 1, "X"]], "patches": "before"},
+    {"op": "check", "doc": "a", "as": "after", "expect": {"state": {"l": {"list": [{"str": "i0"}, {"str": "i4"}, {"str": "i5"}]}, "t": {"text": "aXcf"}}}}
+  ]
+}

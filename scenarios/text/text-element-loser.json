@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "text-element-loser",
+  "category": "text",
+  "description": "When the winning value of a text element is removed, the value that returns takes up all of its characters.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "abcdef"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "fork", "doc": "c", "actor": "cc", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t", 1], {"str": "long"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["t", 1], {"str": "Z"}]]},
+    {"op": "merge", "doc": "c", "from": "b"},
+    {"op": "edit", "doc": "c", "do": [["splice", ["t"], 1, 1, ""]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "conflicted", "expect": {"state": {"t": {"text": "aZcdef"}}}},
+    {"op": "merge", "doc": "a", "from": "c"},
+    {"op": "check", "doc": "a", "as": "returned", "expect": {"state": {"t": {"text": "alongcdef"}}}},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 5, 0, "-"]]},
+    {"op": "check", "doc": "a", "as": "typed", "expect": {"state": {"t": {"text": "along-cdef"}}}}
+  ]
+}

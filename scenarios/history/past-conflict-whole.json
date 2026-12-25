@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "past-conflict-whole",
+  "category": "history",
+  "description": "The winner of an old conflict stays the winner when that version is read after the conflict is resolved.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "xfail": {
+    "javascript-3.5.0": {"path": "past/conflicts/~1l~10", "actual": {}, "reason": "A clone of an old version leaves out the conflicts in nested maps and lists that a later edit resolved"}
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["m"], {"map": {}}], ["put", ["l"], {"list": []}], ["insert", ["l", 0], {"str": "base"}]]},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["put", ["m", "k"], {"str": "one"}], ["put", ["l", 0], {"str": "one"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["m", "k"], {"str": "two"}], ["put", ["l", 0], {"str": "two"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "conflicted", "expect": {"state": {"m": {"map": {"k": {"str": "two"}}}, "l": {"list": [{"str": "two"}]}}}},
+    {"op": "edit", "doc": "a", "do": [["put", ["m", "k"], {"str": "three"}], ["put", ["l", 0], {"str": "three"}]]},
+    {"op": "check", "doc": "a", "as": "past", "at": "conflicted", "same": "conflicted"}
+  ]
+}

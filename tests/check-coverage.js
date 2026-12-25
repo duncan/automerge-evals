@@ -19,6 +19,7 @@ const expectedMissingCapabilities = {
     "cursor-exchange@1",
     "elements@1",
     "edit-at@1",
+    "edit-patches@1",
   ]),
 }
 

@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "text-element-spliced",
+  "category": "text",
+  "description": "Deleting characters in a text deletes an element that holds several of them once, and only if the deletion reaches its start.",
+  "basis": "reference",
+  "source": "TransactionInner::splice, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/transaction/inner.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "a"}], ["insert", ["t", 1], {"str": "xyz"}], ["splice", ["t"], 4, 0, "bcdef"]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"t": {"text": "axyzbcdef"}}}},
+    {"op": "fork", "doc": "b", "actor": "bb", "from": "a"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 1, 3, ""]]},
+    {"op": "check", "doc": "a", "as": "whole", "expect": {"state": {"t": {"text": "abcdef"}}}},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 2, 1, ""]]},
+    {"op": "check", "doc": "b", "as": "inside", "expect": {"state": {"t": {"text": "axyzcdef"}}}}
+  ]
+}

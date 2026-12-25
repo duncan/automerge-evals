@@ -370,6 +370,42 @@ test("elements inside a text need their own capability, and a literal sync messa
   assert.throws(() => needs([...peers, receive]), /not connected/)
 })
 
+test("saves can be compared, and an edit's patches need their own capability", () => {
+  const { requires, xfail, ...base } = example()
+  const create = { op: "create", doc: "a", actor: "aa" }
+  const check = (as) => ({ op: "check", doc: "a", as, expect: { state: {} } })
+  const edit = (more) => ({ op: "edit", doc: "a", do: [["put", ["k"], { null: null }]], ...more })
+  const needs = (...steps) => validateScenario({ ...base, steps: [create, ...steps, check("end")] }).requires
+  const watched = needs(check("before"), edit({ patches: "before" }))
+  assert.ok(watched.includes("edit-patches@1") && !watched.includes("patches@1"))
+  assert.throws(() => needs(check("before"), edit(), edit({ patches: "before" })), /as it is before this step/)
+  assert.throws(() => needs(check("before"), edit({ patches: "before", at: "before" })), /cannot report patches/)
+  const save = (as, same) => ({ op: "save", doc: "a", as, ...(same && { same }) })
+  needs(save("one"), save("two", "one"))
+  assert.throws(() => needs(save("two", "one")), /missing save one/)
+})
+
+test("a save that differs from the one it names fails", async () => {
+  const empty = { state: {}, objects: {}, conflicts: {}, heads: [], graph: {}, actors: {} }
+  const { requires, xfail, ...base } = example()
+  const save = (as, same) => ({ op: "save", doc: "a", as, ...(same && { same }) })
+  const steps = [{ op: "create", doc: "a", actor: "aa" }, save("one"), save("two", "one"), { op: "check", doc: "a", as: "end", expect: { state: {} } }]
+  for (const [bytes, status] of [['"00"', "passed"], ['"0"+n++', "failed"]]) {
+    const script = `let n=0;require("node:readline").createInterface({input:process.stdin}).on("line",line=>{
+      const {op}=JSON.parse(line)
+      console.log(JSON.stringify({ok:op==="hello"?{version:"test",protocol:2,capabilities:["core@1","binary@1"]}:
+        op==="inspect"?${JSON.stringify(empty)}:op==="save"?${bytes}:null}))})`
+    const a = new Adapter({ version: "test", command: [process.execPath, "--input-type=commonjs", "-e", script] })
+    try {
+      const r = await evaluate(validateScenario({ ...base, steps }), ["a"], new Map([["a", a]]))
+      assert.equal(r.status, status, r.error)
+      if (status === "failed") assert.equal(r.path, "two/same")
+    } finally {
+      a.stop()
+    }
+  }
+})
+
 test("an edit at a checkpoint needs its own capability and reads its paths as they were then", () => {
   const { requires, xfail, ...base } = example()
   const needs = (...steps) => validateScenario({ ...base, steps: [{ op: "create", doc: "a", actor: "aa" }, ...steps, check("end")] }).requires

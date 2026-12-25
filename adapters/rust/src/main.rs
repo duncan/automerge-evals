@@ -222,8 +222,18 @@ fn mutate(d: &mut AutoCommit, m: &J) -> Result<()> {
     }
     Ok(())
 }
+// Calls the first method, or the second one with the heads when there are any.
+macro_rules! read {
+    ($from:ident, $now:ident, $then:ident, $($arg:expr),*) => {
+        match &$from.at {
+            Some(at) => $from.doc.$then($($arg,)* at),
+            None => $from.doc.$now($($arg),*),
+        }
+    };
+}
 struct Observation<'a> {
     doc: &'a AutoCommit,
+    at: Option<Vec<ChangeHash>>,
     objects: J,
     conflicts: J,
     marks: J,
@@ -231,7 +241,7 @@ struct Observation<'a> {
 }
 impl Observation<'_> {
     fn rich_text(&mut self, id: &ObjId, path: &str) -> Result<()> {
-        let marks = self.doc.marks(id)?;
+        let marks = read!(self, marks, marks_at, id)?;
         let marks = marks.iter().map(|m| {
             Ok(json!({"name":m.name(),"start":m.start,"end":m.end,"value":tagged(m.value())?}))
         });
@@ -239,7 +249,7 @@ impl Observation<'_> {
         if !marks.is_empty() {
             self.marks[path] = json!(marks);
         }
-        let spans = self.doc.spans(id)?.map(|s| packed_span(&s));
+        let spans = read!(self, spans, spans_at, id)?.map(|s| packed_span(&s));
         let spans = spans.collect::<Result<Vec<_>>>()?;
         if !spans.is_empty() {
             self.spans[path] = json!(spans);
@@ -253,24 +263,26 @@ impl Observation<'_> {
         if visible && !path.is_empty() {
             self.objects[path] = json!(id.to_string());
         }
-        let doc = self.doc;
         let list = v == Value::Object(ObjType::List);
         if v == Value::Object(ObjType::Text) {
             if visible {
                 self.rich_text(&id, path)?;
             }
-            return Ok(json!({"text":doc.text(id)?}));
+            return Ok(json!({"text":read!(self, text, text_at, id)?}));
         }
         let keys: Vec<Prop> = if list {
-            (0..doc.length(&id)).map(Prop::from).collect()
+            (0..read!(self, length, length_at, &id))
+                .map(Prop::from)
+                .collect()
         } else {
-            doc.keys(&id).map(Prop::from).collect()
+            read!(self, keys, keys_at, &id).map(Prop::from).collect()
         };
         let mut out = if list { json!([]) } else { json!({}) };
         for key in keys {
             let name = key.to_string();
             let ptr = format!("{}/{}", path, name.replace('~', "~0").replace('/', "~1"));
-            let (val, child) = doc.get(&id, key.clone())?.ok_or("missing child")?;
+            let (val, child) =
+                read!(self, get, get_at, &id, key.clone())?.ok_or("missing child")?;
             let item = self.value(val, child, &ptr, visible)?;
             if list {
                 out.as_array_mut().unwrap().push(item)
@@ -278,7 +290,7 @@ impl Observation<'_> {
                 out[&name] = item;
             }
             if visible {
-                let all = doc.get_all(&id, key)?;
+                let all = read!(self, get_all, get_all_at, &id, key)?;
                 if all.len() > 1 {
                     for (val, op) in all {
                         self.conflicts[&ptr][op.to_string()] =
@@ -299,16 +311,11 @@ fn hashes(h: &[ChangeHash]) -> Vec<String> {
     out.sort();
     out
 }
-fn inspect(d: &mut AutoCommit) -> Result<J> {
-    let mut graph = json!({});
-    let mut actors = json!({});
-    for change in d.get_changes(&[]) {
-        graph[change.hash().to_string()] = json!(hashes(change.deps()));
-        actors[change.hash().to_string()] = json!(change.actor_id().to_hex_string());
-    }
-    let tips = hashes(&d.get_heads());
+// Everything that can be read at past heads, or now.
+fn observe(doc: &AutoCommit, at: Option<Vec<ChangeHash>>) -> Result<J> {
     let mut obs = Observation {
-        doc: d,
+        doc,
+        at,
         objects: json!({}),
         conflicts: json!({}),
         marks: json!({}),
@@ -321,10 +328,41 @@ fn inspect(d: &mut AutoCommit) -> Result<J> {
         "conflicts": obs.conflicts,
         "marks": obs.marks,
         "spans": obs.spans,
-        "heads": tips,
-        "graph": graph,
-        "actors": actors
     }))
+}
+fn inspect(d: &mut AutoCommit) -> Result<J> {
+    let mut graph = json!({});
+    let mut actors = json!({});
+    for change in d.get_changes(&[]) {
+        graph[change.hash().to_string()] = json!(hashes(change.deps()));
+        actors[change.hash().to_string()] = json!(change.actor_id().to_hex_string());
+    }
+    let mut out = observe(d, None)?;
+    out["heads"] = json!(hashes(&d.get_heads()));
+    out["graph"] = graph;
+    out["actors"] = actors;
+    Ok(out)
+}
+// A past version can be copied, or read directly from the document as it is now, item by item or whole.
+fn inspect_at(d: &mut AutoCommit, at: Vec<ChangeHash>) -> Result<J> {
+    let copy = inspect(&mut d.fork_at(&at)?)?;
+    // Only 0.13.0 has a type of its own for versions.
+    #[allow(clippy::useless_conversion)]
+    let whole = packed(&d.hydrate(&ROOT, Some(at[..].into()))?)?;
+    if whole["map"] != copy["state"] {
+        let copied = &copy["state"];
+        return Err(format!("hydrated at heads as {whole}, but fork_at has {copied}").into());
+    }
+    let direct = observe(d, Some(at))?;
+    for (part, value) in object(&direct)? {
+        if *value != copy[part] {
+            let copied = &copy[part];
+            return Err(
+                format!("read {part} at heads as {value}, but fork_at has {copied}").into(),
+            );
+        }
+    }
+    Ok(copy)
 }
 
 fn key(p: &Prop) -> J {
@@ -405,18 +443,12 @@ impl<'a> Sequence<'a> {
         Ok(found)
     }
     fn get(&self, p: Prop) -> Result<Option<ObjId>> {
-        let found = match &self.at {
-            Some(at) => self.doc.get_at(&self.obj, p, at)?,
-            None => self.doc.get(&self.obj, p)?,
-        };
+        let found = read!(self, get, get_at, &self.obj, p)?;
         Ok(found.map(|(_, id)| id))
     }
     // Core has no lookup by element ID, so list them all. Each takes one position.
     fn elements(&self) -> Result<Vec<String>> {
-        let length = match &self.at {
-            Some(at) => self.doc.length_at(&self.obj, at),
-            None => self.doc.length(&self.obj),
-        };
+        let length = read!(self, length, length_at, &self.obj);
         let ids =
             (0..length).map(|i| Ok(self.get(i.into())?.ok_or("missing element")?.to_string()));
         ids.collect()
@@ -472,7 +504,7 @@ fn request(docs: &mut HashMap<String, AutoCommit>, sessions: &mut Sessions, r: J
                 "history@1", "conflicts@1", "conflict-values@1", "queue@1", "numeric64@1",
                 "list-text@1", "text-elements@1", "marks@1", "spans@1", "cursors@1", "cursor-before@1",
                 "list-cursors@1", "cursor-exchange@1", "elements@1", "sync@1",
-                "patches@1", "incremental@1", "edit-at@1"
+                "patches@1", "incremental@1", "edit-at@1", "edit-patches@1"
             ]
         }));
     }
@@ -531,7 +563,7 @@ fn request(docs: &mut HashMap<String, AutoCommit>, sessions: &mut Sessions, r: J
                 if r["at"].is_null() {
                     inspect(&mut doc)?
                 } else {
-                    inspect(&mut doc.fork_at(&heads(&r["at"])?)?)?
+                    inspect_at(&mut doc, heads(&r["at"])?)?
                 }
             }
             "cursor" => Sequence::open(&doc, &r)?.cursor(&r)?,

@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "cursor-end-past-marks",
+  "category": "cursors",
+  "description": "The end of a marked text at a past version is where the text ended then, because marks take up no positions.",
+  "basis": "specified",
+  "source": "CursorPosition::End, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/cursor.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "hello"}], ["mark", ["t"], 0, 3, "bold", {"bool": true}, "after"]]},
+    {"op": "check", "doc": "a", "as": "past", "expect": {"state": {"t": {"text": "hello"}}}},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": "end", "as": "end"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 5, 0, " world"]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "end", "at": "past", "as": "then", "expect": 5},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "end", "as": "now", "expect": 11}
+  ]
+}

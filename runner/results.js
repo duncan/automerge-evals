@@ -1,4 +1,4 @@
-// Run every pinned build and write the table in README.md and the known failures in
+// Run every pinned build and write the tables in README.md and the known failures in
 // docs/results.md. With --check, only compare them.
 // With --manifest FILE, run the builds in that manifest and print their table and failures.
 import { execFile } from "node:child_process"
@@ -14,9 +14,10 @@ const link = (url) => "[" + url.replace(/^https:\/\/github\.com\/(.+)\/issues\/(
 
 export function render(manifest, [behavior, interop, fixtures], { failures } = {}) {
   const builds = { ...manifest.adapters, ...manifest.builds }
-  const cell = (results, name) => {
-    const own = results.filter((r) => r.adapters.includes(name))
-    if (!own.length) throw Error("no results for " + name)
+  // Adapters are the build that runs a case, or the one that writes and the one that reads.
+  const cell = (results, ...adapters) => {
+    const own = results.filter((r) => r.adapters.join() === adapters.join())
+    if (!own.length) throw Error("no results for " + adapters.join("->"))
     const n = (status) => own.filter((r) => r.status === status).length
     const parts = [n("passed") + " passed"]
     const failed = n("failed") + n("infrastructure-error")
@@ -28,8 +29,8 @@ export function render(manifest, [behavior, interop, fixtures], { failures } = {
     return parts.join(", ")
   }
   const lines = [
-    "| Implementation | Version | Scenarios | Interop pairs | Fixture imports |",
-    "| --- | --- | --- | --- | --- |",
+    "| Implementation | Version | Scenarios | Fixture imports |",
+    "| --- | --- | --- | --- |",
   ]
   const family = (name) => builds[name].family ?? name
   const names = Object.keys(manifest.adapters).flatMap((f) =>
@@ -40,10 +41,15 @@ export function render(manifest, [behavior, interop, fixtures], { failures } = {
     lines.push(
       "| " +
         [labelOf(manifest, family(name)), builds[name].version]
-          .concat([behavior, interop, fixtures].map((results) => cell(results, name)))
+          .concat([behavior, fixtures].map((results) => cell(results, name)))
           .join(" | ") +
         " |",
     )
+  const title = (name) => labelOf(manifest, family(name)) + " " + builds[name].version
+  const row = (cells) => "| " + cells.join(" | ") + " |"
+  lines.push("", "Interop, with the build that writes in each row and the one that reads in each column:", "")
+  lines.push(row(["", ...names.map(title)]), row(["---", ...names.map(() => "---")]))
+  for (const writer of names) lines.push(row(["**" + title(writer) + "**", ...names.map((reader) => cell(interop, writer, reader))]))
 
   const known = new Map()
   const failed = []

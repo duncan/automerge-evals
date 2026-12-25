@@ -7,18 +7,28 @@ This is an independent project, not currently affiliated with or endorsed by Aut
 ## Results by version
 
 <!-- results:start -->
-| Implementation | Version | Scenarios | Interop pairs | Fixture imports |
-| --- | --- | --- | --- | --- |
-| Rust | 0.13.0 | 154 passed, 13 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
-| Rust | 0.12.0 | 148 passed, 19 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
-| JavaScript | 3.6.0 | 133 passed, 20 known failures, 14 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
-| JavaScript | 3.5.0 | 126 passed, 27 known failures, 14 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
-| Swift | 0.7.2 | 92 passed, 15 known failures, 60 unsupported | 133 passed, 2 known failures, 36 unsupported | 15 passed, 3 unsupported |
+| Implementation | Version | Scenarios | Fixture imports |
+| --- | --- | --- | --- |
+| Rust | 0.13.0 | 167 passed, 13 known failures | 18 passed |
+| Rust | 0.12.0 | 161 passed, 19 known failures | 18 passed |
+| JavaScript | 3.6.0 | 142 passed, 20 known failures, 18 unsupported | 16 passed, 2 unsupported |
+| JavaScript | 3.5.0 | 132 passed, 30 known failures, 18 unsupported | 16 passed, 2 unsupported |
+| Swift | 0.7.2 | 98 passed, 16 known failures, 66 unsupported | 15 passed, 3 unsupported |
+
+Interop, with the build that writes in each row and the one that reads in each column:
+
+|  | Rust 0.13.0 | Rust 0.12.0 | JavaScript 3.6.0 | JavaScript 3.5.0 | Swift 0.7.2 |
+| --- | --- | --- | --- | --- | --- |
+| **Rust 0.13.0** | 19 passed | 19 passed | 19 passed | 18 passed, 1 known failure | 15 passed, 4 unsupported |
+| **Rust 0.12.0** | 19 passed | 19 passed | 19 passed | 18 passed, 1 known failure | 15 passed, 4 unsupported |
+| **JavaScript 3.6.0** | 18 passed, 1 known failure | 18 passed, 1 known failure | 18 passed, 1 known failure | 17 passed, 2 known failures | 14 passed, 1 known failure, 4 unsupported |
+| **JavaScript 3.5.0** | 18 passed, 1 known failure | 18 passed, 1 known failure | 18 passed, 1 known failure | 17 passed, 2 known failures | 14 passed, 1 known failure, 4 unsupported |
+| **Swift 0.7.2** | 15 passed, 4 unsupported | 15 passed, 4 unsupported | 15 passed, 4 unsupported | 14 passed, 1 known failure, 4 unsupported | 15 passed, 4 unsupported |
 <!-- results:end -->
 
 * **Known failures** are differences with a known explanation, including bugs already fixed in newer releases. [The full list](docs/results.md#known-failures) gives the reason for each.
 * **Unsupported** means that the public API lacks something the case needs. It is not a bug, and never counts as a pass. Swift 0.7.2, for example, has no spans and does not give operation IDs for conflicts.
-* **Interop pairs** count every exchange that a build takes part in, so rows overlap.
+* **Interop** runs the same cases for each writer and reader. One implementation makes the changes, files or messages, and the other takes them in.
 
 All three implementations tested use Automerge's Rust core, so similar behavior is expected. Differences can still appear in the code that wraps it, as they do in the current Swift package, which doesn't yet offer everything the core does.
 
