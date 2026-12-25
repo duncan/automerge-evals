@@ -26,6 +26,17 @@ const twoChanges = [...oneChange, { seq: 2, maxOp: 2, deps: [0] }]
 const twoHead = head(second(), [Y])
 const twoDocument = (changes = twoChanges, ops = twoOps, o = {}) => document({ heads: [twoHead], ...o }, changes, ops)
 
+// bb deletes x. Its change names 1@aa as predecessor, while the document records 2@bb as successor.
+const deleteHead = head(
+  { actor: "bb", others: ["aa"], start: 2, deps: [head()] },
+  [{ ...X, action: 3, meta: 0, links: [[1, 1]] }],
+)
+const deletedDocument = document(
+  { actors: ["aa", "bb"], heads: [deleteHead] },
+  [...oneChange, { actor: 1, seq: 1, maxOp: 2, deps: [0] }],
+  [{ ...oneOp[0], links: [[1, 2]] }],
+)
+
 const x = { x: { bool: true } }
 const xy = { ...x, y: { bool: true } }
 const good = (name, bytes, heads, state) => ({ name, bytes, heads, state })
@@ -300,6 +311,7 @@ export const RULES = [
     note: "Automerge applies an orphan operation or deletion even though no change contains it. Reported in [automerge#1845](https://github.com/automerge/automerge/issues/1845).",
     read: [
       goodDocument,
+      good("a deletion by a second actor", deletedDocument, [deleteHead], {}),
       bad("an operation after the last change", document({}, oneChange, twoOps)),
       bad("a deletion after the last change", document({}, oneChange, [{ ...oneOp[0], links: [[0, 2]] }])),
     ],
