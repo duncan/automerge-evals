@@ -9,11 +9,11 @@ This is an independent project, not currently affiliated with or endorsed by Aut
 <!-- results:start -->
 | Implementation | Version | Scenarios | Fixture imports |
 | --- | --- | --- | --- |
-| Rust | 0.13.0 | 167 passed, 13 known failures | 18 passed |
-| Rust | 0.12.0 | 161 passed, 19 known failures | 18 passed |
-| JavaScript | 3.6.0 | 142 passed, 20 known failures, 18 unsupported | 16 passed, 2 unsupported |
-| JavaScript | 3.5.0 | 132 passed, 30 known failures, 18 unsupported | 16 passed, 2 unsupported |
-| Swift | 0.7.2 | 98 passed, 16 known failures, 66 unsupported | 15 passed, 3 unsupported |
+| Rust | 0.13.0 | 167 passed, 14 known failures | 18 passed |
+| Rust | 0.12.0 | 161 passed, 20 known failures | 18 passed |
+| JavaScript | 3.6.0 | 142 passed, 21 known failures, 18 unsupported | 16 passed, 2 unsupported |
+| JavaScript | 3.5.0 | 132 passed, 31 known failures, 18 unsupported | 16 passed, 2 unsupported |
+| Swift | 0.7.2 | 98 passed, 16 known failures, 67 unsupported | 15 passed, 3 unsupported |
 
 Interop, with the build that writes in each row and the one that reads in each column:
 
@@ -42,7 +42,7 @@ I reported these, and they are open upstream. Each links to the case here that s
 | --- | --- | --- | --- |
 | 0 and negative integers inserted in a list become floats | JavaScript | [automerge#1839](https://github.com/automerge/automerge/issues/1839) | [list-integer-types](scenarios/interop/list-integer-types.json) |
 | `updateSpans` leaves part of an emoji behind | Rust, JavaScript | [automerge#1840](https://github.com/automerge/automerge/issues/1840) | [update-spans-graphemes](scenarios/rich-text/update-spans-graphemes.json) |
-| A `before` cursor on a deleted character doesn't go where the docs say. Which rule is intended is an open question | Rust, JavaScript | [automerge#1843](https://github.com/automerge/automerge/issues/1843) | [cursor-before-typed-earlier](scenarios/cursors/cursor-before-typed-earlier.json) |
+| A `before` cursor on a deleted character doesn't go where the docs say. Which rule is intended is an open question | Rust, JavaScript | [automerge#1843](https://github.com/automerge/automerge/issues/1843) | [cursor-before-typed-earlier](scenarios/cursors/cursor-before-typed-earlier.json), [cursor-before-concurrent-sibling](scenarios/cursors/cursor-before-concurrent-sibling.json) |
 | A change with an unknown column makes the saved document unloadable | Rust, JavaScript | [automerge#1844](https://github.com/automerge/automerge/issues/1844) | [`unknown-column`](docs/binary-format.md) |
 | A loaded file can show a value that none of its changes contains | All | [automerge#1845](https://github.com/automerge/automerge/issues/1845) | [`operation-has-change`](docs/binary-format.md) |
 | `updateSpans` at a past version undoes later edits, or throws | Rust, JavaScript | [automerge#1802](https://github.com/automerge/automerge/issues/1802) | [edit-at-spans-deleted](scenarios/rich-text/edit-at-spans-deleted.json), [edit-at-spans-appended](scenarios/rich-text/edit-at-spans-appended.json) |
