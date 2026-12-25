@@ -34,7 +34,9 @@ async function pooled(jobs, limit) {
 // Rust fails graphemes itself (automerge/automerge#1840), so leave that out.
 export function randomRuns(name, seed, count) {
   return PROFILES.filter((p) => p !== "graphemes").flatMap((profile) => {
-    const base = ["generate", "--profile", profile, "--seed", String(seed), "--count", String(count)]
+    // A long schedule takes many times as long as any other.
+    const n = profile === "long" ? Math.ceil(count / 10) : count
+    const base = ["generate", "--profile", profile, "--seed", String(seed), "--count", String(n)]
     const unmodelled = ["core", "seq", "history", "rich", "marks"].includes(profile)
     const oracle = unmodelled ? ["--oracle", REFERENCE] : []
     const pairs =

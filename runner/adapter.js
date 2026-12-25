@@ -1,10 +1,21 @@
 import { spawn } from "node:child_process"
 import { closeSync, fstatSync, mkdtempSync, openSync, readSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { createInterface } from "node:readline"
+import { StringDecoder } from "node:string_decoder"
 import { root, validate } from "./schema.js"
 
 export class Rejection extends Error {}
+// Call back with each line. Node's readline also ends lines at U+2028 and U+2029, which JSON allows in a string.
+export function eachLine(stream, callback) {
+  const decoder = new StringDecoder("utf8")
+  let rest = ""
+  stream.on("data", (data) => {
+    const lines = (rest + decoder.write(data)).split("\n")
+    rest = lines.pop()
+    lines.forEach(callback)
+  })
+}
+
 // The adapter's process died or stopped answering. The signature tells one crash from another.
 export class Crash extends Error {
   constructor(message, signature) {
@@ -82,7 +93,7 @@ export class Adapter {
       diagnostics.close()
       stop(describeCrash(signal || code, this.pending?.op ?? "no request", said))
     })
-    createInterface({ input: child.stdout }).on("line", (line) => {
+    eachLine(child.stdout, (line) => {
       if (this.child !== child || this.dead) return
       const call = this.pending
       if (!call) return stop(Error("unexpected stdout"))

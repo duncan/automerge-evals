@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "id": "past-after-merge",
+  "category": "history",
+  "description": "A document that has merged several people's changes can still be read at a past version.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1, found by the wide generator profile",
+  "xfail": {
+    "swift": {"step": 13, "reject": "MissingOps", "reason": "Reading a loaded document at a past version panics after some merges", "issue": "https://github.com/automerge/automerge/issues/1327"},
+    "swift-fork": null
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["n"], {"counter": "0"}], ["put", ["m"], {"counter": "0"}]]},
+    {"op": "fork", "doc": "b", "from": "a", "actor": "bb"},
+    {"op": "fork", "doc": "c", "from": "a", "actor": "cc"},
+    {"op": "edit", "doc": "b", "do": [["inc", ["n"], "1"]]},
+    {"op": "merge", "doc": "c", "from": "b"},
+    {"op": "edit", "doc": "c", "do": [["inc", ["m"], "1"]]},
+    {"op": "merge", "doc": "b", "from": "c"},
+    {"op": "edit", "doc": "b", "do": [["inc", ["n"], "1"]]},
+    {"op": "check", "doc": "b", "as": "now", "expect": {"state": {"n": {"counter": "2"}, "m": {"counter": "1"}}}},
+    {"op": "save", "doc": "b", "as": "file"},
+    {"op": "load", "doc": "d", "actor": "dd", "data": "file"},
+    {"op": "check", "doc": "b", "as": "past", "at": "now", "same": "now"},
+    {"op": "check", "doc": "d", "as": "past_loaded", "at": "now", "same": "now"}
+  ]
+}

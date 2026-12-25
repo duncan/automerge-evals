@@ -81,7 +81,7 @@ jobs:
         if: ${{ !cancelled() }}
         shell: bash
         env:
-          RANDOM_PROFILES: core seq history rich marks spans graphemes cursors elements blocks conflicts patches
+          RANDOM_PROFILES: core seq history rich marks spans graphemes cursors elements blocks conflicts patches wide
         run: >-
           tests/random.sh "$((GITHUB_RUN_NUMBER * 1000))" 100
           --adapter swift-fork --manifest generated/head/automerge-swift/Evals/.build/versions.json
@@ -91,7 +91,7 @@ jobs:
         if: ${{ !cancelled() }}
         shell: bash
         env:
-          RANDOM_PROFILES: transfer sync incremental
+          RANDOM_PROFILES: transfer sync incremental limits long
         run: |
           {
             status=0

@@ -1,6 +1,8 @@
 import { CONFLICT_PROFILES, generateConflicts } from "./conflicts.js"
 import { CURSOR_PROFILES, generateCursors } from "./cursors.js"
 import { generateIncremental, INCREMENTAL_PROFILES } from "./incremental.js"
+import { generateLimits, LIMIT_PROFILES } from "./limits.js"
+import { generateLong, LONG_PROFILES } from "./long.js"
 import { generatePatches, PATCH_PROFILES } from "./patches.js"
 import { generateSync, SYNC_PROFILES } from "./sync.js"
 
@@ -126,6 +128,8 @@ const MODELS = [
   ["conflicts", CONFLICT_PROFILES, generateConflicts],
   ["patches", PATCH_PROFILES, generatePatches],
   ["incremental", INCREMENTAL_PROFILES, generateIncremental],
+  ["limits", LIMIT_PROFILES, generateLimits],
+  ["long", LONG_PROFILES, generateLong],
 ]
 export const MODELLED = MODELS.flatMap(([, profiles]) => profiles)
 export const PROFILES = [...Object.keys(CAPABILITIES), ...MODELLED]

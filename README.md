@@ -9,11 +9,11 @@ This is an independent project, not currently affiliated with or endorsed by Aut
 <!-- results:start -->
 | Implementation | Version | Scenarios | Interop pairs | Fixture imports |
 | --- | --- | --- | --- | --- |
-| Rust | 0.13.0 | 153 passed, 13 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
-| Rust | 0.12.0 | 147 passed, 19 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
-| JavaScript | 3.6.0 | 132 passed, 20 known failures, 14 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
-| JavaScript | 3.5.0 | 125 passed, 27 known failures, 14 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
-| Swift | 0.7.2 | 92 passed, 14 known failures, 60 unsupported | 133 passed, 2 known failures, 36 unsupported | 15 passed, 3 unsupported |
+| Rust | 0.13.0 | 154 passed, 13 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
+| Rust | 0.12.0 | 148 passed, 19 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
+| JavaScript | 3.6.0 | 133 passed, 20 known failures, 14 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
+| JavaScript | 3.5.0 | 126 passed, 27 known failures, 14 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
+| Swift | 0.7.2 | 92 passed, 15 known failures, 60 unsupported | 133 passed, 2 known failures, 36 unsupported | 15 passed, 3 unsupported |
 <!-- results:end -->
 
 * **Known failures** are differences with a known explanation, including bugs already fixed in newer releases. [The full list](docs/results.md#known-failures) gives the reason for each.
