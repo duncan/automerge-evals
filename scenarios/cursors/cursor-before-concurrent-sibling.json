@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "id": "cursor-before-concurrent-sibling",
+  "category": "cursors",
+  "description": "Two peers concurrently insert 'a' and 'b' after 'x', giving 'xba'. A backward-moving cursor created on 'a' while 'b' is already visible should move to 'b' (index 1) when 'a' is deleted, rather than jumping past 'b' to 'x' (index 0).",
+  "basis": "proposed",
+  "source": "MoveCursor::Before documentation, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/cursor.rs#L65; https://github.com/automerge/automerge/issues/1843#issuecomment-7994757200",
+  "xfail": {
+    "rust": {"path": "deleted", "actual": 0, "reason": "The cursor jumps past the concurrent sibling inserted before it, even though that sibling was visible when the cursor was created.", "issue": "https://github.com/automerge/automerge/issues/1843"},
+    "javascript": {"path": "deleted", "actual": 0, "reason": "The cursor jumps past the concurrent sibling inserted before it, even though that sibling was visible when the cursor was created.", "issue": "https://github.com/automerge/automerge/issues/1843"},
+    "swift-fork": {"path": "deleted", "actual": 0, "reason": "The cursor jumps past the concurrent sibling inserted before it, even though that sibling was visible when the cursor was created.", "issue": "https://github.com/automerge/automerge/issues/1843"}
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "x"}]]},
+    {"op": "fork", "doc": "b", "from": "a", "actor": "bb"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 1, 0, "a"]]},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 1, 0, "b"]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "merged", "expect": {"state": {"t": {"text": "xba"}}}},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 2, "move": "before", "as": "cur"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "cur", "as": "beforeDeletion", "expect": 2},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 2, 1, ""]]},
+    {"op": "check", "doc": "a", "as": "text", "expect": {"state": {"t": {"text": "xb"}}}},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "cur", "as": "deleted", "expect": 1}
+  ]
+}
