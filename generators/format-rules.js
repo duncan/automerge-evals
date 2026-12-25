@@ -297,8 +297,12 @@ export const RULES = [
   {
     id: "operation-has-change", section: "Calculating predecessors", level: "must",
     text: "Reject an operation that belongs to no change.",
-    note: "Automerge shows the operation's value, although no change contains it. Reported in [automerge#1845](https://github.com/automerge/automerge/issues/1845).",
-    read: [goodDocument, bad("an operation after the last change", document({}, oneChange, twoOps))],
+    note: "Automerge applies an orphan operation or deletion even though no change contains it. Reported in [automerge#1845](https://github.com/automerge/automerge/issues/1845).",
+    read: [
+      goodDocument,
+      bad("an operation after the last change", document({}, oneChange, twoOps)),
+      bad("a deletion after the last change", document({}, oneChange, [{ ...oneOp[0], links: [[0, 2]] }])),
+    ],
     write: true,
   },
 ]
