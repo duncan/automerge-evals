@@ -1,9 +1,10 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
+import { EventEmitter } from "node:events"
 import { existsSync, mkdtempSync, writeFileSync, readdirSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { Adapter, describeCrash } from "../runner/adapter.js"
+import { Adapter, describeCrash, eachLine } from "../runner/adapter.js"
 import {
   compare,
   compareWithOracle,
@@ -248,7 +249,7 @@ test("seeds reproduce valid schedules", () => {
 test("nearby seeds vary the first replica's schedule", () => {
   for (const profile of PROFILES) {
     // These have no step that marks a round. Their own tests check that they vary.
-    if (["patches", "incremental"].includes(profile)) continue
+    if (["patches", "incremental", "limits", "wide", "long"].includes(profile)) continue
     const rounds = MODELLED.includes(profile)
     const lengths = new Map()
     for (let seed = 42; seed < 142; seed++) {
@@ -600,6 +601,46 @@ test("tiered generator profiles produce valid capability-gated schedules", () =>
       }
     }
   }
+})
+
+test("limits schedules reach the largest values that their adapters hold", () => {
+  const values = (profile) => {
+    const found = new Set()
+    for (let seed = 0; seed < 60; seed++) {
+      const s = validateScenario(generate(seed, { profile }))
+      assert.equal(s.requires.includes("numeric64@1"), profile === "wide", profile + " " + seed)
+      for (const step of s.steps) JSON.stringify([step.do, step.expect], (tag, v) => (typeof v === "string" && found.add(tag + " " + v), v))
+    }
+    return found
+  }
+  const limits = values("limits")
+  for (const v of ["int 9007199254740990", "int -9007199254740991", "counter 9007199254740990", "counter -9007199254740991", "time -8640000000000000", "str ", "bytes ", "text "])
+    assert.ok(limits.has(v), v)
+  // Automerge for JavaScript reads this one back as a BigInt.
+  assert.ok(!limits.has("int 9007199254740991"))
+  const wide = values("wide")
+  for (const v of ["int 9223372036854775807", "int -9223372036854775808", "uint 18446744073709551615", "counter 9223372036854775807", "f64 8000000000000000", "f64 7ff8000000000000"])
+    assert.ok(wide.has(v), v)
+})
+
+test("long schedules have long texts and lists, and compare old versions", () => {
+  const sizes = Array.from({ length: 10 }, (_, seed) => {
+    const { steps } = validateScenario(generate(seed, { profile: "long" }))
+    assert.ok(steps.some((s) => s.op === "diff"))
+    const states = steps.flatMap((s) => s.expect?.state ?? [])
+    return [Math.max(...states.map((s) => s.line.text.length)), Math.max(...states.map((s) => s.items.list.length))]
+  })
+  assert.ok(sizes.every(([text, list]) => text > 500 && list > 100), JSON.stringify(sizes))
+  assert.ok(new Set(sizes.map(String)).size > 5)
+})
+
+test("a line ends only at a newline, wherever the data is split", () => {
+  const stream = new EventEmitter()
+  const lines = []
+  eachLine(stream, (line) => lines.push(line))
+  const data = Buffer.from('"a\u2028b\u2029🍉"\n"c"\n"rest')
+  for (const byte of data) stream.emit("data", Buffer.from([byte]))
+  assert.deepEqual(lines, ['"a\u2028b\u2029🍉"', '"c"'])
 })
 
 test("the cursor model orders concurrent text and resolves deleted anchors", () => {

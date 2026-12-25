@@ -18,3 +18,8 @@ hex = "0.4"
 # here too, so that a difference between implementations is never only a difference in build settings.
 [profile.dev.package.automerge]
 debug-assertions = false
+# Long schedules take several times as long without this.
+opt-level = 1
+
+[profile.dev.package.hexane]
+opt-level = 1

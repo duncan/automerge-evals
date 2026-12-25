@@ -61,6 +61,9 @@ jobs:
       - run: ./automerge-eval generate --profile conflicts --seed 42 --count 100
       - run: ./automerge-eval generate --profile patches --seed 42 --count 100
       - run: ./automerge-eval generate --profile incremental --seed 42 --count 100
+      - run: ./automerge-eval generate --profile limits --seed 42 --count 20
+      - run: ./automerge-eval generate --profile wide --seed 42 --count 20
+      - run: ./automerge-eval generate --profile long --seed 42 --count 3
       - run: node tests/check-coverage.js behavior.json interop.json reference.json random.json disjoint.json
       # The results check below runs the same cases, on every build.
       - if: runner.os != 'macOS'

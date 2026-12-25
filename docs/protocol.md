@@ -4,7 +4,7 @@ The [JSON Schema](../schemas/scenario.json) uses draft 7. The root validates a s
 
 ## Transport
 
-Read UTF-8 JSON, one object per line on stdin. Write and flush exactly one line on stdout per request. Diagnostics go to stderr. Calls are serial with a 15 second deadline each. Return `{"ok":null}` on mutation, `{"ok":RESULT}` for reads or `{"error":"diagnostic"}` for a rejected request. The runner checks shapes and operation-specific return types. Terminate on EOF.
+Read UTF-8 JSON, one object per line on stdin. Lines end only at `\n`. Strings can contain U+2028 and U+2029, where some line readers, such as Node's `readline`, also break. Write and flush exactly one line on stdout per request. Diagnostics go to stderr. Calls are serial with a 15 second deadline each. Return `{"ok":null}` on mutation, `{"ok":RESULT}` for reads or `{"error":"diagnostic"}` for a rejected request. The runner checks shapes and operation-specific return types. Terminate on EOF.
 
 A minimal opening exchange alternates requests and replies below.
 

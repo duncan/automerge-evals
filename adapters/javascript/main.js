@@ -1,4 +1,3 @@
-import { createInterface } from "node:readline"
 import { createRequire } from "node:module"
 
 // An npm alias in package.json selects another release.
@@ -354,7 +353,16 @@ function request(r) {
   docs.set(name, d)
   return r.patches ? packPatches(reported) : null
 }
-for await (const line of createInterface({ input: process.stdin })) {
+// Node's readline also ends lines at U+2028 and U+2029, which JSON allows in a string.
+async function* lines(input) {
+  let rest = ""
+  for await (const data of input.setEncoding("utf8")) {
+    const found = (rest + data).split("\n")
+    rest = found.pop()
+    yield* found
+  }
+}
+for await (const line of lines(process.stdin)) {
   try {
     console.log(JSON.stringify({ ok: request(JSON.parse(line)) }))
   } catch (err) {
