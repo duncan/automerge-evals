@@ -7,6 +7,7 @@ Why each known failure happens, and behavior that the pass counts do not show. F
 Differences that a scenario expects from a particular build. If one starts to pass, the run fails until its entry is removed. On macOS, `npm run results` rewrites this list and the README tables, and CI checks that both are current.
 
 <!-- results:start -->
+* `apply-damaged-change` · Change::from_bytes skips the chunk checksum check, so applying a damaged change succeeds. ([automerge/automerge#1849](https://github.com/automerge/automerge/issues/1849))
 * `concurrent-list` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 as float64 instead of int (splice_from_hydrate) ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
 * `conflict-values-unicode` · automerge-swift 0.7.2 getAll returns Set&lt;Value> using Swift String canonical Unicode equivalence, collapsing NFC é and NFD e\u0301 into one set element
 * `counter-candidates` · @automerge/automerge 3.5.0 and 3.6.0: returns visible counter 6 before reload and 8 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
