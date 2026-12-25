@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "id": "counter-max-safe-integer",
+  "category": "regressions",
+  "source": "https://github.com/automerge/automerge/issues/1852",
+  "description": "Incrementing a counter to Number.MAX_SAFE_INTEGER (9007199254740991) and then merging a concurrent decrement or decrementing locally keeps all values within safe integers.",
+  "basis": "invariant",
+  "xfail": {
+    "javascript": {
+      "step": 6,
+      "reject": "cannot increment a non-numeric value",
+      "reason": "A counter incremented to Number.MAX_SAFE_INTEGER becomes a BigInt in JS, so merging another increment throws.",
+      "issue": "https://github.com/automerge/automerge/issues/1852"
+    }
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["c"], {"counter": "9007199254740990"}]]},
+    {"op": "fork", "doc": "b", "from": "a", "actor": "bb"},
+    {"op": "edit", "doc": "a", "do": [["inc", ["c"], "1"]]},
+    {"op": "edit", "doc": "b", "do": [["inc", ["c"], "-1"]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "merged", "expect": {"state": {"c": {"counter": "9007199254740990"}}}},
+    {"op": "edit", "doc": "a", "do": [["inc", ["c"], "1"]]},
+    {"op": "edit", "doc": "a", "do": [["inc", ["c"], "-1"]]},
+    {"op": "check", "doc": "a", "as": "after", "expect": {"state": {"c": {"counter": "9007199254740990"}}}}
+  ]
+}

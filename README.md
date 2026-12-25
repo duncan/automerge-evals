@@ -9,11 +9,11 @@ This is an independent project, not currently affiliated with or endorsed by Aut
 <!-- results:start -->
 | Implementation | Version | Scenarios | Fixture imports |
 | --- | --- | --- | --- |
-| Rust | 0.13.0 | 167 passed, 13 known failures | 18 passed |
-| Rust | 0.12.0 | 161 passed, 19 known failures | 18 passed |
-| JavaScript | 3.6.0 | 142 passed, 20 known failures, 18 unsupported | 16 passed, 2 unsupported |
-| JavaScript | 3.5.0 | 132 passed, 30 known failures, 18 unsupported | 16 passed, 2 unsupported |
-| Swift | 0.7.2 | 98 passed, 16 known failures, 66 unsupported | 15 passed, 3 unsupported |
+| Rust | 0.13.0 | 168 passed, 13 known failures | 18 passed |
+| Rust | 0.12.0 | 162 passed, 19 known failures | 18 passed |
+| JavaScript | 3.6.0 | 142 passed, 21 known failures, 18 unsupported | 16 passed, 2 unsupported |
+| JavaScript | 3.5.0 | 132 passed, 31 known failures, 18 unsupported | 16 passed, 2 unsupported |
+| Swift | 0.7.2 | 99 passed, 16 known failures, 66 unsupported | 15 passed, 3 unsupported |
 
 Interop, with the build that writes in each row and the one that reads in each column:
 
@@ -49,6 +49,7 @@ I reported these, and they are open upstream. Each links to the case here that s
 | After an increment resolves a conflict in a list, later edits reach the wrong item | Rust, JavaScript | [automerge#1847](https://github.com/automerge/automerge/issues/1847) | [list-increment-conflict](scenarios/regressions/list-increment-conflict.json) |
 | `diff` can give a losing value for a conflicted list item | All | [automerge#1848](https://github.com/automerge/automerge/issues/1848) | [patch-list-winner](scenarios/patches/patch-list-winner.json) |
 | After a `changeAt` callback throws, the next edit is made at the past version | JavaScript | [automerge#1850](https://github.com/automerge/automerge/issues/1850) | [edit-at-rejected](scenarios/history/edit-at-rejected.json) |
+| A counter incremented to `Number.MAX_SAFE_INTEGER` turns into a `BigInt` and breaks later increments | JavaScript | [automerge#1852](https://github.com/automerge/automerge/issues/1852) | [counter-max-safe-integer](scenarios/regressions/counter-max-safe-integer.json) |
 | The format draft and Automerge treat unknown actions and invalid UTF-8 differently | All | [automerge-binary-format-spec#6](https://github.com/automerge/automerge-binary-format-spec/issues/6) | [`unknown-action`, `invalid-utf8`](docs/binary-format.md) |
 
 ### Reported by others
