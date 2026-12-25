@@ -15,7 +15,7 @@ Differences that a scenario expects from a particular build. If one starts to pa
 * `cursor-history-shortened` · Compares the position with the current length, so a position past it makes a cursor at the end.
 * `cursor-trailing-deleted` · Fixed in core 0.13.0. Earlier, a cursor on a deleted last character could not be resolved at past heads.
 * `deleted-anchor` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 as float64 instead of int (splice_from_hydrate) ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
-* `edit-at-rejected` · A failed changeAt leaves the document reporting the past version's heads, so the next edit starts from there.
+* `edit-at-rejected` · A failed changeAt leaves the document reporting the past version's heads, so the next edit starts from there. ([automerge/automerge#1850](https://github.com/automerge/automerge/issues/1850))
 * `edit-at-spans-appended` · updateSpans at a past version compares with the current text, so its positions are past the end of the earlier text. ([automerge/automerge#1802](https://github.com/automerge/automerge/issues/1802))
 * `edit-at-spans-block` · updateSpans at a past version compares with the current text, so it looks for the block where it is now. ([automerge/automerge#1802](https://github.com/automerge/automerge/issues/1802))
 * `edit-at-spans-deleted` · updateSpans at a past version compares with the current text, so it writes the deleted text back. ([automerge/automerge#1802](https://github.com/automerge/automerge/issues/1802))
