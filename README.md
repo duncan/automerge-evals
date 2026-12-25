@@ -38,6 +38,7 @@ I reported these, and they are open upstream. Each links to the case here that s
 | `updateSpans` at a past version undoes later edits, or throws | Rust, JavaScript | [automerge#1802](https://github.com/automerge/automerge/issues/1802) | [edit-at-spans-deleted](scenarios/rich-text/edit-at-spans-deleted.json), [edit-at-spans-appended](scenarios/rich-text/edit-at-spans-appended.json) |
 | After an increment resolves a conflict in a list, later edits reach the wrong item | Rust, JavaScript | [automerge#1847](https://github.com/automerge/automerge/issues/1847) | [list-increment-conflict](scenarios/regressions/list-increment-conflict.json) |
 | `diff` can give a losing value for a conflicted list item | All | [automerge#1848](https://github.com/automerge/automerge/issues/1848) | [patch-list-winner](scenarios/patches/patch-list-winner.json) |
+| After a `changeAt` callback throws, the next edit is made at the past version | JavaScript | [automerge#1850](https://github.com/automerge/automerge/issues/1850) | [edit-at-rejected](scenarios/history/edit-at-rejected.json) |
 | The format draft and Automerge treat unknown actions and invalid UTF-8 differently | All | [automerge-binary-format-spec#6](https://github.com/automerge/automerge-binary-format-spec/issues/6) | [`unknown-action`, `invalid-utf8`](docs/binary-format.md) |
 
 ### Reported by others
