@@ -116,8 +116,6 @@ class Tree {
 }
 
 export function comparePatched({ unit, patches }, before, after, path) {
-  if (before.heads && after.heads && isDeepStrictEqual(before.heads, after.heads) && patches.length)
-    throw new Difference(path + "/length", 0, patches.length)
   const tree = new Tree(before, unit)
   for (const [i, patch] of patches.entries())
     try {
@@ -126,4 +124,7 @@ export function comparePatched({ unit, patches }, before, after, path) {
       throw new Difference(path + "/" + i, "a patch that applies", { patch, problem: e.message })
     }
   compare(new Tree(after, unit).contents(), tree.contents(), path)
+  // A known patch count must never hide a replay error or a wrong result.
+  if (patches.length && before.heads && after.heads && isDeepStrictEqual(before.heads, after.heads))
+    throw new Difference(path + "/length", 0, patches.length)
 }

@@ -136,6 +136,8 @@ The protocol [assumes](https://github.com/automerge/automerge/blob/bc2d09ef52672
 
 `patches@1` covers the patches that an implementation reports, so that an app can update what it shows. Ask for them with `diff`, or add `"patches":true` to `merge`, `apply`, `receive` or `loadIncremental`, whose reply is then the patches instead of null. Adapters with `edit-patches@1` also take it on `edit`. Implementations may choose different patches, so the runner does not compare them. It [applies them](../runner/patches.js) to what it observed before, and the result must be what it observes after.
 
+When the heads before and after are identical, the patch list must be empty. This also applies to `diff` between identical heads. The runner applies the patches and checks the resulting state and spans first, so a patch count mismatch cannot hide an incorrect result.
+
 The reply is `{"unit":UNIT,"patches":[…]}`. The unit says what text positions and lengths count, `scalar` or `utf16`, because converting them would need the text as it is before each patch. Each patch applies to the result of the ones before it.
 
 | Patch | Fields after the path | Effect |

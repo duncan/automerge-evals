@@ -77,6 +77,15 @@ test("a step that leaves the heads unchanged must not emit patches", () => {
   )
 })
 
+test("unchanged heads still expose a wrong result before the patch count", () => {
+  const observation = { state: { n: { int: "5" } }, heads: ["aa"] }
+  const patches = [["put", ["n"], { int: "0" }], ["put", ["n"], { int: "0" }]]
+  assert.throws(
+    () => patched(observation, observation, patches),
+    (e) => e instanceof Difference && e.path === "x/state/n/int" && e.expected === "5" && e.actual === "0",
+  )
+})
+
 test("steps that report patches must name what the document held before", () => {
   const b = [{ op: "fork", doc: "b", actor: "bb", from: "a" }, { ...edit, doc: "b" }]
   const merge = { op: "merge", doc: "a", from: "b", patches: "one" }
