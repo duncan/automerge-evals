@@ -19,6 +19,7 @@
     {"op": "merge", "doc": "a", "from": "b"},
     {"op": "check", "doc": "a", "as": "merged", "expect": {"state": {"t": {"text": "xba"}}}},
     {"op": "cursor", "doc": "a", "path": ["t"], "index": 2, "move": "before", "as": "cur"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "cur", "as": "beforeDeletion", "expect": 2},
     {"op": "edit", "doc": "a", "do": [["splice", ["t"], 2, 1, ""]]},
     {"op": "check", "doc": "a", "as": "text", "expect": {"state": {"t": {"text": "xb"}}}},
     {"op": "position", "doc": "a", "path": ["t"], "cursor": "cur", "as": "deleted", "expect": 1}
