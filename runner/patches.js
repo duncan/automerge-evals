@@ -1,5 +1,6 @@
 // Apply an implementation's patches to a document that this runner observed earlier. What results
 // must be the document that it observes next. Implementations may choose different patches for that.
+import { isDeepStrictEqual } from "node:util"
 import { canonicalSpans, compare, Difference } from "./evaluate.js"
 
 const kindOf = (value) => Object.keys(value)[0]
@@ -123,4 +124,7 @@ export function comparePatched({ unit, patches }, before, after, path) {
       throw new Difference(path + "/" + i, "a patch that applies", { patch, problem: e.message })
     }
   compare(new Tree(after, unit).contents(), tree.contents(), path)
+  // A known patch count must never hide a replay error or a wrong result.
+  if (patches.length && before.heads && after.heads && isDeepStrictEqual(before.heads, after.heads))
+    throw new Difference(path + "/length", 0, patches.length)
 }

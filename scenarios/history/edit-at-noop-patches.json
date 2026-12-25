@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "id": "edit-at-noop-patches",
+  "category": "history",
+  "description": "A no-op edit at a past version must not leak isolate/integrate round-trip patches into a subsequent operation that makes no changes.",
+  "basis": "invariant",
+  "source": "https://github.com/automerge/automerge/issues/1850",
+  "xfail": {
+    "javascript": {
+      "path": "after_noop/patched/length",
+      "actual": 2,
+      "reason": "A no-op changeAt skips commitWithPatch, leaving isolate/integrate diffs in the PatchLog that leak into the next patch-observing call.",
+      "issue": "https://github.com/automerge/automerge/issues/1850"
+    }
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "abc"}], ["put", ["n"], {"int": "0"}]]},
+    {"op": "check", "doc": "a", "as": "then"},
+    {"op": "edit", "doc": "a", "do": [["put", ["n"], {"int": "5"}]]},
+    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"t": {"text": "abc"}, "n": {"int": "5"}}}},
+    {"op": "changes", "doc": "a", "as": "all"},
+    {"op": "edit", "doc": "a", "at": "then", "do": [["splice", ["t"], 0, 0, ""]]},
+    {"op": "check", "doc": "a", "as": "after_noop", "same": "before"},
+    {"op": "apply", "doc": "a", "data": "all", "indices": [0], "patches": "after_noop"},
+    {"op": "check", "doc": "a", "as": "end", "same": "before"}
+  ]
+}
