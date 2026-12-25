@@ -238,7 +238,8 @@ function packPatches(patches) {
       case "del":
         return [["del", path, ...(typeof path.at(-1) === "number" ? [length ?? 1] : [])]]
       case "inc":
-        return [["inc", path, String(integer(value))]]
+        // Two safe totals can be further apart than a safe integer.
+        return [["inc", path, String(BigInt(value))]]
       case "splice": {
         const active = Object.fromEntries(Object.entries(marks ?? {}).map(([k, v]) => [k, packMark(v)]))
         return [["splice", path.slice(0, -1), path.at(-1), value, active]]

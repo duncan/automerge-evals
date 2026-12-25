@@ -42,6 +42,15 @@ const KEYS = [
   "length", "hasOwnProperty", "k".repeat(128),
 ]
 
+// JavaScript patches give the change in a counter as a number, which rounds some beyond 2^53.
+// The patch-counter-rounded scenario covers it.
+function rounds(before, after) {
+  return Object.keys(after).some((id) => {
+    const by = after[id].count - before[id].count
+    return BigInt(Number(by)) !== by
+  })
+}
+
 export function generateLimits(pick, profile) {
   const wide = profile === "wide"
   const steps = []
@@ -155,10 +164,12 @@ export function generateLimits(pick, profile) {
   // only go forward, because of the bug that patch-restored-text covers. Reading an old version directly
   // would sometimes meet automerge/automerge#1327 in Swift 0.7.2, which past-after-merge covers.
   function diff(r) {
-    const known = checkpoints.filter((c) => c.docs.has(r.doc)).map((c) => c.as)
+    const known = checkpoints.filter((c) => c.docs.has(r.doc))
     if (known.length < 2) return
     const from = pick([...known.keys()].slice(1)) - 1
-    add("diff", r.doc, { before: known[from], after: pick(known.slice(from + 1)), as: name("diff") })
+    const [before, after] = [known[from], pick(known.slice(from + 1))]
+    if (!wide && rounds(before.parts, after.parts)) return
+    add("diff", r.doc, { before: before.as, after: after.as, as: name("diff") })
   }
   function follow(from, doc) {
     for (const c of checkpoints) if (c.docs.has(from)) c.docs.add(doc)
