@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "edit-at-rejected",
+  "category": "history",
+  "description": "A rejected edit at a past version leaves the document as it was, and still open to ordinary edits.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "xfail": {
+    "javascript": {"path": "heads/0", "actual": "27bb838ff217b4f57fe5bfffa75af586b3da7e148ef1e872591780a55722fcc2", "reason": "A failed changeAt leaves the document reporting the past version's heads, so the next edit starts from there."}
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"int": "1"}]]},
+    {"op": "check", "doc": "a", "as": "then"},
+    {"op": "edit", "doc": "a", "do": [["insert", ["l", 1], {"int": "2"}]]},
+    {"op": "check", "doc": "a", "as": "before"},
+    {"op": "edit", "doc": "a", "at": "then", "rejects": true, "do": [["insert", ["l", 5], {"int": "9"}]]},
+    {"op": "check", "doc": "a", "as": "after", "expect": {"state": {"l": {"list": [{"int": "1"}, {"int": "2"}]}}}},
+    {"op": "check", "doc": "a", "as": "unchanged", "same": "before"},
+    {"op": "edit", "doc": "a", "do": [["insert", ["l", 2], {"int": "3"}]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"l": {"list": [{"int": "1"}, {"int": "2"}, {"int": "3"}]}}, "headCount": 1}}
+  ]
+}

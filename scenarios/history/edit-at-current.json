@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "edit-at-current",
+  "category": "history",
+  "description": "An edit at the current version is an ordinary edit.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "1"}]]},
+    {"op": "check", "doc": "a", "as": "now"},
+    {"op": "edit", "doc": "a", "at": "now", "do": [["put", ["y"], {"int": "2"}]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"x": {"int": "1"}, "y": {"int": "2"}}, "headCount": 1, "changeCount": 2}}
+  ]
+}

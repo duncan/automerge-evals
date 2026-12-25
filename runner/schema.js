@@ -222,7 +222,7 @@ export function validateScenario(s) {
     if (op === "check" && !step.at) current.set(doc, step.as)
     else if (["merge", "edit", "apply", "receive", "loadIncremental", "sync"].includes(op)) current.delete(doc)
     if (op === "sync") current.delete(step.peer)
-    if (step.at) need.add("history@1")
+    if (step.at) need.add(op === "edit" ? "edit-at@1" : "history@1")
     if (step.same) requireName(step.same, op)
     if (["cursor", "position", "elements"].includes(op)) checkAnchor(step, docs.get(doc))
     if (["connect", "send", "receive", "saveSync", "sync"].includes(op)) {
@@ -291,12 +291,14 @@ export function validateScenario(s) {
       if (names.has(step.as)) throw Error("duplicate binding " + step.as)
       names.set(step.as, op)
     }
+    // An edit at a checkpoint follows its paths through the document as it was then.
+    const seen = step.do && step.at ? snapshots.get(step.at).copy() : containers.get(doc)
     for (const mutation of step.do || []) {
       const [action, path, v] = mutation
       const [tag, x] = Object.entries(v ?? {})[0] || []
-      if (["put", "insert"].includes(action) && containers.get(doc).at(path.slice(0, -1)).some((c) => c?.kind === "text"))
+      if (["put", "insert"].includes(action) && seen.at(path.slice(0, -1)).some((c) => c?.kind === "text"))
         need.add("text-elements@1")
-      if (!step.rejects) containers.get(doc).edit(mutation)
+      if (!step.rejects) seen.edit(mutation)
       if (action === "insert" && typeof path.at(-1) !== "number")
         throw Error("insert needs an index")
       if (action === "inc") numeric("counter", v)
@@ -313,6 +315,7 @@ export function validateScenario(s) {
       if (action === "updateSpans") v.forEach(checkSpan)
       if (path.some((x) => typeof x === "number")) need.add("list@1")
     }
+    if (step.at && step.do && !step.rejects) containers.get(doc).add(seen)
   }
   if (s.fixture && s.category === "interop") throw Error("fixture requires a single writer")
   if (s.fixture) {

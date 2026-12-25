@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "edit-at-spans-deleted",
+  "category": "rich-text",
+  "description": "Updating spans at a past version does not bring back text deleted since.",
+  "basis": "invariant",
+  "source": "https://github.com/automerge/automerge/issues/1802",
+  "xfail": {
+    "rust": {"path": "end/state/t/text", "actual": "Hello there world", "reason": "updateSpans at a past version compares with the current text, so it writes the deleted text back.", "issue": "https://github.com/automerge/automerge/issues/1802"},
+    "javascript": {"path": "end/state/t/text", "actual": "Hello there world", "reason": "updateSpans at a past version compares with the current text, so it writes the deleted text back.", "issue": "https://github.com/automerge/automerge/issues/1802"}
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "Hello world"}]]},
+    {"op": "check", "doc": "a", "as": "then"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 6, 5, ""]]},
+    {"op": "edit", "doc": "a", "at": "then", "do": [["updateSpans", ["t"], [{"text": "Hello there world"}], {"default": "none"}]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"t": {"text": "Hello there "}}}}
+  ]
+}

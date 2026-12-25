@@ -297,13 +297,14 @@ export async function execute(s, writer, reader, result) {
       case "fork":
       case "edit":
         if (step.rejects) {
-          await refused(op, op, { do: step.do })
+          await refused(op, op, { do: step.do, ...then })
           break
         }
         await send(op, {
           ...(actor && { actor }),
           ...(from && { from }),
           ...(step.do && { do: step.do }),
+          ...then,
         })
         break
       case "merge":

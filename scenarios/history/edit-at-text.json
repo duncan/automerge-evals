@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "edit-at-text",
+  "category": "history",
+  "description": "An edit at a past version counts positions as they were then, and merges with what came later.",
+  "basis": "invariant",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/javascript/test/change_at.ts",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "aaabbbccc"}]]},
+    {"op": "check", "doc": "a", "as": "then"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 3, 3, "BBB"]]},
+    {"op": "edit", "doc": "a", "at": "then", "do": [["splice", ["t"], 2, 3, "XXX"]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"t": {"text": "aaXXXBBBccc"}}, "headCount": 2, "changeCount": 3}}
+  ]
+}

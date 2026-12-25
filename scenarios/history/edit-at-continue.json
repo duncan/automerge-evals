@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "edit-at-continue",
+  "category": "history",
+  "description": "After an edit at a past version, the next edit sees everything, and the document can be saved and loaded.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "ab"}]]},
+    {"op": "check", "doc": "a", "as": "then"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 2, 0, "c"]]},
+    {"op": "edit", "doc": "a", "at": "then", "do": [["splice", ["t"], 0, 0, "_"]]},
+    {"op": "check", "doc": "a", "as": "both", "expect": {"state": {"t": {"text": "_abc"}}, "headCount": 2}},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 4, 0, "!"]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"t": {"text": "_abc!"}}, "headCount": 1, "changeCount": 4}},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file"},
+    {"op": "check", "doc": "b", "as": "loaded", "same": "end"}
+  ]
+}

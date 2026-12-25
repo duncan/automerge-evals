@@ -344,6 +344,7 @@
             "op": {"const": "edit"},
             "doc": {"$ref": "#/definitions/name"},
             "do": {"type": "array", "items": {"$ref": "#/definitions/mutation"}, "minItems": 1},
+            "at": {"$ref": "#/definitions/name"},
             "rejects": {"const": true}
           },
           "required": ["op", "doc", "do"]
@@ -702,7 +703,8 @@
           "properties": {
             "op": {"const": "edit"},
             "doc": {"$ref": "#/definitions/name"},
-            "do": {"type": "array", "items": {"$ref": "#/definitions/mutation"}, "minItems": 1}
+            "do": {"type": "array", "items": {"$ref": "#/definitions/mutation"}, "minItems": 1},
+            "at": {"type": "array", "items": {"$ref": "#/definitions/hash"}}
           },
           "required": ["op", "doc", "do"]
         },
