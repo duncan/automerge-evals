@@ -21,9 +21,10 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "required": ["path", "reason"],
+            "required": ["path", "actual", "reason"],
             "properties": {
               "path": {"$ref": "#/definitions/text"},
+              "actual": {},
               "reason": {"$ref": "#/definitions/text"},
               "issue": {"$ref": "#/definitions/issueUrl"}
             }

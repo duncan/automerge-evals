@@ -6,7 +6,7 @@
   "basis": "reference",
   "source": "queued_orphan_need_does_not_block_unrelated_sync_response, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs",
   "xfail": {
-    "swift": {"path": "reply/quiet", "reason": "A request for an unknown change stops every reply"},
+    "swift": {"path": "reply/quiet", "actual": true, "reason": "A request for an unknown change stops every reply"},
     "swift-fork": null
   },
   "steps": [

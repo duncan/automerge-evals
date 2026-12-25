@@ -6,7 +6,7 @@
   "basis": "invariant",
   "source": "Original automerge-evals scenario, v1",
   "xfail": {
-    "swift": {"path": "then", "reason": "Compares the position with the current length, so a position past it makes a cursor at the end."},
+    "swift": {"path": "then", "actual": 13, "reason": "Compares the position with the current length, so a position past it makes a cursor at the end."},
     "swift-fork": null
   },
   "steps": [

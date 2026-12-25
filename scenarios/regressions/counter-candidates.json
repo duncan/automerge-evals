@@ -8,6 +8,7 @@
   "xfail": {
     "javascript": {
       "path": "after/state/n/counter",
+      "actual": "8",
       "reason": "@automerge/automerge 3.5.0 and 3.6.0: returns visible counter 6 before reload and 8 after save/load with unchanged heads and conflict candidates",
       "issue": "https://github.com/automerge/automerge/issues/1829"
     }

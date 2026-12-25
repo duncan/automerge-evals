@@ -8,6 +8,7 @@
   "xfail": {
     "javascript-3.5.0": {
       "path": "then/conflicts/~1l~10",
+      "actual": {},
       "reason": "@automerge/automerge 3.5.0: view at earlier heads omits conflicts that a later edit resolved. Fixed in 3.6.0"
     }
   },

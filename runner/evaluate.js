@@ -448,6 +448,24 @@ function knownFailure(s, pair, pool) {
   }
 }
 
+// Turn a failure into an expected one if it is the known one: the same wrong value in the same place,
+// or the same rejection of the same step. Anything else could be a new bug behind the old one.
+function excuse(result, xfail, error) {
+  const same =
+    error instanceof Rejection
+      ? xfail.reject && result.step === xfail.step && error.message.includes(xfail.reject)
+      : error instanceof Difference && xfail.path === error.path
+  if (!same) return
+  if (error instanceof Difference && !isDeepStrictEqual(xfail.actual, error.actual)) {
+    const [was, is] = [xfail.actual, error.actual].map((v) => JSON.stringify(v))
+    result.reason = "known failure changed from " + was + " to " + is + ": " + xfail.reason
+    return
+  }
+  result.status = "expected-failure"
+  result.reason = xfail.reason
+  if (xfail.issue) result.issue = xfail.issue
+}
+
 // Why a failed expectation is required. An implementer needs to know whether the specification
 // says so or one version happened to do it. Checks may override the scenario's basis.
 function requirement(s, result, error, work) {
@@ -490,18 +508,7 @@ export async function evaluate(s, pair, pool, work = execute) {
   } catch (e) {
     result.status =
       e instanceof Difference || e instanceof Rejection ? "failed" : "infrastructure-error"
-    if (
-      xfail &&
-      ((e instanceof Difference && xfail.path && e.path === xfail.path) ||
-        (e instanceof Rejection &&
-          xfail.reject &&
-          result.step === xfail.step &&
-          e.message.includes(xfail.reject)))
-    ) {
-      result.status = "expected-failure"
-      result.reason = xfail.reason
-      if (xfail.issue) result.issue = xfail.issue
-    }
+    if (xfail) excuse(result, xfail, e)
     if (e instanceof Rejection) {
       result.expected = "operation accepted"
       result.actual = e.message
@@ -540,13 +547,8 @@ export async function evaluateWithOracle(s, pair, pool, { oracle, oracleResult }
   } catch (e) {
     if (e instanceof Difference) {
       const xfail = knownFailure(s, pair, pool)
-      if (xfail && xfail.path && e.path === xfail.path) {
-        r.status = "expected-failure"
-        r.reason = xfail.reason
-        if (xfail.issue) r.issue = xfail.issue
-      } else {
-        r.status = "failed"
-      }
+      r.status = "failed"
+      if (xfail) excuse(r, xfail, e)
       r.error = e.message
       Object.assign(r, e, requirement(s, r, e, execute))
     } else {

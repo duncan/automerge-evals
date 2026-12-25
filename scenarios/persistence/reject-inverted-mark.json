@@ -6,7 +6,7 @@
   "basis": "reference",
   "source": "load_rejects_historical_zero_width_mark_end_before_begin, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/mark_order.rs",
   "xfail": {
-    "swift": {"path": "a", "reason": "The file loads, because nothing checks the order of marks"},
+    "swift": {"path": "a", "actual": "accepted", "reason": "The file loads, because nothing checks the order of marks"},
     "swift-fork": null
   },
   "steps": [
