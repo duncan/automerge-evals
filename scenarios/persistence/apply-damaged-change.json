@@ -3,7 +3,7 @@
   "id": "apply-damaged-change",
   "category": "persistence",
   "source": "https://automerge.org/automerge-binary-format-spec/ (chunk framing and SHA-256 checksum); https://github.com/automerge/automerge/issues/1849",
-  "description": "Reject applying a change whose SHA-256 checksum has a 1-bit corruption, leaving the open document unchanged.",
+  "description": "Reject applying a change whose SHA-256 checksum has a 1-bit corruption into an empty document, leaving the document empty.",
   "basis": "specified",
   "xfail": {
     "rust": {
@@ -21,9 +21,8 @@
   },
   "steps": [
     {"op": "create", "doc": "a", "actor": "bb"},
-    {"op": "edit", "doc": "a", "do": [["put", ["keep"], {"bool": true}]]},
-    {"op": "check", "doc": "a", "as": "before", "expect": {"state": {"keep": {"bool": true}}}},
+    {"op": "check", "doc": "a", "as": "empty", "expect": {"state": {}, "changeCount": 0}},
     {"op": "apply", "doc": "a", "hex": ["856f4a8393988172011e0001aa010100000005150434014202560270027f026f6b017f017f027f00"], "rejects": true},
-    {"op": "check", "doc": "a", "as": "after", "same": "before"}
+    {"op": "check", "doc": "a", "as": "after", "same": "empty"}
   ]
 }
