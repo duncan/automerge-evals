@@ -15,6 +15,12 @@ Differences that a scenario expects from a particular build. If one starts to pa
 * `cursor-history-shortened` · Compares the position with the current length, so a position past it makes a cursor at the end.
 * `cursor-trailing-deleted` · Fixed in core 0.13.0. Earlier, a cursor on a deleted last character could not be resolved at past heads.
 * `deleted-anchor` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 as float64 instead of int (splice_from_hydrate) ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
+* `edit-at-rejected` · A failed changeAt leaves the document reporting the past version's heads, so the next edit starts from there.
+* `edit-at-spans-appended` · updateSpans at a past version compares with the current text, so its positions are past the end of the earlier text. ([automerge/automerge#1802](https://github.com/automerge/automerge/issues/1802))
+* `edit-at-spans-block` · updateSpans at a past version compares with the current text, so it looks for the block where it is now. ([automerge/automerge#1802](https://github.com/automerge/automerge/issues/1802))
+* `edit-at-spans-deleted` · updateSpans at a past version compares with the current text, so it writes the deleted text back. ([automerge/automerge#1802](https://github.com/automerge/automerge/issues/1802))
+* `edit-at-spans-marked` · updateSpans at a past version compares with the current marks, so it removes a mark that it could not see. ([automerge/automerge#1802](https://github.com/automerge/automerge/issues/1802))
+* `edit-at-spans-unmarked` · updateSpans at a past version compares with the current marks, so it adds the removed mark again. ([automerge/automerge#1802](https://github.com/automerge/automerge/issues/1802))
 * `incremental-cut-short-empty` · Loading into an empty document keeps only the first chunk when a later one is damaged ([automerge/automerge#1590](https://github.com/automerge/automerge/issues/1590))
 * `interleaved-actors` · automerge-swift 0.7.2 (automerge 0.7.2) panics with MissingOps in Document.forkAt(heads:) after interleaved actor writes
 * `list-counter-conflict` · @automerge/automerge 3.5.0 and 3.6.0: returns visible list counter 5 before reload and 8 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))

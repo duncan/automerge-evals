@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "edit-at-spans-marked",
+  "category": "rich-text",
+  "description": "Updating spans at a past version does not remove a mark added since.",
+  "basis": "invariant",
+  "source": "https://github.com/automerge/automerge/issues/1802",
+  "xfail": {
+    "rust": {"path": "end/spans/~1t/0/text", "actual": "Hello!", "reason": "updateSpans at a past version compares with the current marks, so it removes a mark that it could not see.", "issue": "https://github.com/automerge/automerge/issues/1802"},
+    "javascript": {"path": "end/spans/~1t/0/text", "actual": "Hello!", "reason": "updateSpans at a past version compares with the current marks, so it removes a mark that it could not see.", "issue": "https://github.com/automerge/automerge/issues/1802"}
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "Hello"}]]},
+    {"op": "check", "doc": "a", "as": "then"},
+    {"op": "edit", "doc": "a", "do": [["mark", ["t"], 0, 5, "bold", {"bool": true}, "none"]]},
+    {"op": "edit", "doc": "a", "at": "then", "do": [["updateSpans", ["t"], [{"text": "Hello!"}], {"default": "none"}]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"spans": {"/t": [{"text": "Hello", "marks": {"bold": {"bool": true}}}, {"text": "!"}]}}}
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "edit-at-spans-appended",
+  "category": "rich-text",
+  "description": "Updating spans at a past version compares with the text as it was then, so text added since stays.",
+  "basis": "invariant",
+  "source": "https://github.com/automerge/automerge/issues/1802",
+  "xfail": {
+    "rust": {"step": 5, "reject": "index 12 is out of bounds", "reason": "updateSpans at a past version compares with the current text, so its positions are past the end of the earlier text.", "issue": "https://github.com/automerge/automerge/issues/1802"},
+    "javascript": {"step": 5, "reject": "index 12 is out of bounds", "reason": "updateSpans at a past version compares with the current text, so its positions are past the end of the earlier text.", "issue": "https://github.com/automerge/automerge/issues/1802"}
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "Hello world"}]]},
+    {"op": "check", "doc": "a", "as": "then"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 11, 0, " and more typed later"]]},
+    {"op": "edit", "doc": "a", "at": "then", "do": [["updateSpans", ["t"], [{"text": "Hello there world"}], {"default": "none"}]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"t": {"text": "Hello there world and more typed later"}}}}
+  ]
+}

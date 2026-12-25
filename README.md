@@ -9,11 +9,11 @@ This is an independent project, not currently affiliated with or endorsed by Aut
 <!-- results:start -->
 | Implementation | Version | Scenarios | Interop pairs | Fixture imports |
 | --- | --- | --- | --- | --- |
-| Rust | 0.13.0 | 143 passed, 8 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
-| Rust | 0.12.0 | 137 passed, 14 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
-| JavaScript | 3.6.0 | 123 passed, 14 known failures, 14 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
-| JavaScript | 3.5.0 | 116 passed, 21 known failures, 14 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
-| Swift | 0.7.2 | 92 passed, 14 known failures, 45 unsupported | 133 passed, 2 known failures, 36 unsupported | 15 passed, 3 unsupported |
+| Rust | 0.13.0 | 153 passed, 13 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
+| Rust | 0.12.0 | 147 passed, 19 known failures | 161 passed, 2 known failures, 8 unsupported | 18 passed |
+| JavaScript | 3.6.0 | 132 passed, 20 known failures, 14 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
+| JavaScript | 3.5.0 | 125 passed, 27 known failures, 14 unsupported | 157 passed, 6 known failures, 8 unsupported | 16 passed, 2 unsupported |
+| Swift | 0.7.2 | 92 passed, 14 known failures, 60 unsupported | 133 passed, 2 known failures, 36 unsupported | 15 passed, 3 unsupported |
 <!-- results:end -->
 
 * **Known failures** are differences with a known explanation, including bugs already fixed in newer releases. [The full list](docs/results.md#known-failures) gives the reason for each.
@@ -26,7 +26,7 @@ All three implementations tested use Automerge's Rust core, so similar behavior 
 
 ## What it has found
 
-These reports came from this project and are open upstream. Each links to the case here that shows it.
+I reported these, and they are open upstream. Each links to the case here that shows it.
 
 | What happens | Seen in | Report | Case |
 | --- | --- | --- | --- |
@@ -35,6 +35,7 @@ These reports came from this project and are open upstream. Each links to the ca
 | A `before` cursor on a deleted character doesn't go where the docs say. Which rule is intended is an open question | Rust, JavaScript | [automerge#1843](https://github.com/automerge/automerge/issues/1843) | [cursor-before-typed-earlier](scenarios/cursors/cursor-before-typed-earlier.json) |
 | A change with an unknown column makes the saved document unloadable | Rust, JavaScript | [automerge#1844](https://github.com/automerge/automerge/issues/1844) | [`unknown-column`](docs/binary-format.md) |
 | A loaded file can show a value that none of its changes contains | All | [automerge#1845](https://github.com/automerge/automerge/issues/1845) | [`operation-has-change`](docs/binary-format.md) |
+| `updateSpans` at a past version undoes later edits, or throws | Rust, JavaScript | [automerge#1802](https://github.com/automerge/automerge/issues/1802) | [edit-at-spans-deleted](scenarios/rich-text/edit-at-spans-deleted.json), [edit-at-spans-appended](scenarios/rich-text/edit-at-spans-appended.json) |
 | After an increment resolves a conflict in a list, later edits reach the wrong item | Rust, JavaScript | [automerge#1847](https://github.com/automerge/automerge/issues/1847) | [list-increment-conflict](scenarios/regressions/list-increment-conflict.json) |
 | `diff` can give a losing value for a conflicted list item | All | [automerge#1848](https://github.com/automerge/automerge/issues/1848) | [patch-list-winner](scenarios/patches/patch-list-winner.json) |
 | The format draft and Automerge treat unknown actions and invalid UTF-8 differently | All | [automerge-binary-format-spec#6](https://github.com/automerge/automerge-binary-format-spec/issues/6) | [`unknown-action`, `invalid-utf8`](docs/binary-format.md) |

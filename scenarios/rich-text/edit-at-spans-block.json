@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "edit-at-spans-block",
+  "category": "rich-text",
+  "description": "Updating spans at a past version changes the block that was there then, even if text has been typed before it since.",
+  "basis": "invariant",
+  "source": "https://github.com/automerge/automerge/pull/1812",
+  "xfail": {
+    "rust": {"step": 5, "reject": "index 1 is out of bounds", "reason": "updateSpans at a past version compares with the current text, so it looks for the block where it is now.", "issue": "https://github.com/automerge/automerge/issues/1802"},
+    "javascript": {"step": 5, "reject": "index 1 is out of bounds", "reason": "updateSpans at a past version compares with the current text, so it looks for the block where it is now.", "issue": "https://github.com/automerge/automerge/issues/1802"}
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "Plan"}], ["splitBlock", ["t"], 0, {"type": {"str": "paragraph"}}]]},
+    {"op": "check", "doc": "a", "as": "then"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 0, 0, "Intro"]]},
+    {"op": "edit", "doc": "a", "at": "then", "do": [["updateSpans", ["t"], [{"block": {"type": {"str": "heading"}}}, {"text": "Plan"}], {"default": "none"}]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"spans": {"/t": [{"text": "Intro"}, {"block": {"type": {"str": "heading"}}}, {"text": "Plan"}]}}}
+  ]
+}

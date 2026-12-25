@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "edit-at-conflict",
+  "category": "history",
+  "description": "A value written at a past version conflicts with one written since, rather than replacing it.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"str": "first"}]]},
+    {"op": "check", "doc": "a", "as": "then"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"str": "later"}]]},
+    {"op": "edit", "doc": "a", "at": "then", "do": [["put", ["k"], {"str": "past"}]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"conflictValues": {"/k": [{"str": "later"}, {"str": "past"}]}, "headCount": 2}}
+  ]
+}

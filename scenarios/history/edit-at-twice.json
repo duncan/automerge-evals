@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "edit-at-twice",
+  "category": "history",
+  "description": "Two edits at the same past version do not see each other.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "abc"}]]},
+    {"op": "check", "doc": "a", "as": "then"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 3, 0, "d"]]},
+    {"op": "edit", "doc": "a", "at": "then", "do": [["splice", ["t"], 0, 1, ""]]},
+    {"op": "edit", "doc": "a", "at": "then", "do": [["splice", ["t"], 1, 1, "B"]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"t": {"text": "Bcd"}}, "headCount": 3, "changeCount": 4}}
+  ]
+}

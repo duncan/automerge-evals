@@ -472,7 +472,7 @@ fn request(docs: &mut HashMap<String, AutoCommit>, sessions: &mut Sessions, r: J
                 "history@1", "conflicts@1", "conflict-values@1", "queue@1", "numeric64@1",
                 "list-text@1", "text-elements@1", "marks@1", "spans@1", "cursors@1", "cursor-before@1",
                 "list-cursors@1", "cursor-exchange@1", "elements@1", "sync@1",
-                "patches@1", "incremental@1"
+                "patches@1", "incremental@1", "edit-at@1"
             ]
         }));
     }
@@ -505,13 +505,22 @@ fn request(docs: &mut HashMap<String, AutoCommit>, sessions: &mut Sessions, r: J
     let out = (|| -> Result<J> {
         Ok(match op {
             "edit" => {
-                for m in array(&r["do"])? {
-                    if let Err(e) = mutate(&mut doc, m) {
-                        doc.rollback();
-                        return Err(e);
-                    }
+                let past = !r["at"].is_null();
+                if past {
+                    doc.isolate(&heads(&r["at"])?);
                 }
-                doc.commit_with(CommitOptions::default().with_time(0));
+                let done = array(&r["do"])?
+                    .iter()
+                    .try_for_each(|m| mutate(&mut doc, m));
+                if done.is_ok() {
+                    doc.commit_with(CommitOptions::default().with_time(0));
+                } else {
+                    doc.rollback();
+                }
+                if past {
+                    doc.integrate();
+                }
+                done?;
                 J::Null
             }
             "merge" => {

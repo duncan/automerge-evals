@@ -369,6 +369,25 @@ test("elements inside a text need their own capability, and a literal sync messa
   assert.throws(() => needs([...peers, receive]), /not connected/)
 })
 
+test("an edit at a checkpoint needs its own capability and reads its paths as they were then", () => {
+  const { requires, xfail, ...base } = example()
+  const needs = (...steps) => validateScenario({ ...base, steps: [{ op: "create", doc: "a", actor: "aa" }, ...steps, check("end")] }).requires
+  const check = (as) => ({ op: "check", doc: "a", as, expect: { headCount: 1 } })
+  const edit = (mutation, at) => ({ op: "edit", doc: "a", do: [mutation], ...(at && { at }) })
+  const text = edit(["put", ["x"], { text: "" }])
+  const list = edit(["put", ["x"], { list: [] }])
+  const insert = ["insert", ["x", 0], { str: "ab" }]
+  assert.ok(!needs(text, check("then"), edit(insert)).includes("edit-at@1"))
+  // x is a text at the checkpoint and a list now, so only the past edit goes inside a text.
+  const past = needs(text, check("then"), list, edit(insert, "then"))
+  assert.ok(past.includes("edit-at@1") && past.includes("text-elements@1") && !past.includes("history@1"))
+  assert.ok(!needs(text, check("then"), list, edit(insert)).includes("text-elements@1"))
+  // What a past edit adds is in the document afterwards.
+  const added = edit(["put", ["y"], { text: "" }], "then")
+  assert.ok(needs(check("then"), added, edit(["insert", ["y", 0], { str: "ab" }])).includes("text-elements@1"))
+  assert.throws(() => needs(edit(insert, "missing")), /missing check missing/)
+})
+
 test("expected failure rejects match exact step and substring, never crashes", async () => {
   const script = `
     const rl=require("node:readline").createInterface({input:process.stdin})

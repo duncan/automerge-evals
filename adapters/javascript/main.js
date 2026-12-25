@@ -285,6 +285,7 @@ function request(r) {
           "sync@1",
           "patches@1",
           "incremental@1",
+          "edit-at@1",
         ],
       }
     case "reset":
@@ -310,9 +311,10 @@ function request(r) {
     case "diff":
       return packPatches(A.diff(d, r.before, r.after))
     case "edit":
-      d = A.change(d, { time: 0 }, (root) => {
+      const edit = (root) => {
         for (const m of r.do) mutate(root, m)
-      })
+      }
+      d = r.at ? A.changeAt(d, r.at, { time: 0 }, edit).newDoc : A.change(d, { time: 0 }, edit)
       break
     case "merge":
       // merge takes no options of its own, but uses those of the document.

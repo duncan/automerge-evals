@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "edit-at-list-shifted",
+  "category": "history",
+  "description": "An edit at a past version changes the item that was at that index then, not the one there now.",
+  "basis": "invariant",
+  "source": "https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/javascript/test/change_at.ts",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"map": {}}], ["put", ["l", 0, "n"], {"int": "1"}], ["insert", ["l", 1], {"map": {}}], ["put", ["l", 1, "n"], {"int": "2"}]]},
+    {"op": "check", "doc": "a", "as": "then"},
+    {"op": "edit", "doc": "a", "do": [["insert", ["l", 0], {"map": {}}], ["put", ["l", 0, "n"], {"int": "0"}]]},
+    {"op": "edit", "doc": "a", "at": "then", "do": [["put", ["l", 0, "n"], {"int": "99"}]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"l": {"list": [{"map": {"n": {"int": "0"}}}, {"map": {"n": {"int": "99"}}}, {"map": {"n": {"int": "2"}}}]}}}}
+  ]
+}

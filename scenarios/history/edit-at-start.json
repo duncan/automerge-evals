@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "edit-at-start",
+  "category": "history",
+  "description": "An edit at the empty version from before any changes adds to the document.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "check", "doc": "a", "as": "empty"},
+    {"op": "edit", "doc": "a", "do": [["put", ["x"], {"int": "1"}]]},
+    {"op": "edit", "doc": "a", "at": "empty", "do": [["put", ["y"], {"int": "2"}]]},
+    {"op": "check", "doc": "a", "as": "end", "expect": {"state": {"x": {"int": "1"}, "y": {"int": "2"}}, "headCount": 2, "changeCount": 2}}
+  ]
+}
