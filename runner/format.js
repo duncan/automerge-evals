@@ -333,13 +333,14 @@ function readDocument(body, report) {
     if (list.some((x, i) => x.seq !== i + 1)) report("sequence-complete")
     if (list.some((x, i) => i && x.maxOp <= list[i - 1].maxOp)) report("max-op-increases")
   }
+  const hasChange = (actor, counter) => (byActor.get(actor) ?? []).some((x) => x.maxOp >= counter)
   const lamport = (a, b) => a[0] - b[0] || a[1] - b[1]
   let previous = null
   for (let i = 0; i < ops.rows; i++) {
     const [actor, counter] = [ops.get(33)[i], ops.get(35)[i]]
     if (ops.get(66)[i] === 3) report("document-no-deletes")
     if (nullKey(ops, i) && ops.get(19)[i] !== 0) report("operation-key")
-    if (!(byActor.get(actor) ?? []).some((x) => x.maxOp >= counter)) report("operation-has-change")
+    if (!hasChange(actor, counter)) report("operation-has-change")
     // Objects in the order of their IDs, then map keys by their UTF-8 bytes, then operation IDs.
     const row = { obj: [ops.get(2)[i] ?? 0, ops.get(1)[i] ?? 0], key: ops.get(21)[i] ?? null, id: [counter, actor] }
     if (previous) {
@@ -352,6 +353,9 @@ function readDocument(body, report) {
     }
     previous = row
   }
+  const [succActors, succCounters] = [ops.get(129), ops.get(131)]
+  for (let i = 0; i < Math.min(succActors.length, succCounters.length); i++)
+    if (!hasChange(succActors[i], succCounters[i])) report("operation-has-change")
   return { kind: "document", heads, actors, changes, columns: ops }
 }
 
