@@ -960,7 +960,13 @@ test("shrink reduces a crash or timeout and never takes a different one for it",
       }
       console.log(JSON.stringify({ok:op==="hello"?{version:"1",protocol:2,capabilities:["core@1","list@1","queue@1"]}:op==="inspect"?${JSON.stringify(obs)}:null}))
     })`
-  const adapter = new Adapter({ version: "1", command: [process.execPath, "--input-type=commonjs", "-e", script] }, { timeout: 1 })
+  const adapter = new Adapter({ version: "1", command: [process.execPath, "--input-type=commonjs", "-e", script] })
+  // Only the request that never gets an answer has a short limit, so a busy machine changes nothing.
+  const send = adapter.send
+  adapter.send = function (request) {
+    this.timeout = request.do?.some(([, [key]]) => key === "slow") ? 0.05 : 15
+    return send.call(this, request)
+  }
   const pool = new Map([["bad", adapter]])
   const put = (doc, key, str) => ({ op: "edit", doc, do: [["put", [key], { str }]] })
   const scenario = (...steps) => ({

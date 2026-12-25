@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process"
+import { closeSync, fstatSync, mkdtempSync, openSync, readSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { createInterface } from "node:readline"
 import { root, validate } from "./schema.js"
 
@@ -33,6 +35,27 @@ const REPLIES = {
   saveIncremental: "message",
   diff: "patches",
 }
+// A process's stderr, in a file rather than a pipe. A pipe can deliver what was written before a
+// reply after that reply. A file already holds it, so each message belongs to the right request.
+class Diagnostics {
+  constructor() {
+    const dir = mkdtempSync(tmpdir() + "/automerge-evals-")
+    this.fd = openSync(dir + "/stderr", "a+")
+    rmSync(dir, { recursive: true })
+    this.end = 0
+  }
+  // Pass on what was written since the last call, and return it.
+  take() {
+    const added = Buffer.alloc(fstatSync(this.fd).size - this.end)
+    this.end += readSync(this.fd, added, 0, added.length, this.end)
+    if (added.length) process.stderr.write(added)
+    return added.toString()
+  }
+  close() {
+    closeSync(this.fd)
+  }
+}
+
 export class Adapter {
   constructor({ command, version, family }, { timeout = 15 } = {}) {
     this.command = command
@@ -43,7 +66,9 @@ export class Adapter {
   }
   start() {
     const [exe, ...args] = this.command
-    const child = spawn(exe, args, { cwd: root, stdio: ["pipe", "pipe", "pipe"] })
+    const diagnostics = new Diagnostics()
+    const child = spawn(exe, args, { cwd: root, stdio: ["pipe", "pipe", diagnostics.fd] })
+    this.diagnostics = diagnostics
     this.child = child
     this.dead = null
     this.info = null
@@ -52,12 +77,11 @@ export class Adapter {
     child.on("error", stop)
     // Writing to a dead process fails before its last words arrive, so let close report it.
     child.stdin.on("error", () => {})
-    this.stderr = ""
-    child.stderr.setEncoding("utf8").on("data", (text) => {
-      process.stderr.write(text)
-      if (this.child === child) this.stderr = (this.stderr + text).slice(-65536)
+    child.on("close", (code, signal) => {
+      const said = diagnostics.take()
+      diagnostics.close()
+      stop(describeCrash(signal || code, this.pending?.op ?? "no request", said))
     })
-    child.on("close", (code, signal) => stop(describeCrash(signal || code, this.pending?.op ?? "no request", this.stderr)))
     createInterface({ input: child.stdout }).on("line", (line) => {
       if (this.child !== child || this.dead) return
       const call = this.pending
@@ -97,7 +121,7 @@ export class Adapter {
     try {
       return await new Promise((resolve, reject) => {
         // What earlier requests said does not explain a crash in this one.
-        this.stderr = ""
+        this.diagnostics.take()
         this.pending = { op: request.op, patches: request.patches, resolve, reject }
         this.child.stdin.write(JSON.stringify(request) + "\n")
       })
