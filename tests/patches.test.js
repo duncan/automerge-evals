@@ -64,6 +64,19 @@ test("a patch that does not fit is a difference, not a crash", () => {
     assert.throws(() => patched(text("abc"), text("abc"), [patch]), (e) => e instanceof Difference && e.path === "x/0")
 })
 
+test("a step that leaves the heads unchanged must not emit patches", () => {
+  const before = { state: { n: { int: "5" } }, heads: ["aa"] }
+  const after = { state: { n: { int: "5" } }, heads: ["aa"] }
+  const next = { state: { n: { int: "5" } }, heads: ["bb"] }
+  const roundTrip = [["put", ["n"], { int: "0" }], ["put", ["n"], { int: "5" }]]
+  patched(before, after, [])
+  patched(before, next, roundTrip)
+  assert.throws(
+    () => patched(before, after, roundTrip),
+    (e) => e instanceof Difference && e.path === "x/length" && e.expected === 0 && e.actual === 2,
+  )
+})
+
 test("steps that report patches must name what the document held before", () => {
   const b = [{ op: "fork", doc: "b", actor: "bb", from: "a" }, { ...edit, doc: "b" }]
   const merge = { op: "merge", doc: "a", from: "b", patches: "one" }

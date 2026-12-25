@@ -16,6 +16,7 @@ Differences that a scenario expects from a particular build. If one starts to pa
 * `cursor-trailing-deleted` · Fixed in core 0.13.0. Earlier, a cursor on a deleted last character could not be resolved at past heads.
 * `deleted-anchor` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 as float64 instead of int (splice_from_hydrate) ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
 * `edit-at-deleted-object` · A.marks ignores that a document comes from A.view, and fails if the text no longer exists
+* `edit-at-noop-patches` · A no-op changeAt skips commitWithPatch, leaving isolate/integrate diffs in the PatchLog that leak into the next patch-observing call. ([automerge/automerge#1850](https://github.com/automerge/automerge/issues/1850))
 * `edit-at-rejected` · A failed changeAt leaves the document reporting the past version's heads, so the next edit starts from there. ([automerge/automerge#1850](https://github.com/automerge/automerge/issues/1850))
 * `edit-at-spans-appended` · updateSpans at a past version compares with the current text, so its positions are past the end of the earlier text. ([automerge/automerge#1802](https://github.com/automerge/automerge/issues/1802))
 * `edit-at-spans-block` · updateSpans at a past version compares with the current text, so it looks for the block where it is now. ([automerge/automerge#1802](https://github.com/automerge/automerge/issues/1802))
