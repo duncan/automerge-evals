@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "patch-counter-rounded",
+  "category": "patches",
+  "description": "A patch gives the exact change in a counter, even when it is larger than 2^53 and both totals are smaller.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "xfail": {
+    "javascript": {"path": "change/state/c/counter", "actual": "1", "reason": "Patches give the change in a counter as a floating-point number, which rounds past 2^53"}
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["c"], {"counter": "-9007199254740991"}]]},
+    {"op": "check", "doc": "a", "as": "low", "expect": {"state": {"c": {"counter": "-9007199254740991"}}}},
+    {"op": "edit", "doc": "a", "do": [["inc", ["c"], "9007199254740990"]]},
+    {"op": "edit", "doc": "a", "do": [["inc", ["c"], "3"]]},
+    {"op": "check", "doc": "a", "as": "high", "expect": {"state": {"c": {"counter": "2"}}}},
+    {"op": "diff", "doc": "a", "before": "low", "after": "high", "as": "change"}
+  ]
+}

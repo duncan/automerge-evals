@@ -9,11 +9,11 @@ This is an independent project, not currently affiliated with or endorsed by Aut
 <!-- results:start -->
 | Implementation | Version | Scenarios | Fixture imports |
 | --- | --- | --- | --- |
-| Rust | 0.13.0 | 169 passed, 15 known failures | 18 passed |
-| Rust | 0.12.0 | 163 passed, 21 known failures | 18 passed |
-| JavaScript | 3.6.0 | 142 passed, 24 known failures, 18 unsupported | 16 passed, 2 unsupported |
-| JavaScript | 3.5.0 | 132 passed, 34 known failures, 18 unsupported | 16 passed, 2 unsupported |
-| Swift | 0.7.2 | 100 passed, 16 known failures, 68 unsupported | 15 passed, 3 unsupported |
+| Rust | 0.13.0 | 170 passed, 15 known failures | 18 passed |
+| Rust | 0.12.0 | 164 passed, 21 known failures | 18 passed |
+| JavaScript | 3.6.0 | 142 passed, 25 known failures, 18 unsupported | 16 passed, 2 unsupported |
+| JavaScript | 3.5.0 | 132 passed, 35 known failures, 18 unsupported | 16 passed, 2 unsupported |
+| Swift | 0.7.2 | 101 passed, 16 known failures, 68 unsupported | 15 passed, 3 unsupported |
 
 Interop, with the build that writes in each row and the one that reads in each column:
 

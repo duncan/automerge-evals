@@ -39,6 +39,7 @@ Differences that a scenario expects from a particular build. If one starts to pa
 * `mixed-increment` · @automerge/automerge 3.5.0 and 3.6.0: returns visible counter 5 before reload and 15 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
 * `past-after-merge` · Reading a loaded document at a past version panics after some merges ([automerge/automerge#1327](https://github.com/automerge/automerge/issues/1327))
 * `past-conflict-whole` · A clone of an old version leaves out the conflicts in nested maps and lists that a later edit resolved
+* `patch-counter-rounded` · Patches give the change in a counter as a floating-point number, which rounds past 2^53
 * `patch-list-last-counter` · Merging an increment of the last list item with an insert after it panics
 * `patch-list-last-counter` · A merge that increments the last list item and adds another gives the new item the counter's index
 * `patch-list-winner` · A diff gives a losing value of a list item when its writer had set the item twice ([automerge/automerge#1848](https://github.com/automerge/automerge/issues/1848))
