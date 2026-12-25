@@ -6,7 +6,7 @@
   "basis": "invariant",
   "source": "Ported from https://github.com/automerge/automerge/issues/1740",
   "xfail": {
-    "javascript": {"path": "typed/state/a/map/b/text", "reason": "splice joins the path with slashes, so it edits the text at a, b", "issue": "https://github.com/automerge/automerge/issues/1740"}
+    "javascript": {"path": "typed/state/a/map/b/text", "actual": "Xnested", "reason": "splice joins the path with slashes, so it edits the text at a, b", "issue": "https://github.com/automerge/automerge/issues/1740"}
   },
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},

@@ -8,16 +8,19 @@
   "xfail": {
     "rust": {
       "path": "edited/state/l/list/1/str",
+      "actual": {"counter": "1"},
       "reason": "An increment that removes a conflicting plain value marks two counters as current, so the item counts twice until a reload and later edits reach the wrong item",
       "issue": "https://github.com/automerge/automerge/issues/1847"
     },
     "javascript": {
       "path": "reloaded/state/l/list/1/str",
+      "actual": "c",
       "reason": "An increment that removes a conflicting plain value marks two counters as current, so the item counts twice until a reload and later edits reach the wrong item",
       "issue": "https://github.com/automerge/automerge/issues/1847"
     },
     "swift-fork": {
       "path": "edited/state/l/list/1/str",
+      "actual": {"counter": "1"},
       "reason": "An increment that removes a conflicting plain value marks two counters as current, so the item counts twice until a reload and later edits reach the wrong item",
       "issue": "https://github.com/automerge/automerge/issues/1847"
     }

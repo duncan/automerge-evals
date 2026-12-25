@@ -9,6 +9,7 @@
   "xfail": {
     "swift": {
       "path": "b_done/state/from_c",
+      "actual": {},
       "reason": "Automerge 0.7.2 asks for the missing dependency of every waiting change, and leaves out the summary of what it has until they arrive. Without the summary, the peer cannot tell what to send."
     },
     "swift-fork": null

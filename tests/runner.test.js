@@ -160,14 +160,20 @@ test("smallerThan names an earlier message and compares sizes", () => {
   s.steps[at] = { ...s.steps[at], smallerThan: "state" }
   assert.throws(() => validateScenario(s), /missing send state/)
 })
-test("expected failures match only the recorded path and fail on unexpected pass", async () => {
+test("expected failures match only the recorded path and value, and fail on unexpected pass", async () => {
   const s = {
     ...example(),
-    xfail: { wrong: { path: "end/state/a/int", reason: "example discrepancy" } },
+    xfail: { wrong: { path: "end/state/a/int", actual: "4", reason: "example discrepancy" } },
   }
   assert.equal((await probe(s, { ...obs, state: { a: { int: "4" } } })).status, "expected-failure")
+  // A different wrong value in the same place is another bug.
+  const changed = await probe(s, { ...obs, state: { a: { int: "5" } } })
+  assert.equal(changed.status, "failed")
+  assert.equal(changed.reason, 'known failure changed from "4" to "5": example discrepancy')
   assert.equal((await probe(s, { ...obs, state: {} })).status, "failed")
   assert.equal((await probe(s)).status, "failed")
+  delete s.xfail.wrong.actual
+  assert.throws(() => validateScenario(s), /xfail/)
 })
 test("same checkpoint detects a dropped conflict even with unchanged state", async () => {
   const s = example()
@@ -893,7 +899,7 @@ test("a known oracle failure does not count against a correct candidate, and shr
   const right = fake("right", (spans) => [{ text: text(spans) }])
   const wrong = fake("wrong", () => [{ text: "wrong" }])
   const known = scenario([{ text: "ab" }], "ab")
-  known.xfail = { wrong: { path: "end/spans/~1t/0/text", reason: "known" } }
+  known.xfail = { wrong: { path: "end/spans/~1t/0/text", actual: "wrong", reason: "known" } }
   const pool = new Map([["right", right], ["wrong", wrong]])
   assert.equal((await evaluate(known, ["wrong"], pool)).status, "expected-failure")
   assert.equal((await evaluateWithOracle(known, ["right"], pool, { oracle: "wrong" })).status, "passed")

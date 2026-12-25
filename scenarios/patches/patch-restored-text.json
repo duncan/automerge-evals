@@ -6,7 +6,7 @@
   "basis": "invariant",
   "source": "Reduced from generators/patches.js. Applying patches leaves a view of the current state, https://github.com/automerge/automerge/issues/802",
   "xfail": {
-    "swift": {"path": "restored_short/2", "reason": "The diff also removes characters that it never added"},
+    "swift": {"path": "restored_short/2", "actual": {"patch": ["del", ["t", 0], 2], "problem": "no position 2 of 0"}, "reason": "The diff also removes characters that it never added"},
     "swift-fork": null
   },
   "steps": [

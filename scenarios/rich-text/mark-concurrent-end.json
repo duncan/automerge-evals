@@ -6,9 +6,9 @@
   "basis": "specified",
   "source": "ExpandMark, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/marks.rs. Ported from https://github.com/automerge/automerge/issues/1649",
   "xfail": {
-    "rust": {"path": "merged/spans/~1t/0/text", "reason": "A mark can cover text typed beside it at the same time, whatever its expand setting", "issue": "https://github.com/automerge/automerge/issues/1649"},
-    "javascript": {"path": "merged/spans/~1t/0/text", "reason": "A mark can cover text typed beside it at the same time, whatever its expand setting", "issue": "https://github.com/automerge/automerge/issues/1649"},
-    "swift-fork": {"path": "merged/spans/~1t/0/text", "reason": "A mark can cover text typed beside it at the same time, whatever its expand setting", "issue": "https://github.com/automerge/automerge/issues/1649"}
+    "rust": {"path": "merged/spans/~1t/0/text", "actual": "ax", "reason": "A mark can cover text typed beside it at the same time, whatever its expand setting", "issue": "https://github.com/automerge/automerge/issues/1649"},
+    "javascript": {"path": "merged/spans/~1t/0/text", "actual": "ax", "reason": "A mark can cover text typed beside it at the same time, whatever its expand setting", "issue": "https://github.com/automerge/automerge/issues/1649"},
+    "swift-fork": {"path": "merged/spans/~1t/0/text", "actual": "ax", "reason": "A mark can cover text typed beside it at the same time, whatever its expand setting", "issue": "https://github.com/automerge/automerge/issues/1649"}
   },
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},

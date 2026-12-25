@@ -6,10 +6,10 @@
   "basis": "invariant",
   "source": "Ported from the example in https://github.com/automerge/automerge/issues/1745",
   "xfail": {
-    "swift": {"path": "before/patched/state/m/map/k/int", "reason": "A merge reports a conflict, but not the value that survives the deletion", "issue": "https://github.com/automerge/automerge/issues/1745"},
+    "swift": {"path": "before/patched/state/m/map/k/int", "actual": "0", "reason": "A merge reports a conflict, but not the value that survives the deletion", "issue": "https://github.com/automerge/automerge/issues/1745"},
     "swift-fork": null,
-    "rust-0.12.0": {"path": "before/patched/state/m/map/k/int", "reason": "A merge reports a conflict, but not the value that survives the deletion", "issue": "https://github.com/automerge/automerge/issues/1745"},
-    "javascript-3.5.0": {"path": "merged/state/m/map/k/int", "reason": "The document shows the deleted value, because it is updated from the patches", "issue": "https://github.com/automerge/automerge/issues/1745"}
+    "rust-0.12.0": {"path": "before/patched/state/m/map/k/int", "actual": "0", "reason": "A merge reports a conflict, but not the value that survives the deletion", "issue": "https://github.com/automerge/automerge/issues/1745"},
+    "javascript-3.5.0": {"path": "merged/state/m/map/k/int", "actual": "0", "reason": "The document shows the deleted value, because it is updated from the patches", "issue": "https://github.com/automerge/automerge/issues/1745"}
   },
   "steps": [
     {"op": "create", "doc": "r", "actor": "ff"},

@@ -6,9 +6,9 @@
   "basis": "proposed",
   "source": "MoveCursor documentation, https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/src/cursor.rs#L65. No cursor can follow it in every case, because a cursor does not record when it was made, https://github.com/automerge/automerge/issues/1843",
   "xfail": {
-    "rust": {"path": "deleted", "reason": "The cursor goes to the character its own was typed after, not the one before it in the text.", "issue": "https://github.com/automerge/automerge/issues/1843"},
-    "javascript": {"path": "deleted", "reason": "The cursor goes to the character its own was typed after, not the one before it in the text.", "issue": "https://github.com/automerge/automerge/issues/1843"},
-    "swift-fork": {"path": "deleted", "reason": "The cursor goes to the character its own was typed after, not the one before it in the text.", "issue": "https://github.com/automerge/automerge/issues/1843"}
+    "rust": {"path": "deleted", "actual": 4, "reason": "The cursor goes to the character its own was typed after, not the one before it in the text.", "issue": "https://github.com/automerge/automerge/issues/1843"},
+    "javascript": {"path": "deleted", "actual": 4, "reason": "The cursor goes to the character its own was typed after, not the one before it in the text.", "issue": "https://github.com/automerge/automerge/issues/1843"},
+    "swift-fork": {"path": "deleted", "actual": 4, "reason": "The cursor goes to the character its own was typed after, not the one before it in the text.", "issue": "https://github.com/automerge/automerge/issues/1843"}
   },
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
