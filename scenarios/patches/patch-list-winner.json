@@ -8,7 +8,8 @@
   "xfail": {
     "rust": {"path": "across/state/l/list/0/int", "actual": "2", "reason": "A diff gives a losing value of a list item when its writer had set the item twice", "issue": "https://github.com/automerge/automerge/issues/1848"},
     "javascript": {"path": "across/state/l/list/0/int", "actual": "2", "reason": "A diff gives a losing value of a list item when its writer had set the item twice", "issue": "https://github.com/automerge/automerge/issues/1848"},
-    "swift": {"path": "across/state/l/list/0/int", "actual": "2", "reason": "A diff gives a losing value of a list item when its writer had set the item twice", "issue": "https://github.com/automerge/automerge/issues/1848"}
+    "swift": {"path": "across/state/l/list/0/int", "actual": "2", "reason": "A diff gives a losing value of a list item when its writer had set the item twice", "issue": "https://github.com/automerge/automerge/issues/1848"},
+    "swift-fork": null
   },
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
