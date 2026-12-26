@@ -6,7 +6,7 @@
   "basis": "invariant",
   "source": "Original automerge-evals scenario, v1",
   "xfail": {
-    "javascript": {"path": "change/state/c/counter", "actual": "1", "reason": "Patches give the change in a counter as a floating-point number, which rounds past 2^53"}
+    "javascript": {"path": "change/state/c/counter", "actual": "1", "reason": "Patches give the change in a counter as a floating-point number, which rounds past 2^53", "issue": "https://github.com/automerge/automerge/issues/1852"}
   },
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
