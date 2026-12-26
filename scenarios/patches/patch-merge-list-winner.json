@@ -16,6 +16,6 @@
     {"op": "edit", "doc": "a", "do": [["put", ["l", 0], {"str": "wins"}]]},
     {"op": "merge", "doc": "a", "from": "b"},
     {"op": "merge", "doc": "c", "from": "a", "patches": "before"},
-    {"op": "check", "doc": "c", "as": "after", "expect": {"state": {"l": {"list": [{"str": "wins"}]}}}}
+    {"op": "check", "doc": "c", "as": "after", "expect": {"state": {"l": {"list": [{"str": "wins"}]}}, "conflictValues": {"/l/0": [{"str": "loses"}, {"str": "wins"}]}, "headCount": 2, "changeCount": 4}, "basis": "reference", "source": "automerge 0.13.0"}
   ]
 }
