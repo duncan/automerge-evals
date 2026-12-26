@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "patch-merge-list-winner",
+  "category": "patches",
+  "description": "When a merge brings two edits to the same list item, its patches give the one that wins.",
+  "basis": "invariant",
+  "source": "https://github.com/automerge/automerge/issues/1848",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "bb"},
+    {"op": "edit", "doc": "a", "do": [["put", ["l"], {"list": []}], ["insert", ["l", 0], {"str": "first"}]]},
+    {"op": "fork", "doc": "b", "actor": "aa", "from": "a"},
+    {"op": "edit", "doc": "b", "do": [["put", ["l", 0], {"str": "loses"}]]},
+    {"op": "edit", "doc": "a", "do": [["put", ["l", 0], {"str": "early"}]]},
+    {"op": "fork", "doc": "c", "actor": "cc", "from": "a"},
+    {"op": "check", "doc": "c", "as": "before", "expect": {"state": {"l": {"list": [{"str": "early"}]}}}},
+    {"op": "edit", "doc": "a", "do": [["put", ["l", 0], {"str": "wins"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "merge", "doc": "c", "from": "a", "patches": "before"},
+    {"op": "check", "doc": "c", "as": "after", "expect": {"state": {"l": {"list": [{"str": "wins"}]}}}}
+  ]
+}
