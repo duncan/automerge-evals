@@ -22,7 +22,7 @@
     {"op": "edit", "doc": "c", "do": [["put", ["l", 0], {"int": "4"}]]},
     {"op": "check", "doc": "c", "as": "twice"},
     {"op": "merge", "doc": "c", "from": "b", "patches": "twice"},
-    {"op": "check", "doc": "c", "as": "merged", "expect": {"state": {"l": {"list": [{"int": "4"}]}}}},
+    {"op": "check", "doc": "c", "as": "merged", "expect": {"state": {"l": {"list": [{"int": "4"}]}}, "conflictValues": {"/l/0": [{"int": "2"}, {"int": "4"}]}, "headCount": 2, "changeCount": 4}, "basis": "reference", "source": "automerge 0.13.0"},
     {"op": "diff", "doc": "c", "before": "twice", "after": "merged", "as": "near"},
     {"op": "diff", "doc": "c", "before": "once", "after": "merged", "as": "across"}
   ]
