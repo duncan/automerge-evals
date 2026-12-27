@@ -12,6 +12,7 @@ import {
   checkReference,
   writeReference,
 } from "./fixtures.js"
+import { upgrade, renderUpgrade } from "./upgrade.js"
 import { judge } from "./judge.js"
 import { shrinkScenario } from "./shrink.js"
 import { generate, PROFILES } from "../generators/random.js"
@@ -23,6 +24,7 @@ const help = `automerge-eval list | validate | run | interop | replay FILE
                generate --seed 42 --count 10 [--profile ${PROFILES.join("|")}] [--out DIR] [--disjoint]
                shrink FILE [--adapter NAME | --pair WRITER,READER] [--oracle NAME] [--out FILE] [--timeout SECONDS]
                fixtures generate|verify|run
+               upgrade --baseline NAME --candidate NAME [--peer NAME ...] [--manifest FILE] [--id ID] [--json]
                compare BEFORE.json AFTER.json
 Options: --adapter NAME | --all (default) | --versions (also older builds), --pair WRITER,READER,
          --oracle NAME, --id ID, --manifest FILE, --json`
@@ -87,6 +89,9 @@ async function main() {
       all: bool,
       versions: bool,
       adapter: str,
+      baseline: str,
+      candidate: str,
+      peer: { ...str, multiple: true },
       oracle: str,
       id: str,
       pair: str,
@@ -102,6 +107,13 @@ async function main() {
     },
   })
   if (!cmd || o.help) return console.log(help)
+  if (cmd === "upgrade") {
+    if (arg !== undefined) throw Error("upgrade takes no positional arguments")
+    for (const key of Object.keys(o))
+      if (!["baseline", "candidate", "peer", "manifest", "id", "json"].includes(key))
+        throw Error("upgrade does not take --" + key)
+  } else if (o.baseline !== undefined || o.candidate !== undefined || o.peer)
+    throw Error("--baseline, --candidate and --peer require upgrade")
   if (o.without && cmd !== "judge") throw Error("--without requires judge")
   if (o.disjoint && cmd !== "generate") throw Error("--disjoint requires generate")
   if (o.profile && cmd !== "generate") throw Error("--profile requires generate")
@@ -121,7 +133,7 @@ async function main() {
     if (differences.length) process.exitCode = 1
     return
   }
-  if (!["list", "validate", "run", "interop", "replay", "generate", "shrink", "fixtures", "judge"].includes(cmd))
+  if (!["list", "validate", "run", "interop", "replay", "generate", "shrink", "fixtures", "judge", "upgrade"].includes(cmd))
     throw Error(help)
   const manifest = read(o.manifest || root + "versions.json")
   if (manifest.protocol !== 2) throw Error("unsupported manifest")
@@ -197,6 +209,12 @@ async function main() {
     if (o.json) console.log(JSON.stringify(cases))
     else if (cmd === "list") for (const s of cases) console.log(s.category, s.id, s.description)
     else console.log("Validated", cases.length, "scenarios")
+    return
+  }
+  if (cmd === "upgrade") {
+    const report = await upgrade(cases, refs, o)
+    console.log(o.json ? JSON.stringify(report, null, 2) : renderUpgrade(report))
+    process.exitCode = report.exitCode
     return
   }
   const matrix = cases[0].category === "interop"
