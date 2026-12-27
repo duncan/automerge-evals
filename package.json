@@ -13,6 +13,7 @@
     "report:rust": "node adapters/rust/report.js",
     "report:javascript": "node adapters/javascript/report.js",
     "report:swift": "node adapters/swift/report.js",
+    "evidence": "node runner/evidence.js",
     "migration": "node runner/migration.js",
     "results": "node runner/results.js",
     "format-rules": "node runner/format-results.js",

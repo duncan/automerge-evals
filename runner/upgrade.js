@@ -106,6 +106,20 @@ function applyPolicy(report, policy) {
     verdict: ["allowed", "blocked", "infrastructure-error"][exitCode], exitCode }
 }
 
+// The offline readiness check recomputes the same strict verdict from validated rows.
+export function summarizeUpgrade(results) {
+  if (!results.length) throw Error("no comparisons")
+  const summary = {}
+  let exitCode = 0
+  for (const { transition, to } of results) {
+    summary[transition] = (summary[transition] ?? 0) + 1
+    if (transition === "infrastructure-error") exitCode = 2
+    else if (blocks(transition, to)) exitCode ||= 1
+  }
+  if (results.length === summary["not-run"]) exitCode = 2
+  return { summary, exitCode }
+}
+
 // Pair by construction. A fixture and its source scenario are separate comparisons, as are
 // writing to and reading from each fixed peer (even when one side is also the peer).
 export async function upgrade(cases, refs, { baseline, candidate, peer = [], manifest }, policy) {
@@ -116,8 +130,7 @@ export async function upgrade(cases, refs, { baseline, candidate, peer = [], man
   const names = new Set([baseline, candidate, ...peer])
   for (const name of names) if (!Object.hasOwn(refs, name)) throw Error("unknown adapter " + name)
   const build = (name) => ({ name, version: refs[name].version, revision: refs[name].revision })
-  const pool = new Map(), results = [], summary = {}
-  let exitCode = 0
+  const pool = new Map(), results = []
   async function compare(s, suite, pair, fixed) {
     const run = async (name) => {
       const adapters = pair(name)
@@ -133,9 +146,6 @@ export async function upgrade(cases, refs, { baseline, candidate, peer = [], man
     const transition = classify(before, after)
     const from = outcome(before), to = outcome(after)
     results.push({ suite, peer: fixed, id: s.id, transition, from, to, before, after })
-    summary[transition] = (summary[transition] ?? 0) + 1
-    if (transition === "infrastructure-error") exitCode = 2
-    else if (blocks(transition, to)) exitCode ||= 1
   }
   try {
     for (const name of names) pool.set(name, new Adapter(refs[name]))
@@ -152,8 +162,7 @@ export async function upgrade(cases, refs, { baseline, candidate, peer = [], man
   } finally {
     for (const adapter of pool.values()) adapter.stop()
   }
-  if (!results.length) throw Error("no comparisons")
-  if (results.length === summary["not-run"]) exitCode = 2
+  const { summary, exitCode } = summarizeUpgrade(results)
   const report = { format: 1, baseline: build(baseline), candidate: build(candidate), peers: peer.map(build), summary, results, exitCode }
   if (decide) report.policy = decide(report)
   return report

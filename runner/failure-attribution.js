@@ -31,7 +31,7 @@ function checkSide(row, result, outcome, build, peer) {
     throw Error(`invalid failure evidence for ${row.id}`)
 }
 
-function index({ format, baseline, candidate, peers, results }) {
+export function indexUpgrade({ format, baseline, candidate, peers, results }) {
   if (format !== 1 || !Array.isArray(peers) || !Array.isArray(results) || !results.length)
     throw Error("expected nonempty upgrade --json format 1")
   for (const b of [baseline, candidate, ...peers]) {
@@ -80,8 +80,8 @@ function compare(row, peer, target, ref) {
 
 export function attribution(target, references) {
   if (!references.length) throw Error("provide at least one pinned reference upgrade")
-  const { candidate, fixed, rows } = index(target)
-  const refs = references.map(index)
+  const { candidate, fixed, rows } = indexUpgrade(target)
+  const refs = references.map(indexUpgrade)
   const seen = new Set()
   for (const { candidate: b } of refs) {
     const pin = pins.get(b.name)
