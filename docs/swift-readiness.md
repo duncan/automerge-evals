@@ -2,6 +2,8 @@
 
 For one upstream Swift → fork comparison, what got worse, what still isn't tested, and what should we reproduce next? Start with a read-only Markdown view of saved JSON. No new test runner, combined pass rate or release gate. The examples below use the [upgrade and release policy](running.md#check-an-upgrade), [failure attribution](../runner/failure-attribution.js) and [three-build migration](running.md#three-build-migration) reports.
 
+The [strict upgrade evidence bundle](swift-evidence.md) is available now. The combined report below remains a proposal.
+
 ## What a reviewer would see
 
 Partial example using the [#62 observations](https://github.com/duncan/automerge-evals/pull/62) for one scenario. Short revisions here only. Missing means **not supplied in this example**, not that a test failed or was never run.
@@ -39,7 +41,7 @@ Check the index against the inputs before joining. Keep mismatched builds, evals
 
 **Inherited or unexplained?** An unchanged baseline failure predates the upgrade. A new Swift regression matching a pinned Rust assertion suggests inheritance from the core, not proof. Otherwise leave it unexplained, not “Swift bug”. A common issue number isn't a signature. For [#1847](../scenarios/regressions/list-increment-conflict.json), compare the locked and patched cores as separate candidates against the same baseline with the same Swift source, adapter, cases and peers. Give the patched build a distinct manifest identity so exceptions cannot carry over.
 
-**Compare the underlying assertions, not just statuses or blocker counts.** A new name loses expected failures keyed specifically to `swift-fork`. In a same-binary control, renaming alone raised the blocker count from two to seven: two cursor and three mark failures were no longer classified as expected. Run that control before changing the core. Compare the step, path, expected and actual values (or rejection details) for each matched case and peer. Show classification changes separately; don't silently copy exceptions. A pass with the patch supports a patch effect only for that build; never replace the pinned result.
+**Compare the underlying assertions, not just statuses or blocker counts.** A new name loses expected failures keyed specifically to `swift-fork`. In a full upgrade from Swift 0.7.2 to fork `4ec9e56` with no peers, renaming the same fork binary alone raised the blocker count from two to seven: two cursor and three mark failures were no longer classified as expected. Run that control before changing the core. Compare the step, path, expected and actual values (or rejection details) for each matched case and peer. Show classification changes separately; don't silently copy exceptions. A pass with the patch supports a patch effect only for that build; never replace the pinned result.
 
 ## Native Swift evidence
 

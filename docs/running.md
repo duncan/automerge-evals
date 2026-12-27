@@ -95,6 +95,8 @@ Omit the directory to run the full matrix for your platform after building the a
 
 ## Check an upgrade
 
+To archive and verify a strict Swift upgrade with its build identities and lockfiles, see [Swift upgrade evidence](swift-evidence.md).
+
 `upgrade` runs two named builds from **one manifest** against the same cases. Unlike `compare` (a raw diff of saved reports), it pairs different build names, distinguishes improvements from regressions and can gate a release. After the JavaScript installs in the README, try the [pinned builds](../versions.json):
 
 ```sh
