@@ -63,6 +63,34 @@ Omit the directory to run the full matrix for your platform after building the a
 * **Shrinking:** generated failures go to `failures/`. Prefer `shrink ... --oracle rust` whenever an oracle is available, so that reductions keep the oracle passing. Without one, shrinking preserves the exact failure but cannot guarantee that the reduced scenario still makes sense. A crash counts as the same one if it has the same message, ignoring numbers, at the same place in the source. To reduce a timeout, set a lower limit with `--timeout SECONDS`, because every attempt waits for it. The default is 15.
 * **Output:** use `--json` for full observations and reproduction commands. Exit 1 indicates a failure, infrastructure error or report difference. Usage and input errors exit 2.
 
+## Check an upgrade
+
+`upgrade` runs two named builds from **one manifest** against the same cases. Unlike `compare` (a raw diff of saved reports), it pairs different build names, distinguishes improvements from regressions and can gate a release. After the JavaScript installs in the README, try the [pinned builds](../versions.json):
+
+```sh
+./automerge-eval upgrade --baseline javascript-3.5.0 --candidate javascript
+# Reverse the direction to see a regression (exit 1), even though it's a known failure in 3.5.0:
+./automerge-eval upgrade --baseline javascript --candidate javascript-3.5.0 --id mark-history
+# After npm run build and npm run build:versions:
+./automerge-eval upgrade --baseline rust-0.12.0 --candidate rust --peer javascript --json > upgrade.json
+```
+
+For **automerge-swift** on macOS, `npm run build:swift` builds the baseline `swift` (0.7.2). Build the candidate separately. In a copy of `versions.json`, add a `builds` entry with `family: "swift"`, its command vector (run from this repository's root), exact `version` as returned by `hello`, and source `revision`. Keep the old binary and entry intact. Family xfails apply unless overridden for that exact build. For example, after the fork's build and evaluation step in the [head workflow](../.github/workflows/head.yml), use its generated manifest:
+
+```sh
+./automerge-eval upgrade --baseline swift --candidate swift-fork \
+  --manifest generated/head/automerge-swift/Evals/.build/versions.json \
+  --peer rust --peer javascript
+```
+
+Each build runs the single-adapter scenarios, pinned fixture imports (including edits after import) and self-interop. Each `--peer` adds two interop comparisons per case, varying only the writer, then only the reader. A fix can therefore appear in several rows. `--id` restricts all suites to one ID. This compares assertion outcomes, **not** raw observations, generated schedules or binary format rules.
+
+For CI, save `--json` stdout even on nonzero exit. `results` includes every row, identified by `suite`, `id` and optional `peer`. `before` and `after` include runner statuses, diagnostics and reproduction commands, without the observation logs. `from` and `to` distinguish an `unexpected-pass`: the contract held but the xfail is stale. That's a fix if the baseline failed. Ordinary `run` still fails until you review the xfail. `summary` counts transitions, not passes; coverage gained means a case now **ran**, not necessarily that it passed.
+
+* **0**: no blockers. Unchanged known failures, fixes and increases in coverage alone don't block. Unsupported and skipped cases on both sides count as `not-run`.
+* **1**: a passing case now fails (even an expected failure), coverage was lost, a failure changed (step, path, actual value or error), or the candidate has an unrecognized failure, including in newly covered cases.
+* **2**: infrastructure error on either side (takes precedence), nothing ran on either build, or input/setup error. Input errors may produce only a diagnostic on stderr.
+
 ## Judge one implementation
 
 `./automerge-eval judge --adapter NAME` runs every layer against one adapter and ends with one verdict. [Add an implementation](implementing-an-adapter.md) says what it takes to pass.
