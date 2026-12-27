@@ -110,8 +110,9 @@ class Connections {
 
 // Check a scenario and return it with every capability that it needs. A scenario lists only those that
 // its steps do not show, such as queue@1.
-export function validateScenario(s) {
+export function validateScenario(s, { migration = false } = {}) {
   validate("scenario", s)
+  if (migration !== (s.category === "migration")) throw Error("migration cases require npm run migration")
   function validUnicode(value) {
     if (typeof value === "string" && !value.isWellFormed()) throw Error("unpaired surrogate")
     if (value && typeof value === "object")
@@ -203,7 +204,8 @@ export function validateScenario(s) {
   const current = new Map()
   for (const step of s.steps) {
     const { op, doc, actor, from, side } = step
-    if (side && s.category !== "interop") throw Error("reader role requires interop category")
+    if (side === "relay" && !migration) throw Error("relay role requires migration category")
+    if (side && !migration && s.category !== "interop") throw Error("reader role requires interop category")
     if (from && !docs.has(from)) throw Error("unknown source " + from)
     if (actor) {
       if (docs.has(doc) || actors.has(actor)) throw Error("duplicate document or actor")
@@ -318,6 +320,8 @@ export function validateScenario(s) {
     }
     if (step.at && step.do && !step.rejects) containers.get(doc).add(seen)
   }
+  if (migration && new Set(docs.values()).size !== 3) throw Error("migration needs writer, relay and reader documents")
+  if (migration && (s.fixture || s.xfail || s.skip)) throw Error("migration does not accept fixture, xfail or skip")
   if (s.fixture && s.category === "interop") throw Error("fixture requires a single writer")
   if (s.fixture) {
     need.add("binary@1")

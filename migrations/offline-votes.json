@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "id": "offline-votes",
+  "category": "migration",
+  "source": "Independent invariant: disjoint ballot edits survive import and merge; every increment contributes once.",
+  "description": "Two upgrades while a voter stays offline. Bring the ballot home and close it after merging.",
+  "basis": "invariant",
+  "steps": [
+    {"op":"create", "doc":"original", "actor":"aa"},
+    {"op":"edit", "doc":"original", "do":[["put",["votes"],{"counter":"0"}],["put",["title"],{"text":"💡 Plan"}]]},
+    {"op":"check", "doc":"original", "as":"base", "expect":{"state":{"votes":{"counter":"0"},"title":{"text":"💡 Plan"}}}},
+    {"op":"save", "doc":"original", "as":"file"},
+    {"op":"fork", "doc":"offline", "from":"original", "actor":"bb"},
+    {"op":"edit", "doc":"offline", "do":[["inc",["votes"],"1"],["put",["remote"],{"bool":true}]]},
+    {"op":"check", "doc":"offline", "as":"local", "expect":{"state":{"votes":{"counter":"1"},"title":{"text":"💡 Plan"},"remote":{"bool":true}}}},
+
+    {"op":"load", "doc":"middle", "side":"relay", "actor":"cc", "data":"file"},
+    {"op":"check", "doc":"middle", "as":"opened", "same":"base"},
+    {"op":"edit", "doc":"middle", "do":[["inc",["votes"],"2"],["splice",["title"],6,0," A"]]},
+    {"op":"check", "doc":"middle", "as":"revised", "expect":{"state":{"votes":{"counter":"2"},"title":{"text":"💡 Plan A"}}}},
+    {"op":"changes", "doc":"middle", "as":"batch", "count":2},
+
+    {"op":"create", "doc":"latest", "side":"reader", "actor":"dd"},
+    {"op":"apply", "doc":"latest", "data":"batch"},
+    {"op":"check", "doc":"latest", "as":"applied", "same":"revised"},
+    {"op":"edit", "doc":"latest", "do":[["inc",["votes"],"4"],["put",["quorum"],{"bool":true}]]},
+    {"op":"check", "doc":"latest", "as":"counted", "expect":{"state":{"votes":{"counter":"6"},"title":{"text":"💡 Plan A"},"quorum":{"bool":true}}}},
+    {"op":"save", "doc":"latest", "as":"return-file"},
+
+    {"op":"load", "doc":"returned", "actor":"ee", "data":"return-file"},
+    {"op":"check", "doc":"returned", "as":"home", "same":"counted"},
+    {"op":"check", "doc":"offline", "as":"isolated", "same":"local"},
+    {"op":"merge", "doc":"offline", "from":"returned"},
+    {"op":"check", "doc":"offline", "as":"merged", "expect":{"state":{"votes":{"counter":"7"},"title":{"text":"💡 Plan A"},"remote":{"bool":true},"quorum":{"bool":true}},"headCount":2,"changeCount":4}},
+    {"op":"edit", "doc":"offline", "do":[["put",["closed"],{"bool":true}]]},
+    {"op":"check", "doc":"offline", "as":"closed", "expect":{"state":{"votes":{"counter":"7"},"title":{"text":"💡 Plan A"},"remote":{"bool":true},"quorum":{"bool":true},"closed":{"bool":true}},"headCount":1,"changeCount":5}},
+    {"op":"changes", "doc":"offline", "since":"counted", "as":"suffix", "count":2},
+    {"op":"apply", "doc":"latest", "data":"suffix"},
+    {"op":"check", "doc":"latest", "as":"converged", "same":"closed"}
+  ]
+}
