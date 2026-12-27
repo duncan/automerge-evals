@@ -2,9 +2,19 @@
 import { Candidates, valueOf } from "./conflicts.js"
 import { CHOICE } from "./cursors.js"
 
-export function generateValues(pick) {
+export function generateValues(pick, profile) {
+  const history = profile === "pastvalues"
   const steps = []
   const add = (op, doc, fields) => steps.push({ op, doc, ...fields })
+  // The original checks predict candidates and (separately) the reference winner. Re-reading
+  // the same heads must reproduce the entire observation, including the exact change graph.
+  function revisit(doc, ...names) {
+    if (!history) return
+    for (const at of names) {
+      const { expect } = steps.find((step) => step.as === at)
+      add("check", doc, { as: doc + "-at-" + at, at, same: at, expect: structuredClone(expect) })
+    }
+  }
   const keys = ["title", "status"]
   const writers = pick([2, 3, 4])
   const actors = ["aa", "bb", "cc", "dd"]
@@ -63,6 +73,7 @@ export function generateValues(pick) {
     local.set("title", value, 5, actor)
     add("edit", doc, { do: [["put", ["title"], value]] })
     check(doc, "partial-" + doc, local, 1, writers + 2)
+    revisit(doc, "merged")
     add("changes", doc, { since: "merged", count: 1, as: "from-" + doc })
     crossed.merge(local)
   }
@@ -71,14 +82,25 @@ export function generateValues(pick) {
   check("b", "crossed", crossed, 2, writers + 3)
   add("check", "a", { as: "converged", same: "crossed" })
 
+  // Each replica can now read the other's resolution in isolation.
+  revisit("a", "partial-b")
+  revisit("b", "partial-a")
   const title = scalar(7)
   add("edit", "b", { do: [["put", ["title"], title], ["del", ["status"]]] })
   add("check", "b", { as: "resolved", expect: { state: { title }, conflictValues: {}, headCount: 1, changeCount: writers + 4 } })
   add("changes", "b", { since: "crossed", count: 1, as: "resolution" })
   add("apply", "a", { data: "resolution" })
   add("check", "a", { as: "returned", same: "resolved" })
+  revisit("a", "crossed")
+  revisit("b", "crossed")
   const status = scalar(8)
   add("edit", "a", { do: [["put", ["status"], status]] })
   add("check", "a", { as: "rewritten", expect: { state: { title, status }, conflictValues: {}, headCount: 1, changeCount: writers + 5 } })
+  if (history) {
+    add("save", "a", { as: "final" })
+    add("load", "c", { side: "reader", actor: "ff", data: "final" })
+    revisit("c", "merged", "partial-a", "partial-b", "crossed", "resolved")
+    add("check", "c", { as: "reloaded", same: "rewritten" })
+  }
   return { category: "interop", steps }
 }

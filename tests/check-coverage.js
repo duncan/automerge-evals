@@ -70,7 +70,7 @@ export function verifyCoverageReport(report, { platform = process.platform } = {
       continue
     }
     assert.equal(result.status, "unsupported", "unexpected failure: " + JSON.stringify(result))
-    if (/^values-\d+$/.test(result.id)) assert.fail("distinct-value schedule must run on every pair: " + result.id)
+    if (/^(?:values|pastvalues)-\d+$/.test(result.id)) assert.fail("distinct-value schedule must run on every pair: " + result.id)
     // Disjoint generated schedules intentionally avoid conflicts@1 and must pass everywhere.
     assert.ok(
       !(result.id.startsWith("disjoint-") && !scenarios.has(result.id)),
