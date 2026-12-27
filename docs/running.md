@@ -62,7 +62,7 @@ npm run --silent report:javascript -- PATH_TO_ARTIFACT
 npm run --silent report:swift -- PATH_TO_MACOS_ARTIFACT
 ```
 
-Omit the directory to run the full matrix for your platform after building the adapters. Each local report runs 100 seeds per schedule. CI uses ten and reuses the same results for every report.
+Omit the directory to run the full matrix for your platform after building the adapters. Each local report runs 100 seeds per schedule. The Evaluate workflow uses 100 seeds each for `values` and `pastvalues` and ten each for shared and disjoint `rich`. It reuses the same results for every report.
 
 ## Investigate a difference
 
@@ -155,6 +155,8 @@ For example, suppose a Swift candidate regresses on `list-increment-conflict` wi
 ## Random schedules
 
 Pull requests replay fixed seeds, so they never fail by chance. The [random schedules workflow](../.github/workflows/random.yml) runs every generator profile on 300 new seeds each night, or 30 for `long`, whose schedules take far longer. Its job summary gives the seed range and a command for each failure, and its artifact holds the failing schedules. To run a range locally, use `tests/random.sh SEED COUNT`.
+
+A seed reproduces a schedule within a profile version. Generated JSON records that version in `source`, independently of the scenario format. For example, `generators/values.js v2 (values)` allows every writer to assign the same status ([#55](https://github.com/duncan/automerge-evals/pull/55)); `pastvalues` starts at v1 with that behavior. To reproduce an older schedule, keep its JSON (`generate --out DIR`) and use `replay PATH`. Replay runs the saved steps without regenerating them.
 
 For shared keys on bindings such as Swift 0.7.2, run `./automerge-eval generate --profile values --seed 42 --count 10`. Two to four writers concurrently set the same two keys. The reader loads their merged document. Both sides independently resolve one key and exchange changes, then one resolves both keys and sends the result back for another write. The [model](../generators/values.js) checks distinct tagged candidates (`conflict-values@1`) and predicts the visible winner using the pinned reference order. Equal assignments count once in a value set. This profile does not test candidate IDs or multiplicity: the default shared-key schedules and `conflicts` still require `conflicts@1`.
 
