@@ -2,7 +2,9 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { attribution } from "../runner/failure-attribution.js"
-import { read, root } from "../runner/schema.js"
+import { evaluate } from "../runner/evaluate.js"
+import { evaluateFixture, readFixture } from "../runner/fixtures.js"
+import { read, root, validateScenario } from "../runner/schema.js"
 
 // Synthetic upgrade artifacts, using real build identities solely to exercise the pin check.
 const manifest = read(root + "versions.json")
@@ -17,7 +19,7 @@ const assertion = {
 }
 function synthetic(name, failure = assertion, suite = "scenario", peer) {
   const candidate = build(name), baseline = build("swift")
-  const id = "synthetic"
+  const id = failure.id ?? "synthetic"
   const side = (b, outcome) => {
     const pair = suite === "writer" ? [b, peer] : suite === "reader" ? [peer, b] : [b]
     return { id, adapters: pair.map(x => x.name), versions: pair.map(x => x.version), reproduce: "synthetic", ...outcome }
@@ -97,4 +99,39 @@ test("real pinned JS upgrades: same symptom across releases is not independent c
   assert.equal(finding.after.path, "reloaded/state/l/list/1/str")
   assert.match(finding.evidence[0].result.issue, /issues\/1847$/)
   assert.equal(finding.cause, "unresolved")
+})
+
+test("a post-import hash rewrite keeps its missing dependencies in upgrade JSON", async () => {
+  const scenario = validateScenario(read(root + "scenarios/binary-ladder/atomic-03-int.json"))
+  const { observation } = readFixture(scenario.id)
+  const [original] = observation.heads
+  const rewritten = "1".repeat(64), head = "2".repeat(64)
+  // Synthetic reader: same contents and a valid two-change history, but a new root hash.
+  const edited = {
+    ...observation, state: { ...observation.state, __post_import: { bool: true } },
+    graph: { [rewritten]: [], [head]: [rewritten] }, heads: [head],
+    actors: { [rewritten]: observation.actors[original], [head]: "eeee" },
+  }
+  async function report(name) {
+    let changed = false
+    const reader = {
+      version: build(name).version,
+      hello: () => ({ capabilities: scenario.requires }),
+      send({ op }) {
+        if (op === "edit") changed = true
+        if (op === "inspect") return changed ? edited : observation
+        return null
+      },
+    }
+    const result = await evaluate(scenario, [name], new Map([[name, reader]]), evaluateFixture)
+    assert.equal(result.status, "failed")
+    assert.equal(result.path, "document/post-edit/graph/" + original)
+    return JSON.parse(JSON.stringify(synthetic(name, result, "fixture")))
+  }
+  const input = await report("javascript"), ref = await report("rust")
+  assert.deepEqual(input.results[0].after.expected, [])
+  assert.equal(input.results[0].after.actual, null)
+  assert.equal(comparison(ref, input), "signature-match")
+  delete ref.results[0].after.actual
+  assert.throws(() => comparison(ref, input), /invalid failure evidence/)
 })

@@ -110,7 +110,8 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
     const state = { ...observation.state, [key]: { bool: true } }
     compareContents({ ...observation, state }, edited, doc + "/post-edit")
     for (const [hash, deps] of Object.entries(observation.graph)) {
-      compare(deps, edited.graph[hash], doc + "/post-edit/graph/" + hash)
+      // Dependencies are arrays. Report a missing hash as null so JSON retains the actual value.
+      compare(deps, edited.graph[hash] ?? null, doc + "/post-edit/graph/" + hash)
     }
     compare(
       Object.keys(observation.graph).length + 1,
