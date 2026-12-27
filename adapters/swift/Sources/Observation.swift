@@ -39,9 +39,9 @@ struct Observation {
     let doc: Document
     // Read the document as it was at these heads, or as it is now.
     let at: Set<ChangeHash>?
-    private var objects: [String: String] = [:]
-    private var conflictValues: [String: [JSON]] = [:]
-    private var marks: [String: [JSON]] = [:]
+    private var objects = ExactMap()
+    private var conflictValues = ExactMap()
+    private var marks = ExactMap()
 
     init(_ doc: Document, at: Set<ChangeHash>? = nil) {
         self.doc = doc
@@ -56,7 +56,7 @@ struct Observation {
         let read = try direct.inspect()
         for part in ["state", "objects", "conflictValues", "marks"] {
             let (a, b) = (read[part] ?? JSON(), copy[part] ?? JSON())
-            guard NSDictionary(dictionary: a as? JSON ?? [:]).isEqual(b) else {
+            guard try jsonBytes(a) == jsonBytes(b) else {
                 throw Invalid("read \(part) at heads as \(a), but forkAt has \(b)")
             }
         }
@@ -92,10 +92,6 @@ struct Observation {
         return out
     }
 
-    private func canonicalBytes(_ value: JSON) throws -> Data {
-        try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
-    }
-
     private mutating func recordConflicts(_ all: Set<Value>, at ptr: String) throws {
         guard all.count > 1 else { return }
         // Key by raw UTF-8 JSON bytes (not Swift String) so the adapter never collapses
@@ -104,7 +100,7 @@ struct Observation {
         var byKey: [Data: JSON] = [:]
         for candidate in all {
             let packed = try pack(candidate, ptr, visible: false)
-            byKey[try canonicalBytes(packed)] = packed
+            byKey[try jsonBytes(packed)] = packed
         }
         if byKey.count > 1 {
             conflictValues[ptr] = byKey.keys
@@ -113,12 +109,12 @@ struct Observation {
         }
     }
 
-    private mutating func map(_ obj: ObjId, _ path: String, visible: Bool) throws -> JSON {
-        var result: JSON = [:]
+    private mutating func map(_ obj: ObjId, _ path: String, visible: Bool) throws -> ExactMap {
+        var result = ExactMap()
         for key in at.map({ doc.keysAt(obj: obj, heads: $0) }) ?? doc.keys(obj: obj) {
             let name = key.replacingOccurrences(of: "~", with: "~0").replacingOccurrences(of: "/", with: "~1")
             let ptr = path + "/" + name
-            guard result[key] == nil else { throw Invalid("Canonically equivalent map keys") }
+            guard result[key] == nil else { throw Invalid("Duplicate map key") }
             if visible {
                 let all = try at.map { try doc.getAllAt(obj: obj, key: key, heads: $0) } ?? doc.getAll(obj: obj, key: key)
                 try recordConflicts(all, at: ptr)

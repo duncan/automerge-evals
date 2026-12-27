@@ -72,7 +72,7 @@ A value is a single-key object. The root state is the contents of a map. Indices
 ]
 ```
 
-Paths are nonempty arrays of nonempty map keys and zero-based list indices. Traverse visible children. Put assigns a map entry or replaces an existing list element. Insert at a list gap. Del removes an entry. Inc adds a signed delta. Splice takes a text path, start, nonnegative deletion length and insertion. Count **Unicode scalars** in the current text at each mutation. No NFC conversion or grapheme snapping. For example 💡 occupies one scalar, four UTF-8 bytes and two UTF-16 code units. A combining mark, skin tone modifier, regional indicator or ZWJ each counts separately. Convert both boundaries for UTF-8 or UTF-16 APIs. Scenarios use in-bounds edits and exclude unpaired surrogates.
+Paths are nonempty arrays of nonempty map keys and zero-based list indices. Map keys identify exact Unicode scalar sequences. Preserve both `\u00e9` and `e\u0301` as distinct keys in the same map, including in observation objects and JSON pointers. Traverse visible children. Put assigns a map entry or replaces an existing list element. Insert at a list gap. Del removes an entry. Inc adds a signed delta. Splice takes a text path, start, nonnegative deletion length and insertion. Count **Unicode scalars** in the current text at each mutation. No NFC conversion or grapheme snapping. For example 💡 occupies one scalar, four UTF-8 bytes and two UTF-16 code units. A combining mark, skin tone modifier, regional indicator or ZWJ each counts separately. Convert both boundaries for UTF-8 or UTF-16 APIs. Scenarios use in-bounds edits and exclude unpaired surrogates.
 
 ### Edits at a past version
 
