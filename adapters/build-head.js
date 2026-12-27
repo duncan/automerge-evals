@@ -38,11 +38,13 @@ const headCargo = cargo
   .replace(`version = "${pinned}"`, `version = "${stamp(coreVersion)}"`)
   .replace(`automerge = "=${pinned}"`, `automerge = { path = "../automerge/rust/automerge" }`)
 if (headCargo.includes(pinned + '"')) throw Error("could not replace the pin in adapters/rust/Cargo.toml")
-rmSync(rust + "src", { recursive: true, force: true })
 rmSync(rust + "Cargo.lock", { force: true })
 mkdirSync(rust, { recursive: true })
 writeFileSync(rust + "Cargo.toml", headCargo)
-cpSync(root + "adapters/rust/src", rust + "src", { recursive: true })
+for (const dir of ["src", "tests"]) {
+  rmSync(rust + dir, { recursive: true, force: true })
+  cpSync(root + "adapters/rust/" + dir, rust + dir, { recursive: true })
+}
 run(rust, "cargo", "build")
 
 // JavaScript: upstream's own package build. Its wasm-bindgen CLI must match the library.

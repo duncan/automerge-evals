@@ -26,6 +26,14 @@ tests/random.sh 42 10
 
 The executable is also available as `node automerge-eval`. No global installation is needed. The runner never builds an adapter or refreshes an expectation on your behalf.
 
+To test the pinned Rust core’s `Automerge::load_incremental_log_patches` directly, run:
+
+```sh
+cargo test --locked --manifest-path adapters/rust/Cargo.toml --test incremental_patch_log
+```
+
+This [test](../adapters/rust/tests/incremental_patch_log.rs) replays the logged patches after loading into an empty document and again after loading more changes. The adapter’s `AutoCommit` diff can reconstruct the view even when the log misses events.
+
 ## Three-build migration
 
 After the installs and builds above, replay [offline-votes](../migrations/offline-votes.json) with three distinct names from [versions.json](../versions.json):
@@ -178,9 +186,10 @@ To run it locally, install the nightly toolchain that Automerge uses for WebAsse
 rustup toolchain install nightly-2026-04-25 --profile minimal --component rust-src --target wasm32-unknown-unknown
 WASM_TOOLCHAIN=nightly-2026-04-25 npm run build:head -- main
 npm run --silent results:head
+cargo test --locked --manifest-path generated/head/rust/Cargo.toml --test incremental_patch_log
 ./automerge-eval run --manifest generated/head/versions.json --adapter javascript-head --id counter-candidates
 ```
 
-Everything it builds goes in `generated/head/`, which Git ignores.
+The nightly job runs the direct Rust PatchLog test separately after the report. A test failure fails the job but leaves the report available. Everything it builds goes in `generated/head/`, which Git ignores.
 
 A second job, on macOS, evaluates `main` of [duncan/automerge-swift](https://github.com/duncan/automerge-swift), a fork of the Swift package that builds on a newer Automerge core. The fork has its own adapter. The job also runs `transfer`, `sync`, `incremental`, `limits` and `long` between the fork and the pinned Rust and JavaScript releases. To run it locally, build all the adapters above, then run its `scripts/evals.sh` with the path to this repository.
