@@ -36,12 +36,13 @@ All three implementations tested use Automerge's Rust core, so similar behavior 
 
 ## What it has found
 
-I reported these, and they are open upstream. Each links to the case here that shows it.
+I reported these, and they are open upstream. Where there is a case here, I've linked it below.
 
 | What happens | Seen in | Report | Case |
 | --- | --- | --- | --- |
 | 0 and negative integers inserted in a list become floats | JavaScript | [automerge#1839](https://github.com/automerge/automerge/issues/1839) | [list-integer-types](scenarios/interop/list-integer-types.json) |
 | `updateSpans` leaves part of an emoji behind | Rust, JavaScript | [automerge#1840](https://github.com/automerge/automerge/issues/1840) | [update-spans-graphemes](scenarios/rich-text/update-spans-graphemes.json) |
+| With UTF-8 indexing, `update_spans` misplaces edits and marks after a block marker | Rust | [automerge#1842](https://github.com/automerge/automerge/issues/1842) | None yet |
 | A `before` cursor on a deleted character doesn't go where the docs say. Which rule is intended is an open question | Rust, JavaScript | [automerge#1843](https://github.com/automerge/automerge/issues/1843) | [cursor-before-typed-earlier](scenarios/cursors/cursor-before-typed-earlier.json), [cursor-before-concurrent-sibling](scenarios/cursors/cursor-before-concurrent-sibling.json) |
 | A change with an unknown column makes the saved document unloadable | Rust, JavaScript | [automerge#1844](https://github.com/automerge/automerge/issues/1844) | [`unknown-column`](docs/binary-format.md) |
 | A loaded file can show a value that none of its changes contains | All | [automerge#1845](https://github.com/automerge/automerge/issues/1845) | [`operation-has-change`](docs/binary-format.md) |
@@ -50,6 +51,7 @@ I reported these, and they are open upstream. Each links to the case here that s
 | `diff` can give a losing value for a conflicted list item | All | [automerge#1848](https://github.com/automerge/automerge/issues/1848) | [patch-list-winner](scenarios/patches/patch-list-winner.json) |
 | Applying a change with a corrupted checksum succeeds | Rust, JavaScript | [automerge#1849](https://github.com/automerge/automerge/issues/1849) | [apply-damaged-change](scenarios/persistence/apply-damaged-change.json) |
 | After a `changeAt` callback throws, the next edit is made at the past version; a no-op `changeAt` leaks round-trip patches | JavaScript | [automerge#1850](https://github.com/automerge/automerge/issues/1850) | [edit-at-rejected](scenarios/history/edit-at-rejected.json), [edit-at-noop-patches](scenarios/history/edit-at-noop-patches.json) |
+| When a batch of counter increments sums to more than `i64::MAX`, debug builds panic and release builds can produce the wrong patch | Rust 0.13.0 | [automerge#1851](https://github.com/automerge/automerge/issues/1851) | None yet |
 | A counter incremented to `Number.MAX_SAFE_INTEGER` turns into a `BigInt` and breaks later increments | JavaScript | [automerge#1852](https://github.com/automerge/automerge/issues/1852) | [counter-max-safe-integer](scenarios/regressions/counter-max-safe-integer.json) |
 | The format draft and Automerge treat unknown actions and invalid UTF-8 differently | All | [automerge-binary-format-spec#6](https://github.com/automerge/automerge-binary-format-spec/issues/6) | [`unknown-action`, `invalid-utf8`](docs/binary-format.md) |
 
