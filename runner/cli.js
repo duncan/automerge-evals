@@ -25,6 +25,7 @@ const help = `automerge-eval list | validate | run | interop | replay FILE
                shrink FILE [--adapter NAME | --pair WRITER,READER] [--oracle NAME] [--out FILE] [--timeout SECONDS]
                fixtures generate|verify|run
                upgrade --baseline NAME --candidate NAME [--peer NAME ...] [--manifest FILE] [--id ID] [--json]
+                       [--accepted-regressions FILE]
                compare BEFORE.json AFTER.json
 Options: --adapter NAME | --all (default) | --versions (also older builds), --pair WRITER,READER,
          --oracle NAME, --id ID, --manifest FILE, --json`
@@ -91,6 +92,7 @@ async function main() {
       adapter: str,
       baseline: str,
       candidate: str,
+      "accepted-regressions": { ...str, multiple: true },
       peer: { ...str, multiple: true },
       oracle: str,
       id: str,
@@ -107,10 +109,13 @@ async function main() {
     },
   })
   if (!cmd || o.help) return console.log(help)
+  const policies = o["accepted-regressions"]
+  if (policies && (cmd !== "upgrade" || policies.length !== 1 || !policies[0]))
+    throw Error("--accepted-regressions requires upgrade and one file")
   if (cmd === "upgrade") {
     if (arg !== undefined) throw Error("upgrade takes no positional arguments")
     for (const key of Object.keys(o))
-      if (!["baseline", "candidate", "peer", "manifest", "id", "json"].includes(key))
+      if (!["baseline", "candidate", "peer", "manifest", "id", "json", "accepted-regressions"].includes(key))
         throw Error("upgrade does not take --" + key)
   } else if (o.baseline !== undefined || o.candidate !== undefined || o.peer)
     throw Error("--baseline, --candidate and --peer require upgrade")
@@ -212,9 +217,9 @@ async function main() {
     return
   }
   if (cmd === "upgrade") {
-    const report = await upgrade(cases, refs, o)
+    const report = await upgrade(cases, refs, o, policies && read(policies[0]))
     console.log(o.json ? JSON.stringify(report, null, 2) : renderUpgrade(report))
-    process.exitCode = report.exitCode
+    process.exitCode = report.policy?.exitCode ?? report.exitCode
     return
   }
   const matrix = cases[0].category === "interop"
