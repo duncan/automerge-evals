@@ -178,7 +178,7 @@ The profiles add capabilities step by step: `core`, `seq` (lists, text and count
 
 ## Unreleased Automerge
 
-The [Automerge head workflow](../.github/workflows/head.yml) builds the Rust and JavaScript adapters from Automerge `main` every night and runs them alone and paired with the pinned releases. Its job summary shows the README's table for head, with the exact commit in each version. It never runs on pull requests. A failure means that head behaves differently from the releases, or that a known failure is fixed.
+The [Automerge head workflow](../.github/workflows/head.yml) builds the Rust and JavaScript adapters from Automerge `main` every night and runs them alone and paired with the pinned releases. Its job summary shows the README's table for head, with the exact commit in each version. It never runs on pull requests. Check the summary for build failures, direct API failures and portable differences (including unexpected passes).
 
 To run it locally, install the nightly toolchain that Automerge uses for WebAssembly. An optional argument selects another branch, tag or full commit hash.
 
@@ -190,6 +190,16 @@ cargo test --locked --manifest-path generated/head/rust/Cargo.toml --test increm
 ./automerge-eval run --manifest generated/head/versions.json --adapter javascript-head --id counter-candidates
 ```
 
-The nightly job runs the direct Rust PatchLog test separately after the report. A test failure fails the job but leaves the report available. Everything it builds goes in `generated/head/`, which Git ignores.
+To run just the Rust part, without installing a Wasm toolchain:
+
+```sh
+revision=$(node adapters/build-head.js main prepare) &&
+  node adapters/build-head.js "$revision" rust &&
+  cargo test --locked --manifest-path generated/head/rust/Cargo.toml --test incremental_patch_log
+```
+
+The nightly job resolves the upstream revision once. It runs the direct Rust test before JavaScript/Wasm setup and records its outcome in the job summary and `direct-api.md`. It attempts the JavaScript build even if the Rust adapter failed. The portable report requires both builds, not a passing direct test. A failing check still fails the job.
+
+To finish a staged build, run `node adapters/build-head.js "$revision" javascript` with `WASM_TOOLCHAIN` set as above, then `node adapters/build-head.js "$revision" manifest` and `npm run --silent results:head`. Each successful build leaves its own metadata in `generated/head/` (`rust.json` or `javascript.json`). The combined `versions.json` requires both at the same revision. The nightly artifact includes partial metadata when only one build succeeds. Everything in `generated/head/` is Git-ignored.
 
 A second job, on macOS, evaluates `main` of [duncan/automerge-swift](https://github.com/duncan/automerge-swift), a fork of the Swift package that builds on a newer Automerge core. The fork has its own adapter. The job also runs `transfer`, `sync`, `incremental`, `limits` and `long` between the fork and the pinned Rust and JavaScript releases. To run it locally, build all the adapters above, then run its `scripts/evals.sh` with the path to this repository.
