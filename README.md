@@ -100,6 +100,8 @@ To run a single case:
 
 Each [scenario](scenarios) is a JSON file with steps and expected results, and says where each expectation comes from. A small adapter for each implementation carries out the steps through its public API, over [JSON Lines](docs/protocol.md). The 170 scenarios include cases ported from Automerge's own tests, with [their sources](docs/upstream-candidates.md).
 
+Portable scenarios check behavior and interoperability through the APIs each adapter uses. Direct API tests check paths the adapter may never take. For example, Rust’s `AutoCommit` can report a complete diff even if a direct `PatchLog` misses changes. The [portable scenario](scenarios/patches/patch-load-into-empty.json) and the [direct Rust test](adapters/rust/tests/incremental_patch_log.rs) both replay patches, but neither replaces the other.
+
 A new implementation can use the evals from its first day, starting with [14 small files](docs/binary-ladder.md) that each add one feature. When it's ready, [one command](docs/implementing-an-adapter.md) judges it with every check. They don't replace Automerge's own tests, and they don't measure speed.
 
 ## If you work on Automerge
