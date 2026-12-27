@@ -14,6 +14,7 @@ import {
   canonicalSpans,
   evaluate,
   evaluateWithOracle,
+  extractConflictValues,
   Difference,
 } from "../runner/evaluate.js"
 import { read, root, validate, compact, validateScenario } from "../runner/schema.js"
@@ -258,7 +259,7 @@ test("nearby seeds vary the first replica's schedule", () => {
       // The sync profile varies the edits before its first connection.
       if (profile === "sync") steps.splice(steps.findIndex((s) => s.op === "connect"))
       // The conflicts profile saves once per round, and twice at the end.
-      const counted = { sync: "edit", conflicts: "save", values: "fork" }[profile] ?? (rounds ? "cursor" : "edit")
+      const counted = { sync: "edit", conflicts: "save", values: "fork", pastvalues: "fork" }[profile] ?? (rounds ? "cursor" : "edit")
       const edits = steps.filter((s) => s.op === counted && (counted !== "edit" || s.doc === "a"))
       lengths.set(edits.length, (lengths.get(edits.length) ?? 0) + 1)
     }
@@ -636,6 +637,55 @@ test("tiered generator profiles produce valid capability-gated schedules", () =>
         }
       }
     }
+  }
+})
+
+test("pastvalues revisits both branches and the deletion at their exact heads after reload", () => {
+  for (let seed = 42; seed < 142; seed++) {
+    const current = validateScenario(generate(seed, { profile: "values" }))
+    const s = validateScenario(generate(seed, { profile: "pastvalues" }))
+    assert.equal(s.category, "interop")
+    assert.deepEqual(s.requires, [...current.requires, "history@1"])
+    const reload = s.steps.findIndex((step) => step.op === "load" && step.doc === "c")
+    assert.equal(s.steps[reload].side, "reader")
+    assert.deepEqual(s.steps.slice(0, reload - 1).filter((step) => !step.at), current.steps)
+    const reads = s.steps.filter((step) => step.at)
+    assert.deepEqual(reads.map(({ doc, at }) => [doc, at]), [
+      ["a", "merged"], ["b", "merged"], ["a", "partial-b"], ["b", "partial-a"],
+      ["a", "crossed"], ["b", "crossed"],
+      ...["merged", "partial-a", "partial-b", "crossed", "resolved"].map((at) => ["c", at]),
+    ])
+    for (const step of reads) {
+      const original = current.steps.find((x) => x.as === step.at)
+      assert.equal(step.same, step.at)
+      assert.deepEqual(step.expect, original.expect)
+      assert.equal(step.basis ?? s.basis, "invariant")
+    }
+    assert.equal(s.steps.at(-1).same, "rewritten")
+  }
+})
+
+test("pastvalues detects a reader losing historical candidates only after reload", async () => {
+  const js = new Adapter(read(root + "versions.json").adapters.javascript)
+  const send = js.send.bind(js)
+  js.send = async (request) => {
+    const reply = await send(request)
+    // Simulate a binding with only a value-set API, correct until it reads the saved past.
+    if (request.op === "hello") reply.capabilities = reply.capabilities.filter((c) => c !== "conflicts@1")
+    if (request.op === "inspect") {
+      reply.conflictValues = request.doc === "c" && request.at ? {} : extractConflictValues(reply)
+      reply.conflicts = {}
+    }
+    return reply
+  }
+  try {
+    const s = validateScenario(generate(42, { profile: "pastvalues" }))
+    const result = await evaluate(s, ["javascript", "javascript"], new Map([["javascript", js]]))
+    assert.equal(result.status, "failed")
+    assert.match(result.path, /^c-at-merged\/conflictValues\//)
+    assert.equal(result.basis, "invariant")
+  } finally {
+    js.stop()
   }
 })
 
@@ -1981,11 +2031,13 @@ test("verifyCoverageReport derives gaps and xfails from scenarios and catches lo
         ),
       /unexplained missing capability binary@1/,
     )
-    const pairs = adapters.flatMap((a) => adapters.map((b) => ({ id: "values-42", adapters: [a, b], status: "passed" })))
-    verifyCoverageReport(mkReport(pairs), { platform })
-    pairs.at(-1).status = "unsupported"
-    pairs.at(-1).reason = "conflict-values@1"
-    assert.throws(() => verifyCoverageReport(mkReport(pairs), { platform }), /distinct-value schedule must run/)
+    for (const id of ["values-42", "pastvalues-42"]) {
+      const pairs = adapters.flatMap((a) => adapters.map((b) => ({ id, adapters: [a, b], status: "passed" })))
+      verifyCoverageReport(mkReport(pairs), { platform })
+      pairs.at(-1).status = "unsupported"
+      pairs.at(-1).reason = "conflict-values@1"
+      assert.throws(() => verifyCoverageReport(mkReport(pairs), { platform }), /distinct-value schedule must run/)
+    }
 
     // Unsupported disjoint schedule fails on BOTH platforms (using JS numeric64@1)
     assert.throws(

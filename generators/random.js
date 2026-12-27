@@ -127,7 +127,7 @@ const MODELS = [
   ["cursors", CURSOR_PROFILES, generateCursors],
   ["sync", SYNC_PROFILES, generateSync],
   ["conflicts", CONFLICT_PROFILES, generateConflicts],
-  ["values", ["values"], generateValues],
+  ["values", ["values", "pastvalues"], generateValues],
   ["patches", PATCH_PROFILES, generatePatches],
   ["incremental", INCREMENTAL_PROFILES, generateIncremental],
   ["limits", LIMIT_PROFILES, generateLimits],

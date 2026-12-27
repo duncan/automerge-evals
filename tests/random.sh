@@ -19,14 +19,14 @@ shift 2
 status=0
 echo "Seeds from $seed, $count per profile, on $(uname -s)"
 echo
-for profile in ${RANDOM_PROFILES:-core seq history rich marks spans cursors elements blocks transfer sync conflicts values patches incremental limits wide long}; do
+for profile in ${RANDOM_PROFILES:-core seq history rich marks spans cursors elements blocks transfer sync conflicts values pastvalues patches incremental limits wide long}; do
     for keys in shared disjoint; do
         # A long schedule takes many times as long as any other.
         n="$count"
         if [ "$profile" = long ]; then n=$(((count + 9) / 10)); fi
         options=(--profile "$profile" --seed "$seed" --count "$n" "$@")
         case "$profile" in
-            cursors | elements | blocks | transfer | sync | conflicts | values | patches | incremental | limits | wide | long)
+            cursors | elements | blocks | transfer | sync | conflicts | values | pastvalues | patches | incremental | limits | wide | long)
                 # The schedule itself holds every expected result, so test Rust instead of using it as the oracle.
                 # It also decides which keys replicas share, so there is only one kind of schedule.
                 if [ "$keys" = disjoint ]; then continue; fi
