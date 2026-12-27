@@ -118,7 +118,16 @@ function snapshot() {
 }
 
 function capture(dir, id) {
+  // Pinned adapter revisions come from this checkout, not the binaries' hello
+  // versions. Don't label an old executable with a new evals commit.
+  const revision = checkout(".")
+  const options = { cwd: root, stdio: ["ignore", 2, 2] }
+  execFileSync("cargo", ["build", "--locked", "--manifest-path", "adapters/rust/Cargo.toml",
+    "--target-dir", "adapters/rust/target"], options)
+  execFileSync("swift", ["build", "--package-path", "adapters/swift", "--scratch-path", "adapters/swift/.build",
+    "--disable-automatic-resolution"], options)
   const initial = snapshot()
+  assert.equal(initial.evalsRevision, revision, "evals checkout changed during build")
   const { evalsRevision, builds, binaryDigests } = initial
   const environment = { platform: process.platform, arch: process.arch, node: process.version,
     swift: text("swift", "--version"), rustc: text("rustc", "--version"), forkRustc: text("rustc", "+1.100.0", "--version") }
