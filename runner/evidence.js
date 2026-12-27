@@ -144,8 +144,16 @@ function capture(dir, id) {
   // versions. Don't label an old executable with a new evals commit.
   const revision = checkout(".")
   const options = { cwd: root, stdio: ["ignore", 2, 2] }
-  execFileSync("cargo", ["build", "--locked", "--manifest-path", "adapters/rust/Cargo.toml",
-    "--target-dir", "adapters/rust/target"], options)
+  // build.target (including CARGO_BUILD_TARGET) can add a target triple
+  // below --target-dir, leaving a stale binary where the manifest points.
+  const messages = execFileSync("cargo", ["build", "--locked", "--manifest-path", "adapters/rust/Cargo.toml",
+    "--target-dir", "adapters/rust/target", "--message-format=json-render-diagnostics"],
+    { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", 2] })
+  const executables = messages.trim().split("\n").filter(Boolean).map(line => JSON.parse(line))
+    .filter(m => m.reason === "compiler-artifact" && m.target.name === "automerge-eval-rust" && m.target.kind.includes("bin"))
+    .map(m => m.executable)
+  assert.deepEqual(executables, [join(root, binaries.rust)],
+    "expected one Cargo executable at the pinned adapter path; check CARGO_BUILD_TARGET and build.target")
   execFileSync("swift", ["build", "--package-path", "adapters/swift", "--scratch-path", "adapters/swift/.build",
     "--disable-automatic-resolution"], options)
   const initial = snapshot()

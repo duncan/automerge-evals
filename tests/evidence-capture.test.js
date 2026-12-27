@@ -5,7 +5,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symli
 import { tmpdir } from "node:os"
 import { delimiter, dirname, join, resolve } from "node:path"
 import test from "node:test"
-import { verify } from "../runner/evidence.js"
+import { evidenceContext, verify } from "../runner/evidence.js"
 import { inputs, revision } from "./readiness-inputs.js"
 
 // Exercise the actual CLI on both CI platforms without a Swift installation.
@@ -42,12 +42,21 @@ function checkout(t) {
   elif [ "$2" = '${release}' ]; then
     if [ "$FAULT" = swiftpm ]; then echo wrong; else echo ${adapters.swift.revision}; fi
   elif [ "$2" = '${fork}' ]; then echo ${revision}
+  elif [ "$FAULT" = moved ] && [ -f built ]; then echo ${"b".repeat(40)}
   else echo ${"a".repeat(40)}; fi`)
   tool("rustc", "echo rustc")
   for (const [exe, flag, output] of [["swift", "--disable-automatic-resolution", swift], ["cargo", "--locked", rust]]) {
     tool(exe, `if [ "$1" = build ]; then
       case " $* " in *" ${flag} "*) ;; *) exit 3 ;; esac
       if [ "$FAULT" = ${exe} ]; then echo 'compile failed' >&2; exit 1; fi
+      touch built
+      if [ "${exe}" = cargo ]; then
+        if [ "$FAULT" = noArtifact ]; then exit 0; fi
+        dir="$PWD"
+        if [ "$FAULT" = redirected ]; then dir="$PWD/other"; fi
+        echo '{"reason":"compiler-artifact","target":{"name":"automerge-eval-rust","kind":["bin"]},"executable":"'"$dir"'/${rust}"}'
+        if [ "$FAULT" = redirected ]; then exit 0; fi
+      fi
       printf fresh > '${output}'
     else echo version; fi`)
   }
@@ -66,10 +75,12 @@ function checkout(t) {
     exit 1`)
   return fault => {
     const dir = join(root, "out-" + fault)
-    const result = spawnSync(process.execPath, ["runner/evidence.js", "capture", dir], {
-      cwd: root, encoding: "utf8", env: { ...process.env, PATH: root + delimiter + process.env.PATH, FAULT: fault },
-    })
-    return { ...result, dir }
+    rmSync(join(root, "built"), { force: true })
+    const env = { ...process.env, PATH: root + delimiter + process.env.PATH, FAULT: fault }
+    const run = args => spawnSync(process.execPath, args, { cwd: root, encoding: "utf8", env })
+    const live = () => run(["--input-type=module", "-e",
+      'import { evidenceContext } from "./runner/evidence.js"; evidenceContext(process.argv[1], {live:true})', dir])
+    return { ...run(["runner/evidence.js", "capture", dir]), dir, live, put }
   }
 }
 
@@ -86,10 +97,25 @@ test("capture rebuilds both adapters before fingerprinting and returns the stric
 test("capture refuses stale binaries, dirty or wrong checkouts, and mid-run changes", t => {
   const run = checkout(t)
   for (const [fault, reason] of [["cargo", /compile failed/], ["swift", /compile failed/],
-    ["dirty", /dirty checkout/], ["swiftpm", /wrong SwiftPM checkout/], ["drift", /build inputs changed/]]) {
+    ["redirected", /Cargo executable/], ["noArtifact", /Cargo executable/],
+    ["moved", /evals checkout changed during build/], ["dirty", /dirty checkout/], ["swiftpm", /wrong SwiftPM checkout/], ["drift", /build inputs changed/]]) {
     const { status, stderr, dir } = run(fault)
     assert.equal(status, 2, fault)
     assert.match(stderr, reason)
     assert(!existsSync(join(dir, "index.json")))
   }
+})
+
+test("companions bind to the exact index and live inputs; offline reading needs neither build", t => {
+  const { dir, live, put } = checkout(t)("none")
+  const offline = evidenceContext(dir)
+  assert.equal(live().status, 0)
+  put("adapters/javascript/main.js", "changed")
+  assert.match(live().stderr, /live adapter files differ/)
+  put("adapters/javascript/main.js", "adapter")
+  put("package-lock.json", "{}")
+  assert.match(live().stderr, /live input changed: package-lock.json/)
+  assert.deepEqual(evidenceContext(dir), offline)
+  writeFileSync(join(dir, "index.json"), JSON.stringify(offline.index))
+  assert.notEqual(evidenceContext(dir).indexSha256, offline.indexSha256)
 })
