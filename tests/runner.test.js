@@ -620,6 +620,8 @@ test("tiered generator profiles produce valid capability-gated schedules", () =>
     for (const disjoint of MODELLED.includes(profile) ? [false] : [false, true]) {
       for (let seed = 42; seed < 52; seed++) {
         const s = validateScenario(generate(seed, { profile, disjoint }))
+        const version = profile === "values" ? 2 : MODELLED.includes(profile) ? 1 : 3
+        assert.ok(s.source.endsWith(`.js v${version} (${profile})`), s.source)
         if (profile === "core") {
           assert.ok(!s.requires.includes("list@1"))
           assert.ok(!s.requires.includes("binary@1"))
@@ -645,6 +647,10 @@ test("pastvalues revisits both branches and the deletion at their exact heads af
     const current = validateScenario(generate(seed, { profile: "values" }))
     const s = validateScenario(generate(seed, { profile: "pastvalues" }))
     assert.equal(s.category, "interop")
+    assert.deepEqual(current.steps, generate(seed, { profile: "values" }).steps)
+    assert.deepEqual(s.steps, generate(seed, { profile: "pastvalues" }).steps)
+    assert.equal(current.source, "generators/values.js v2 (values)")
+    assert.equal(s.source, "generators/values.js v1 (pastvalues)")
     assert.deepEqual(s.requires, [...current.requires, "history@1"])
     const reload = s.steps.findIndex((step) => step.op === "load" && step.doc === "c")
     assert.equal(s.steps[reload].side, "reader")
@@ -859,7 +865,9 @@ test("the conflict model counts increments and replaces plain values", () => {
 
 test("values keeps concurrent winners and distinct candidates separate through competing resolutions", () => {
   const winners = new Set()
-  const ciPatterns = new Set()
+  const firstTenPatterns = new Set()
+  const statusSizes = new Set()
+  const scalarTypes = new Set()
   const equalWriters = new Set()
   for (let seed = 42; seed < 142; seed++) {
     const s = validateScenario(generate(seed, { profile: "values" }))
@@ -872,12 +880,14 @@ test("values keeps concurrent winners and distinct candidates separate through c
     assert.equal(checks.merged.expect.changeCount, writers + 1)
     assert.equal(merged["/title"].length, writers)
     // Classify the actual writes, independently of the model's conflict sets.
-    const statuses = s.steps
-      .filter((step) => step.op === "edit")
-      .slice(1, writers + 1)
-      .map((step) => step.do.find(([, [key]]) => key === "status")[2])
+    const branches = s.steps.filter((step) => step.op === "edit").slice(1, writers + 1)
+    for (const step of branches) {
+      for (const [, [key], value] of step.do) scalarTypes.add(key + ":" + Object.keys(value)[0])
+    }
+    const statuses = branches.map((step) => step.do.find(([, [key]]) => key === "status")[2])
     const distinct = new Set(statuses.map((value) => JSON.stringify(value)))
-    if (seed < 52) ciPatterns.add(distinct.size === 1 ? "equal" : distinct.size === writers ? "distinct" : "mixed")
+    statusSizes.add(`${writers}:${distinct.size}`)
+    if (seed < 52) firstTenPatterns.add(distinct.size === 1 ? "equal" : distinct.size === writers ? "distinct" : "mixed")
     const status = checks.mergedWinner.expect.state.status
     if (distinct.size === 1) {
       equalWriters.add(writers)
@@ -922,7 +932,10 @@ test("values keeps concurrent winners and distinct candidates separate through c
     assert.equal(checks.rewritten.expect.changeCount, writers + 5)
     assert.ok(checks.rewritten.expect.state.status)
   }
-  assert.deepEqual(ciPatterns, new Set(["equal", "mixed", "distinct"]))
+  // Seeds 42–141 cover every possible number of distinct status values per writer count.
+  assert.deepEqual(statusSizes, new Set(["2:1", "2:2", "3:1", "3:2", "3:3", "4:1", "4:2", "4:3", "4:4"]))
+  assert.deepEqual(scalarTypes, new Set(["title:str", "title:int", "title:bytes", "status:str", "status:int", "status:bytes"]))
+  assert.deepEqual(firstTenPatterns, new Set(["equal", "mixed", "distinct"]))
   assert.deepEqual(equalWriters, new Set([2, 3, 4]))
   assert.equal(winners.size, 2)
 })
