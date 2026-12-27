@@ -1,5 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { Adapter } from "../runner/adapter.js"
 import { checkHistory, evaluate } from "../runner/evaluate.js"
 import { ballot, checkBallotHistory, route } from "../runner/migration.js"
@@ -16,6 +18,37 @@ test("migration requires three distinct pins and cannot run as an ordinary pair"
   assert.throws(() => validateScenario({ ...s, category: "interop" }), /relay role/)
   s.steps.find((x) => x.op === "merge").from = "middle"
   assert.throws(() => validateScenario(s, { migration: true }), /invalid local/)
+})
+
+test("an alternate manifest selects the fork and travels with the reproduction command", (t) => {
+  const dir = mkdtempSync("migration-")
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const file = dir + "/fork pins.json"
+  // Stand in for the native builds with real JS processes on every platform.
+  const [, js, old] = route(["rust", "javascript", "javascript-3.5.0"])
+  const manifest = {
+    protocol: 2,
+    adapters: { swift: js, javascript: js, rust: js },
+    builds: { "rust-0.12.0": { ...old, family: "rust" }, "swift-fork": { ...js, family: "swift" } },
+  }
+  writeFileSync(file, JSON.stringify(manifest))
+  function run(...names) {
+    const args = ["runner/migration.js", "--manifest", file, ...names]
+    const { results: [result] } = JSON.parse(execFileSync(process.execPath, args, { encoding: "utf8" }))
+    assert.equal(result.status, "passed")
+    assert.equal(result.reproduce, `npm run migration -- --manifest '${file}' ${result.adapters.join(" ")}`)
+    return result
+  }
+  const names = ["swift", "rust-0.12.0", "swift-fork"]
+  assert.throws(() => route(["rust", "javascript", "swift-fork"]), /unknown build swift-fork/)
+  const fork = run(...names)
+  assert.deepEqual(fork.adapters, names)
+  assert.deepEqual(fork.versions, [js.version, old.version, js.version])
+  assert.deepEqual(run().adapters, ["rust-0.12.0", "javascript", "rust"])
+  assert.throws(() => route(["rust", "javascript", "javascript-3.5.0"], file), /unknown build/)
+  manifest.adapters.swift = { ...js, platforms: [] }
+  writeFileSync(file, JSON.stringify(manifest))
+  assert.throws(() => route(["rust", "javascript", "swift-fork"], file), /swift-fork cannot run here/)
 })
 
 test("all three roles must support the journey", async () => {

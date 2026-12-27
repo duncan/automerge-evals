@@ -1,7 +1,8 @@
+import { parseArgs } from "node:util"
 import { pathToFileURL } from "node:url"
 import { Adapter } from "./adapter.js"
 import { compare, Difference, evaluate } from "./evaluate.js"
-import { read, root, validateScenario } from "./schema.js"
+import { read, readManifest, root, validateScenario } from "./schema.js"
 
 // A fresh commit may have any hash. Once observed, that hash, its author and its
 // exact immediate dependencies must survive every subsequent edit and merge.
@@ -27,9 +28,8 @@ export function ballot() {
   return validateScenario(read(root + "migrations/offline-votes.json"), { migration: true })
 }
 
-export function route(names) {
-  const { adapters, builds } = read(root + "versions.json")
-  const pinned = { ...adapters, ...builds }
+export function route(names, file) {
+  const { refs: pinned } = readManifest(file)
   if (new Set(names).size !== 3 || names.length !== 3) throw Error("expected three distinct build names")
   return names.map((name) => {
     if (!Object.hasOwn(pinned, name)) throw Error("unknown build " + name)
@@ -38,9 +38,16 @@ export function route(names) {
   })
 }
 
-async function main(names) {
-  if (!names.length) names = ["rust-0.12.0", "javascript", "rust"]
-  const builds = route(names)
+function quote(arg) {
+  return /^[\w./-]+$/.test(arg) ? arg : "'" + arg.replaceAll("'", "'\\''") + "'"
+}
+
+async function main(args) {
+  const { values: { manifest }, positionals } = parseArgs({
+    args, allowPositionals: true, options: { manifest: { type: "string" } },
+  })
+  const names = positionals.length ? positionals : ["rust-0.12.0", "javascript", "rust"]
+  const builds = route(names, manifest)
   const scenario = ballot()
   const pool = new Map()
   try {
@@ -54,7 +61,8 @@ async function main(names) {
         Object.assign(result, e, { status: "failed", error: e.message, basis: "invariant", source: scenario.source })
       }
     }
-    result.reproduce = "npm run migration -- " + names.join(" ")
+    const selected = manifest ? ["--manifest", manifest] : []
+    result.reproduce = "npm run migration -- " + [...selected, ...names].map(quote).join(" ")
     console.log(JSON.stringify({ format: 1, summary: { [result.status]: 1 }, results: [result] }, null, 2))
     if (result.status !== "passed") process.exitCode = 1
   } finally {
