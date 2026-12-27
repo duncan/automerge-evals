@@ -78,8 +78,11 @@ function checkout(t) {
     rmSync(join(root, "built"), { force: true })
     const env = { ...process.env, PATH: root + delimiter + process.env.PATH, FAULT: fault }
     const run = args => spawnSync(process.execPath, args, { cwd: root, encoding: "utf8", env })
-    const live = () => run(["--input-type=module", "-e",
-      'import { evidenceContext } from "./runner/evidence.js"; evidenceContext(process.argv[1], {live:true})', dir])
+    const live = (fault = "none") => {
+      env.FAULT = fault
+      return run(["--input-type=module", "-e",
+        'import { evidenceContext } from "./runner/evidence.js"; evidenceContext(process.argv[1], {live:true})', dir])
+    }
     return { ...run(["runner/evidence.js", "capture", dir]), dir, live, put }
   }
 }
@@ -110,10 +113,13 @@ test("companions bind to the exact index and live inputs; offline reading needs 
   const { dir, live, put } = checkout(t)("none")
   const offline = evidenceContext(dir)
   assert.equal(live().status, 0)
-  const runtime = structuredClone(offline.index)
-  runtime.environment.node = "other"
-  writeFileSync(join(dir, "index.json"), JSON.stringify(runtime))
-  assert.match(live().stderr, /live runtime changed/)
+  assert.match(live("moved").stderr, /wrong live evals revision/)
+  for (const key of ["node", "platform", "arch"]) {
+    const runtime = structuredClone(offline.index)
+    runtime.environment[key] = "other"
+    writeFileSync(join(dir, "index.json"), JSON.stringify(runtime))
+    assert.match(live().stderr, /live runtime changed/, key)
+  }
   writeFileSync(join(dir, "index.json"), JSON.stringify(offline.index, null, 2) + "\n")
   put("adapters/javascript/main.js", "changed")
   assert.match(live().stderr, /live adapter files differ/)
@@ -123,4 +129,28 @@ test("companions bind to the exact index and live inputs; offline reading needs 
   assert.deepEqual(evidenceContext(dir), offline)
   writeFileSync(join(dir, "index.json"), JSON.stringify(offline.index))
   assert.notEqual(evidenceContext(dir).indexSha256, offline.indexSha256)
+})
+
+test("verification through a symlinked directory cannot silently succeed", t => {
+  const tmp = mkdtempSync(join(tmpdir(), "evidence-link-"))
+  t.after(() => rmSync(tmp, { recursive: true, force: true }))
+  symlinkSync(resolve("runner"), join(tmp, "alias"), "dir")
+  for (const cli of ["failure-attribution", "migration", "results", "format-results"]) {
+    const result = spawnSync(process.execPath, [join(tmp, "alias", cli + ".js"), "--not-an-option"], { encoding: "utf8" })
+    assert.notEqual(result.status, 0, cli)
+    assert.match(result.stderr, /usage:|Unknown option/i, cli)
+  }
+  const fallback = spawnSync(process.execPath, ["--input-type=module", "-e", `
+    import { isMain } from "./runner/is-main.js"
+    if (!isMain({ url: new URL("./runner/evidence.js", import.meta.url).href })) process.exit(1)
+  `, join(tmp, "alias", "evidence.js")])
+  assert.equal(fallback.status, 0, fallback.stderr.toString())
+  const { dir } = checkout(t)("none")
+  const run = path => spawnSync(process.execPath, [join(tmp, "alias", "evidence.js"), "verify", path], { encoding: "utf8" })
+  const missing = run(join(tmp, "absent"))
+  assert.equal(missing.status, 2)
+  assert.match(missing.stderr, /ENOENT/)
+  const valid = run(dir)
+  assert.equal(valid.status, 0, valid.stderr)
+  assert.equal(JSON.parse(valid.stdout).integrity, "verified")
 })

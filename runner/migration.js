@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util"
-import { pathToFileURL } from "node:url"
+import { isMain } from "./is-main.js"
 import { Adapter } from "./adapter.js"
 import { compare, Difference, evaluate } from "./evaluate.js"
 import { read, readManifest, root, validateScenario } from "./schema.js"
@@ -70,7 +70,7 @@ async function main(args) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+if (isMain(import.meta))
   main(process.argv.slice(2)).catch((e) => {
     console.error(e.message)
     process.exitCode = 2

@@ -5,7 +5,7 @@ import { execFileSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { pathToFileURL } from "node:url"
+import { isMain } from "./is-main.js"
 import { indexUpgrade } from "./failure-attribution.js"
 import { deriveBuilds } from "./readiness-builds.js"
 import { root } from "./schema.js"
@@ -179,7 +179,7 @@ function capture(dir, id) {
   writeFileSync(join(dir, "index.json"), JSON.stringify(index, null, 2) + "\n")
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta)) {
   try {
     const [mode, path, flag, value, ...extra] = process.argv.slice(2)
     const capturing = mode === "capture"
