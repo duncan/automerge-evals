@@ -28,6 +28,7 @@ jobs:
       - run: npm run build
         env:
           RUSTUP_TOOLCHAIN: '1.91.1'
+      - run: cargo +1.91.1 test --locked --manifest-path adapters/rust/Cargo.toml --test incremental_patch_log
       - run: npm run build:versions
         env:
           RUSTUP_TOOLCHAIN: '1.91.1'
