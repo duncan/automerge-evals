@@ -1,4 +1,8 @@
-import { readFileSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { deriveBuilds } from "../runner/readiness-builds.js"
 
 const read = (file) => readFileSync(new URL("../" + file, import.meta.url), "utf8")
 export const revision = "4ec9e56cbc95904aec2938dcf9a8e18e5c8942e6"
@@ -40,4 +44,37 @@ export function inputs() {
     "rust.Cargo.lock": read("adapters/rust/Cargo.lock"),
     "javascript.package-lock.json": read("adapters/javascript/package-lock.json"),
   }
+}
+
+// Synthetic evidence assembled without Swift, Git or an executable adapter.
+export function bundle(t) {
+  const dir = mkdtempSync(join(tmpdir(), "evidence-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const files = { ...inputs(), "package-lock.json": "{}" }
+  const evalsRevision = "a".repeat(40), id = "a-case"
+  const builds = deriveBuilds(files, evalsRevision)
+  const identity = name => ({ name, version: builds[name].version, revision: builds[name].revision })
+  const side = name => ({ id, status: "passed", reproduce: "example", adapters: [name], versions: [builds[name].version] })
+  const row = { id, suite: "scenario", before: side("swift"), after: side("swift-fork"),
+    from: "passed", to: "passed", transition: "still-passing" }
+  const report = { format: 1, baseline: identity("swift"), candidate: identity("swift-fork"),
+    peers: [identity("rust"), identity("javascript")], summary: { "still-passing": 1 }, exitCode: 0, results: [row] }
+  const command = ["./automerge-eval", "upgrade", "--manifest", "generated/head/automerge-swift/Evals/.build/versions.json",
+    "--baseline", "swift", "--candidate", "swift-fork", "--peer", "rust", "--peer", "javascript", "--id", id, "--json"]
+  const index = { format: "swift-evidence/v1", evalsRevision, builds, upgrade: { id, command, exitCode: 0 },
+    environment: { platform: "darwin", arch: "arm64", node: "22", swift: "6", rustc: "1", forkRustc: "1" },
+    binaryDigests: Object.fromEntries([...Object.keys(builds), "wasm"].map(name => [name, "a".repeat(64)])) }
+  const catalog = [{ id, fixture: false, interop: false }, { id: "other", fixture: true, interop: false }]
+  function save() {
+    files["catalog.json"] = JSON.stringify(catalog)
+    files["upgrade.json"] = JSON.stringify(report)
+    index.sha256 = {}
+    for (const [file, text] of Object.entries(files)) {
+      writeFileSync(join(dir, file), text)
+      index.sha256[file] = createHash("sha256").update(text).digest("hex")
+    }
+    writeFileSync(join(dir, "index.json"), JSON.stringify(index))
+  }
+  save()
+  return { dir, index, report, row, catalog, save }
 }
