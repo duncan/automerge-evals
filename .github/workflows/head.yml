@@ -91,7 +91,7 @@ jobs:
         if: ${{ !cancelled() }}
         shell: bash
         env:
-          RANDOM_PROFILES: transfer sync incremental limits long
+          RANDOM_PROFILES: transfer sync incremental limits long values
         run: |
           {
             status=0

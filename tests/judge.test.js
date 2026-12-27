@@ -66,7 +66,7 @@ test("random schedules cover every profile but graphemes, and exchange with the 
     assert.equal(runs.some((r) => r.includes("--profile " + profile + " ")), profile !== "graphemes", profile)
   assert.ok(runs.some((r) => r.includes("--profile long --seed 7 --count 1 ")))
   assert.ok(runs.some((r) => r.includes("--profile limits --seed 7 --count 3 ")))
-  for (const profile of ["sync", "rich", "incremental", "transfer", "limits", "long"]) {
+  for (const profile of ["sync", "rich", "incremental", "transfer", "limits", "long", "values"]) {
     const own = runs.filter((r) => r.includes("--profile " + profile + " "))
     assert.ok(own.some((r) => r.includes("--pair candidate,rust")), profile)
     assert.ok(own.some((r) => r.includes("--pair rust,candidate")), profile)

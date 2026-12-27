@@ -26,7 +26,7 @@ function artifact() {
   save("behavior", [result("basic", ["rust"]), result("wide", ["javascript"], "numeric64@1")])
   save("reference", names.map((name) => result("portable", [name])))
   save("interop", pairs.map((pair) => result("exchange", pair)))
-  for (const file of ["random", "disjoint"]) {
+  for (const file of ["random", "values", "disjoint"]) {
     save(file, pairs.map((pair) => ({ ...result(file + "-42", pair), seed: 42 })))
   }
   function render(name) {
@@ -43,6 +43,8 @@ test("two-adapter reports include both directions and count self-pairs once with
     assert.ok(stdout.includes(adapters[name].revision))
     assert.match(stdout, /\| Interoperability \| 3 \| 0 \|/)
     assert.match(stdout, /\| Disjoint scalar keys \(1 seed\) \| 3 \| 0 \|/)
+    assert.match(stdout, /\| Shared scalar keys, distinct values \(1 seed\) \| 3 \| 0 \|/)
+    assert.doesNotMatch(stdout, /values-42/)
     assert.doesNotMatch(stdout, /Swift/)
     if (name === "rust") assert.doesNotMatch(stdout, /numeric64@1/)
     else assert.match(stdout, /numeric64@1.*wide/)

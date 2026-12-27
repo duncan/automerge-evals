@@ -258,7 +258,7 @@ test("nearby seeds vary the first replica's schedule", () => {
       // The sync profile varies the edits before its first connection.
       if (profile === "sync") steps.splice(steps.findIndex((s) => s.op === "connect"))
       // The conflicts profile saves once per round, and twice at the end.
-      const counted = { sync: "edit", conflicts: "save" }[profile] ?? (rounds ? "cursor" : "edit")
+      const counted = { sync: "edit", conflicts: "save", values: "fork" }[profile] ?? (rounds ? "cursor" : "edit")
       const edits = steps.filter((s) => s.op === counted && (counted !== "edit" || s.doc === "a"))
       lengths.set(edits.length, (lengths.get(edits.length) ?? 0) + 1)
     }
@@ -805,6 +805,48 @@ test("the conflict model counts increments and replaces plain values", () => {
   assert.deepEqual(right.at("k").map(valueOf), [{ bool: true }])
   // Nothing changed the original.
   assert.deepEqual(base.at("k").map(valueOf), [{ counter: "1" }])
+})
+
+test("values keeps concurrent winners and distinct candidates separate through competing resolutions", () => {
+  const winners = new Set()
+  let duplicates = 0
+  for (let seed = 42; seed < 142; seed++) {
+    const s = validateScenario(generate(seed, { profile: "values" }))
+    assert.deepEqual(s.requires, ["binary@1", "changes@1", "conflict-values@1", "core@1"])
+    assert.equal(s.category, "interop")
+    const checks = Object.fromEntries(s.steps.filter((step) => step.op === "check").map((step) => [step.as, step]))
+    const writers = s.steps.filter((step) => step.op === "fork").length + 1
+    const merged = checks.merged.expect.conflictValues
+    assert.equal(checks.merged.expect.headCount, writers)
+    assert.equal(merged["/title"].length, writers)
+    assert.ok(merged["/status"].length >= 2)
+    if (merged["/status"].length < writers) duplicates++
+    assert.equal(checks.loaded.same, "merged")
+    const titles = []
+    for (const doc of ["a", "b"]) {
+      const partial = checks["partial-" + doc]
+      assert.deepEqual(partial.expect.conflictValues, { "/status": merged["/status"] })
+      titles.push(checks[partial.as + "Winner"].expect.state.title)
+    }
+    const crossed = checks.crossed.expect.conflictValues
+    assert.deepEqual(new Set(crossed["/title"]), new Set(titles))
+    assert.deepEqual(crossed["/status"], merged["/status"])
+    assert.equal(checks.crossed.expect.headCount, 2)
+    assert.equal(checks.crossedWinner.basis, "reference")
+    assert.equal(checks.crossed.basis ?? s.basis, "invariant")
+    const winner = checks.crossedWinner.expect.state.title
+    const reader = s.steps.find((step) => step.side === "reader")
+    const side = reader.actor > s.steps[0].actor ? 1 : 0
+    assert.deepEqual(winner, titles[side])
+    winners.add(side)
+    assert.equal(checks.converged.same, "crossed")
+    assert.deepEqual(checks.resolved.expect.conflictValues, {})
+    assert.equal(checks.returned.same, "resolved")
+    assert.deepEqual(checks.rewritten.expect.conflictValues, {})
+    assert.ok(checks.rewritten.expect.state.status)
+  }
+  assert.ok(duplicates > 0)
+  assert.equal(winners.size, 2)
 })
 
 test("the conflicts profile builds on conflicts in maps and lists", () => {
@@ -1911,6 +1953,12 @@ test("verifyCoverageReport derives gaps and xfails from scenarios and catches lo
         ),
       /unexplained missing capability binary@1/,
     )
+    const pairs = adapters.flatMap((a) => adapters.map((b) => ({ id: "values-42", adapters: [a, b], status: "passed" })))
+    verifyCoverageReport(mkReport(pairs), { platform })
+    pairs.at(-1).status = "unsupported"
+    pairs.at(-1).reason = "conflict-values@1"
+    assert.throws(() => verifyCoverageReport(mkReport(pairs), { platform }), /distinct-value schedule must run/)
+
     // Unsupported disjoint schedule fails on BOTH platforms (using JS numeric64@1)
     assert.throws(
       () =>
