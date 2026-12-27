@@ -42,7 +42,7 @@ export function generateValues(pick) {
   const shared = scalar(1)
   for (const [i, { doc, actor }] of branches.entries()) {
     const branch = new Candidates()
-    const status = i === 0 || (i > 1 && pick([true, false])) ? shared : scalar(i + 1)
+    const status = i === 0 || pick([true, false]) ? shared : scalar(i + 1)
     const edits = [["title", scalar(i + 1)], ["status", status]]
     if (pick([true, false])) edits.reverse()
     edits.forEach(([key, value], j) => branch.set(key, value, 3 + j, actor))
@@ -56,7 +56,7 @@ export function generateValues(pick) {
   add("check", "b", { as: "loaded", same: "merged" })
 
   // Each side resolves only the title. Crossing the two resolutions must bring back just those
-  // two candidates, not any of the superseded titles. The status conflict survives throughout.
+  // two candidates, not any of the superseded titles. The status assignments survive throughout.
   const crossed = new Candidates()
   for (const [doc, actor, value] of [["a", first, scalar(5)], ["b", reader, scalar(6)]]) {
     const local = values.clone()
