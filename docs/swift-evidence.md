@@ -19,7 +19,7 @@ Use a **new directory** under `generated/` or outside the checkout, with an exis
 npm run --silent evidence -- capture generated/counter --id list-increment-conflict
 ```
 
-Before recording fingerprints, capture runs the locked Cargo and SwiftPM builds of the pinned adapters, even when executables already exist. Both may reuse their build caches. A failed build stops capture rather than using an older binary. Build logs go to stderr. The fork still needs its own build step above; capture checks its manifest against the clean fork checkout.
+Before recording fingerprints, capture runs the locked Cargo and SwiftPM builds of the pinned adapters, even when executables already exist. Both may reuse their build caches. A failed build stops capture rather than using an older binary. Capture also checks Cargo’s reported executable path. If `CARGO_BUILD_TARGET` or Cargo’s `build.target` redirects the build, remove that override before capturing. Build diagnostics go to stderr. The fork still needs its own build step above; capture checks its manifest against the clean fork checkout.
 
 Capture runs the existing `upgrade --json` command. It preserves the strict process exit: **0** clear, **1** blocked, **2** infrastructure error or all comparisons not run. A valid blocked or infrastructure report is still evidence. Capture or validation errors also exit 2. A directory without `index.json` isn't a finished bundle.
 
@@ -42,3 +42,5 @@ Verification reads files only. It doesn't need the original build paths, Swift, 
 - `versions.json`, `fork-manifest.json`, `Package.resolved`, the Cargo locks and the npm locks preserve the declared dependencies. The verifier derives the identities again from those inputs. The fork manifest contains the original absolute adapter path; inspect it before sharing. Verification never executes archived commands.
 
 The index is not signed. Keep it with a trusted build record: digests detect changed files relative to the index, not a coordinated rewrite. Binaries aren't bundled; offline verification cannot rehash them or prove which code was linked. The JavaScript core version is a manifest declaration, not a measurement of the Wasm binary. Cargo parsing is restricted to the generated v4 layout used here. Registry checksums and resolved Git pins are distinct; dirty worktrees and local patch overlays aren't supported. No generated schedules, migrations, native probes or attribution reports are included in this first bundle.
+
+Companion reports identify this bundle by the SHA-256 of the original `index.json` bytes. Preserve the file verbatim. Live collection requires the same clean checkouts, adapter fingerprints and input files; copying a bundle elsewhere for offline verification does not.
