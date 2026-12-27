@@ -140,9 +140,9 @@ export const PROFILES = [...Object.keys(CAPABILITIES), ...MODELLED]
 // including changes inherited from a shared model. Replay reads saved steps, not this table.
 const VERSIONS = {
   core: 3, seq: 3, history: 3, rich: 3, marks: 3, spans: 3, graphemes: 3,
-  cursors: 1, elements: 1, blocks: 1, transfer: 1,
-  sync: 1, conflicts: 1, values: 2, pastvalues: 1,
-  patches: 1, incremental: 1, limits: 1, wide: 1, long: 1,
+  cursors: 2, elements: 2, blocks: 3, transfer: 3,
+  sync: 2, conflicts: 2, values: 2, pastvalues: 1,
+  patches: 2, incremental: 1, limits: 2, wide: 1, long: 1,
 }
 
 export function generate(seed, { disjoint = false, profile = "rich" } = {}) {
