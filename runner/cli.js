@@ -1,6 +1,6 @@
 import { parseArgs, isDeepStrictEqual } from "node:util"
 import { readdirSync, writeFileSync, mkdirSync } from "node:fs"
-import { root, read, compact, validateScenario } from "./schema.js"
+import { root, read, readManifest, compact, validateScenario } from "./schema.js"
 import { Adapter } from "./adapter.js"
 import { evaluate, evaluateWithOracle } from "./evaluate.js"
 import {
@@ -135,18 +135,7 @@ async function main() {
   }
   if (!["list", "validate", "run", "interop", "replay", "generate", "shrink", "fixtures", "judge", "upgrade"].includes(cmd))
     throw Error(help)
-  const manifest = read(o.manifest || root + "versions.json")
-  if (manifest.protocol !== 2) throw Error("unsupported manifest")
-  // Older builds take part only when named or with --versions.
-  const builds = manifest.builds || {}
-  const refs = { ...manifest.adapters }
-  for (const [name, build] of Object.entries(builds)) {
-    if (Object.hasOwn(manifest.adapters, name)) throw Error("build repeats adapter " + name)
-    if (!Object.hasOwn(manifest.adapters, build.family ?? ""))
-      throw Error("build " + name + " names an unknown family " + build.family)
-    refs[name] = { platforms: manifest.adapters[build.family].platforms, ...build }
-  }
-  if (!Object.keys(manifest.adapters).length) throw Error("manifest must declare adapters")
+  const { manifest, refs } = readManifest(o.manifest || undefined)
   if ([o.pair, o.adapter, o.all, o.versions].filter(Boolean).length > 1)
     throw Error("choose just one of --pair, --all, --versions and --adapter")
   if (cmd === "judge") {
