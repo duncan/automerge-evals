@@ -4,7 +4,7 @@
 import { execFile } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
 import { relative, resolve } from "node:path"
-import { pathToFileURL } from "node:url"
+import { isMain } from "./is-main.js"
 import { parseArgs, promisify } from "node:util"
 import { labelOf, root, read } from "./schema.js"
 
@@ -125,7 +125,7 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href)
+if (isMain(import.meta))
   main().catch((e) => {
     console.error(e.message)
     process.exitCode = 1

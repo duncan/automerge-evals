@@ -1,6 +1,6 @@
 // Read upgrade artifacts only. Neither xfail reasons nor issue links are signatures.
 import { isDeepStrictEqual as equal } from "node:util"
-import { pathToFileURL } from "node:url"
+import { isMain } from "./is-main.js"
 import { read, root } from "./schema.js"
 import { classify } from "./upgrade.js"
 
@@ -99,7 +99,7 @@ export function attribution(target, references) {
   return { baseline: target.baseline, candidate, findings }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta)) {
   try {
     const [target, ...refs] = process.argv.slice(2)
     if (!refs.length) throw Error("usage: node runner/failure-attribution.js TARGET.json REFERENCE.json ...")

@@ -4,7 +4,7 @@
 // reference implementation.
 import { readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { pathToFileURL } from "node:url"
+import { isMain } from "./is-main.js"
 import { isDeepStrictEqual, parseArgs } from "node:util"
 import { RULES } from "../generators/format-rules.js"
 import { Adapter, Rejection } from "./adapter.js"
@@ -166,7 +166,7 @@ async function main() {
   else if (updated !== text) throw Error("The binary format results are out of date. Run npm run format-rules")
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href)
+if (isMain(import.meta))
   main().catch((e) => {
     console.error(e.message)
     process.exitCode = 1
