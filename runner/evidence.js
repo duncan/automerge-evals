@@ -109,6 +109,8 @@ export function evidenceContext(dir, { live = false } = {}) {
   if (live) {
     const current = snapshot()
     assert.equal(current.evalsRevision, index.evalsRevision, "wrong live evals revision")
+    const { platform, arch, node } = index.environment
+    assert.deepEqual([process.platform, process.arch, process.version], [platform, arch, node], "live runtime changed")
     assert.deepEqual(current.builds, index.builds, "live builds differ from evidence")
     assert.deepEqual(current.binaryDigests, index.binaryDigests, "live adapter files differ from evidence")
     for (const [file, text] of Object.entries(current.contents)) {
