@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "id": "patch-unicode-mark-names",
+  "description": "A diff from empty reproduces both marks on the same character when their names are canonically equivalent but have different scalars.",
+  "category": "patches",
+  "basis": "invariant",
+  "source": "Distinct mark names identify independent formatting. Saving and loading preserves it, and applying a diff must reproduce the marks read directly.",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "check", "doc": "a", "as": "empty"},
+    {"op": "edit", "doc": "a", "do": [
+      ["put", ["t"], {"text": "x"}],
+      ["mark", ["t"], 0, 1, "\u00e9", {"int": "1"}, "none"],
+      ["mark", ["t"], 0, 1, "e\u0301", {"int": "2"}, "none"]
+    ]},
+    {"op": "check", "doc": "a", "as": "marked", "expect": {
+      "state": {"t": {"text": "x"}},
+      "marks": {"/t": [
+        {"name": "e\u0301", "start": 0, "end": 1, "value": {"int": "2"}},
+        {"name": "\u00e9", "start": 0, "end": 1, "value": {"int": "1"}}
+      ]}
+    }},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file"},
+    {"op": "check", "doc": "b", "as": "loaded", "same": "marked"},
+    {"op": "diff", "doc": "b", "before": "empty", "after": "loaded", "as": "replay"}
+  ]
+}
