@@ -19,6 +19,8 @@ Use a **new directory** under `generated/` or outside the checkout, with an exis
 npm run --silent evidence -- capture generated/counter --id list-increment-conflict
 ```
 
+Before recording fingerprints, capture runs the locked Cargo and SwiftPM builds of the pinned adapters, even when executables already exist. Both may reuse their build caches. A failed build stops capture rather than using an older binary. Build logs go to stderr. The fork still needs its own build step above; capture checks its manifest against the clean fork checkout.
+
 Capture runs the existing `upgrade --json` command. It preserves the strict process exit: **0** clear, **1** blocked, **2** infrastructure error or all comparisons not run. A valid blocked or infrastructure report is still evidence. Capture or validation errors also exit 2. A directory without `index.json` isn't a finished bundle.
 
 ## Verify offline
