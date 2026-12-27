@@ -107,6 +107,41 @@ For CI, save `--json` stdout even on nonzero exit. `results` includes every row,
 * **1**: a passing case now fails (even an expected failure), coverage was lost, a failure changed (step, path, actual value or error), or the candidate has an unrecognized failure, including in newly covered cases.
 * **2**: infrastructure error on either side (takes precedence), nothing ran on either build, or input/setup error. Input errors may produce only a diagnostic on stderr.
 
+An adapter crash or timeout during a request is an **infrastructure error**, even on the baseline, even if both builds crash alike. Look for `error` and, when available, the `crash` signature in `before` or `after`. A process that answered `hello` can be restarted for the next case; later passes do not clear exit 2. A valid protocol rejection during a scenario is different: it can fail an assertion or match an xfail. A rejection during setup (`hello` or `reset`) blocks as infrastructure.
+
+### Review an exception for one release
+
+By default the strict gate above is the only verdict. To make a separate release decision, **first** inspect the strict JSON and reproduce each regression. Then pass a reviewed external JSON file with `--accepted-regressions FILE` on the same `upgrade` command. This is separate from the build `--manifest`; no exceptions are loaded automatically. It does not change scenario expectations, xfails, or ordinary runs.
+
+For example, suppose a Swift candidate regresses on `list-increment-conflict` with the wrong list element tracked by [automerge#1847](https://github.com/automerge/automerge/issues/1847). This is an illustration, **not** a recommendation to ship it or a new Swift issue. The build identifiers below are placeholders; copy the full `baseline` and `candidate` objects from the actual report, and verify every field against the failure you reviewed.
+
+```json
+{
+  "format": 1,
+  "baseline": {"name":"swift", "version":"0.7.2", "revision":"BASE_REVISION"},
+  "candidate": {"name":"swift-fork", "version":"CANDIDATE_VERSION", "revision":"CANDIDATE_REVISION"},
+  "accept": [{
+    "suite": "scenario",
+    "id": "list-increment-conflict",
+    "signature": {
+      "status": "expected-failure",
+      "step": 12,
+      "operation": {"op":"check", "doc":"a", "as":"edited", "expect":{"state":{"l":{"list":[{"counter":"1"},{"str":"b"},{"str":"d"}]}}}},
+      "path": "edited/state/l/list/1/str",
+      "expected": {"str":"b"},
+      "actual": {"counter":"1"}
+    },
+    "issue": "https://github.com/automerge/automerge/issues/1847",
+    "reason": "Example only: this product disables list counter edits until the upstream fix."
+  }]
+}
+```
+
+* Only a `regression` with an assertion difference qualifies. Copy the signature fields above from `after` exactly, including the entire operation and JSON types. Omit `step` only for `fixture`. Neither adapter rejections nor infrastructure errors qualify. No exception covers lost coverage, unsupported/skipped cases, changed failures or any other transition.
+* `suite` is `scenario`, `fixture`, `self`, `writer` or `reader`. For `writer` and `reader` also include `peer` in the entry: the **full build object** from `peers`, not just the name. The direction is the role of the changing build. All builds need exact names, versions and revisions. No patterns, extra fields or duplicate decisions for the same suite, ID and peer. Each entry needs an HTTPS tracking issue URL and a nonblank reason. Invalid input exits 2.
+* With the file, `--json` keeps `results`, `summary` and the top-level `exitCode` **strict**. It adds `policy` with the reviewed builds, `accepted` matches, `resolved` entries (candidate now passes; remove them), and `stale` entries (wrong build, comparison not selected, different outcome or signature). Stale entries block, including when `--id` or omitted peers exclude a reviewed row. Use a file scoped to the run.
+* CI gets **`policy.exitCode`**: 0 (`allowed`) if no stale entries or unaccepted blockers remain, 1 (`blocked`) otherwise, with 2 (`infrastructure-error`) still taking precedence for infrastructure or nothing run. For example, an accepted regression alone gives strict `exitCode: 1` and `policy.exitCode: 0`. Keep the report with the release decision.
+
 ## Judge one implementation
 
 `./automerge-eval judge --adapter NAME` runs every layer against one adapter and ends with one verdict. [Add an implementation](implementing-an-adapter.md) says what it takes to pass.
