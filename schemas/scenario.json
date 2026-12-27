@@ -311,7 +311,7 @@
             "op": {"const": "create"},
             "doc": {"$ref": "#/definitions/name"},
             "actor": {"$ref": "#/definitions/actor"},
-            "side": {"const": "reader"}
+            "side": {"enum": ["reader", "relay"]}
           },
           "required": ["op", "doc", "actor"]
         },
@@ -359,7 +359,7 @@
             "actor": {"$ref": "#/definitions/actor"},
             "data": {"$ref": "#/definitions/pieces"},
             "drop": {"$ref": "#/definitions/index"},
-            "side": {"const": "reader"}
+            "side": {"enum": ["reader", "relay"]}
           },
           "required": ["op", "doc", "actor", "data"]
         },
@@ -372,7 +372,7 @@
             "actor": {"$ref": "#/definitions/actor"},
             "file": {"$ref": "#/definitions/upstreamFile"},
             "sha256": {"$ref": "#/definitions/sha256"},
-            "side": {"const": "reader"}
+            "side": {"enum": ["reader", "relay"]}
           },
           "required": ["op", "doc", "actor", "file", "sha256"]
         },

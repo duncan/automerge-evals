@@ -26,6 +26,22 @@ tests/random.sh 42 10
 
 The executable is also available as `node automerge-eval`. No global installation is needed. The runner never builds an adapter or refreshes an expectation on your behalf.
 
+## Three-build migration
+
+After the installs and builds above, replay [offline-votes](../migrations/offline-votes.json) with three distinct names from [versions.json](../versions.json):
+
+```sh
+npm run migration  # rust-0.12.0 → javascript → rust
+# On macOS, with Swift built:
+npm run migration -- swift rust-0.12.0 rust
+```
+
+The default crosses the JavaScript binding (3.6.0) between two Rust versions. Those are three builds, not three different Rust core releases. The macOS route uses three cores: Swift's 0.7.2, Rust 0.12.0 and Rust 0.13.0.
+
+The first build saves a ballot and keeps an offline fork. The second opens the file, edits the title and adds votes. The third applies the exported changes, writes again and sends a file home. The first merges with the offline vote, closes the ballot and sends the missing changes back to the third. The JSON scenario checks exact state, including seven votes, and full observations across each transfer. The [history checks](../runner/migration.js) use the hashes first observed for each commit to require the exact graph and authors after edits, both tips at merge and both dependencies on close. Fresh file bytes need not match.
+
+This is separate from the pair matrix and `replay`. Use `npm run --silent migration` for a JSON result with the build names, versions, checkpoints and reproduction command. Any non-pass, including a missing capability, exits nonzero.
+
 ## Coverage reports
 
 The [Evaluate workflow](../.github/workflows/evaluate.yml) publishes Rust and JavaScript reports on Ubuntu and macOS, plus Swift on macOS. The reports are not committed, because they would go stale. Each job shows them in its summary and saves the Markdown alongside the raw JSON in its `observations-*` artifact.

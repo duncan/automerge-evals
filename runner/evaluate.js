@@ -264,14 +264,15 @@ function pieces(bindings, { data, drop = 0 }) {
 // Far more rounds than any connection needs. Reaching it means that the two sides never settle.
 const ROUNDS = 100
 
-export async function execute(s, writer, reader, result) {
+export async function execute(s, writer, reader, result, relay) {
   const bindings = new Map(),
-    owners = new Map()
+    owners = new Map(),
+    roles = { reader, relay }
   for (const [i, step] of s.steps.entries()) {
     const { op, doc, side, from, actor, data, indices, at, since, expect, same, path, peer } = step
     result.step = i + 1
     result.operation = step
-    if (actor) owners.set(doc, side ? reader : owners.get(from) || writer)
+    if (actor) owners.set(doc, side ? roles[side] : owners.get(from) || writer)
     const adapter = owners.get(doc)
     const send = (op, fields = {}) => adapter.send({ op, doc, ...fields })
     const then = at ? { at: bindings.get(at).heads } : {}
@@ -503,7 +504,8 @@ export async function evaluate(s, pair, pool, work = execute) {
       if (missing.length) return { ...result, status: "unsupported", reason: missing.join(", ") }
       await adapter.send({ op: "reset" })
     }
-    await work(s, pool.get(pair[0]), pool.get(pair.at(-1)), result)
+    const relay = pair.length === 3 ? pool.get(pair[1]) : undefined
+    await work(s, pool.get(pair[0]), pool.get(pair.at(-1)), result, relay)
     delete result.step
     delete result.operation
     if (xfail && !xfail.path?.startsWith("oracle/"))
