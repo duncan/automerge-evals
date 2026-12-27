@@ -1,6 +1,6 @@
 # Swift readiness report (proposal)
 
-For one upstream Swift → fork comparison, what got worse, what still isn't tested, and what should we reproduce next? Start with a read-only Markdown view of saved JSON. No new test runner, combined pass rate or release gate. The examples below depend on proposed changes #60, #62 and #64.
+For one upstream Swift → fork comparison, what got worse, what still isn't tested, and what should we reproduce next? Start with a read-only Markdown view of saved JSON. No new test runner, combined pass rate or release gate. The examples below use the [upgrade and release policy](running.md#check-an-upgrade), [failure attribution](../runner/failure-attribution.js) and [three-build migration](running.md#three-build-migration) reports.
 
 ## What a reviewer would see
 
@@ -33,7 +33,7 @@ Check the index against the inputs before joining. Keep mismatched builds, evals
 | [Strict upgrade](running.md#check-an-upgrade) | Use `exitCode`, transition counts and both outcomes. Lead with blockers, then fixes, coverage changes and unchanged failures. Keep unexpected passes visible for xfail review. Coverage gained means executed, not passed. |
 | Attribution (#62) | Join by suite, ID and exact fixed peer, preserving writer/reader direction. Show reference outcomes and signature comparisons, including missing evidence. Keep the assertion's basis and source. |
 | Migration (#64) | Show `offline-votes` separately: `swift → rust-0.12.0 → swift-fork` and back, using the fork manifest. Include checkpoint or history difference and replay. Unsupported is a non-pass; pair successes cannot fill this row. |
-| Release policy (#60) | Only display `upgrade.policy` when supplied: verdict, exit code, accepted/resolved/stale entries, issues, reasons and mismatch causes. Even `allowed` leaves the strict regression visible. It covers neither migration nor native checks. |
+| Release policy (#60) | Only display `upgrade.policy` when supplied: verdict, exit code, accepted/resolved/stale entries, issues, reasons and mismatch causes. Even `allowed` leaves the strict regression visible. A case stops at its first failing assertion, so an accepted signature says nothing about later steps. Policy covers neither migration nor native checks. |
 
 **Inherited or unexplained?** An unchanged baseline failure predates the upgrade. A new Swift regression matching a pinned Rust assertion suggests inheritance from the core, not proof. Otherwise leave it unexplained, not “Swift bug”. A common issue number isn't a signature. For [#1847](../scenarios/regressions/list-increment-conflict.json), compare the locked and patched cores as separate candidates against the same baseline with the same Swift source, adapter, cases and peers. Give the patched build a distinct manifest identity so exceptions cannot carry over. A pass there supports a patch effect only for that build; never replace the pinned result.
 
