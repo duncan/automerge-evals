@@ -3,7 +3,7 @@
 Start with [setup](README.md#try-it). A useful change can be a single minimized scenario, a well-documented discrepancy, a model property or an adapter for an existing implementation.
 
 * Follow [writing evaluations](docs/writing-evals.md) and [implementing an adapter](docs/implementing-an-adapter.md). Give every port a stable upstream revision and test or issue reference. Preserve licenses and notices, including the Automerge contributors' [MIT notice](NOTICE) for adapted regressions. Do not copy data with unclear redistribution terms.
-* Keep the runner independent of Automerge internals. Put API conversions in adapters. Include a negative test when changing comparisons. Update the schema and protocol together, versioning incompatible changes.
+* Keep the runner independent of Automerge internals. Put API conversions in adapters. Include a negative test when changing comparisons. See the [evaluator mutation tests](docs/mutations.md) for examples. Update the schema and protocol together, versioning incompatible changes.
 * Run the [local checks](docs/running.md#all-implementations) and include results by status. For Rust changes also run `cargo fmt --manifest-path adapters/rust/Cargo.toml --check` and `cargo clippy --locked --manifest-path adapters/rust/Cargo.toml -- -D warnings`. Explain any new unsupported cases.
 
 ## Reference changes
