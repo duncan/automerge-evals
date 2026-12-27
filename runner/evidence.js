@@ -76,13 +76,14 @@ const binaries = {
 }
 const tools = ["platform", "arch", "node", "swift", "rustc", "forkRustc"]
 
-export function verify(dir, expectedRevision) {
+function readEvidence(dir, expectedRevision) {
   function read(name) {
     const path = join(dir, name)
     assert(lstatSync(path).isFile(), `not a regular file: ${name}`)
     return readFileSync(path)
   }
-  const index = JSON.parse(read("index.json"))
+  const rawIndex = read("index.json")
+  const index = JSON.parse(rawIndex)
   assert.equal(index.format, "swift-evidence/v1", "unknown evidence format")
   if (expectedRevision !== undefined) assert.equal(index.evalsRevision, expectedRevision, "wrong evals revision")
   for (const key of tools) assert(typeof index.environment[key] === "string" && index.environment[key].trim(), `missing ${key}`)
@@ -93,7 +94,28 @@ export function verify(dir, expectedRevision) {
   assert.deepEqual(index.builds, deriveBuilds(inputs, index.evalsRevision), "inconsistent build identities")
   const report = JSON.parse(inputs["upgrade.json"])
   checkUpgrade(index.upgrade, index.builds, JSON.parse(inputs["catalog.json"]), report)
+  return { index, report, indexSha256: sha256(rawIndex) }
+}
+
+export function verify(dir, expectedRevision) {
+  const { index, report } = readEvidence(dir, expectedRevision)
   return { index, report }
+}
+
+// Companion captures check this before and after their commands. Offline readers
+// can match the exact parent index without the original checkout or executables.
+export function evidenceContext(dir, { live = false } = {}) {
+  const { index, indexSha256 } = readEvidence(dir)
+  if (live) {
+    const current = snapshot()
+    assert.equal(current.evalsRevision, index.evalsRevision, "wrong live evals revision")
+    assert.deepEqual(current.builds, index.builds, "live builds differ from evidence")
+    assert.deepEqual(current.binaryDigests, index.binaryDigests, "live adapter files differ from evidence")
+    for (const [file, text] of Object.entries(current.contents)) {
+      assert.equal(sha256(text), index.sha256[file], `live input changed: ${file}`)
+    }
+  }
+  return { index, indexSha256 }
 }
 
 function text(exe, ...args) {
