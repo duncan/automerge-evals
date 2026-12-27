@@ -20,7 +20,7 @@ const str = { type: "string" },
   bool = { type: "boolean" }
 const help = `automerge-eval list | validate | run | interop | replay FILE
                judge --adapter NAME [--manifest FILE] [--without CAPABILITY,...] [--seed N] [--count N]
-               generate --seed 42 --count 10 [--profile rich|core|seq|history|marks|spans|graphemes|cursors|elements|blocks|transfer|sync|conflicts|patches|incremental] [--out DIR] [--disjoint]
+               generate --seed 42 --count 10 [--profile ${PROFILES.join("|")}] [--out DIR] [--disjoint]
                shrink FILE [--adapter NAME | --pair WRITER,READER] [--oracle NAME] [--out FILE] [--timeout SECONDS]
                fixtures generate|verify|run
                compare BEFORE.json AFTER.json

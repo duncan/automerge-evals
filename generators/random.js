@@ -5,6 +5,7 @@ import { generateLimits, LIMIT_PROFILES } from "./limits.js"
 import { generateLong, LONG_PROFILES } from "./long.js"
 import { generatePatches, PATCH_PROFILES } from "./patches.js"
 import { generateSync, SYNC_PROFILES } from "./sync.js"
+import { generateValues } from "./values.js"
 
 // Fixed 32-bit LCG. Its first draws barely differ between nearby seeds, so mix the seed first
 // (the MurmurHash3 finalizer, which maps distinct seeds to distinct states).
@@ -126,6 +127,7 @@ const MODELS = [
   ["cursors", CURSOR_PROFILES, generateCursors],
   ["sync", SYNC_PROFILES, generateSync],
   ["conflicts", CONFLICT_PROFILES, generateConflicts],
+  ["values", ["values"], generateValues],
   ["patches", PATCH_PROFILES, generatePatches],
   ["incremental", INCREMENTAL_PROFILES, generateIncremental],
   ["limits", LIMIT_PROFILES, generateLimits],

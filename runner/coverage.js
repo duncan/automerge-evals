@@ -21,7 +21,8 @@ const suites = [
   ["behavior", "Behavior", "run"],
   ["reference", "Fixture imports", "fixtures", "run"],
   ["interop", "Interoperability", "interop"],
-  ["random", "Shared scalar keys", "generate", "--seed", "42", "--count", "100"],
+  ["random", "Shared scalar keys, operation IDs", "generate", "--seed", "42", "--count", "100"],
+  ["values", "Shared scalar keys, distinct values", "generate", "--profile", "values", "--seed", "42", "--count", "100"],
   ["disjoint", "Disjoint scalar keys", "generate", "--disjoint", "--seed", "42", "--count", "100"],
 ]
 
@@ -63,7 +64,7 @@ export function report(name, directory) {
         }
       }
     }
-    if (file !== "random" && file !== "disjoint") {
+    if (args[0] !== "generate") {
       const ids = Object.entries(Object.groupBy(cases, (r) => r.id))
         .filter(([, group]) => group.every((r) => r.status === "passed"))
         .map(([id]) => id)
@@ -122,7 +123,7 @@ export function report(name, directory) {
   }
   if (name === "swift" && gaps.has("conflicts@1")) {
     console.log(
-      "Swift 0.7.2 has marks but no spans or block markers. Its cursors move only after a deleted element and cannot be rebuilt from their description, and it has no element IDs. Swift getAll returns a set of values. It cannot attach operation IDs to scalar candidates or distinguish equal assignments. Even an assertion that no hidden candidates remain requires this capability. The separate disjoint schedule keeps concurrent text, list and counter edits while giving each writer its own scalar key.\n",
+      "Swift 0.7.2 has marks but no spans or block markers. Its cursors move only after a deleted element and cannot be rebuilt from their description, and it has no element IDs. Swift getAll returns a set of values. It cannot attach operation IDs to scalar candidates or distinguish equal assignments. Even an assertion that no hidden candidates remain requires this capability. The values profile checks winners and distinct candidate sets on shared keys without claiming operation IDs or multiplicity. The separate disjoint schedule keeps concurrent text, list and counter edits while giving each writer its own scalar key.\n",
     )
   }
   for (const [reason, ids] of gaps) {

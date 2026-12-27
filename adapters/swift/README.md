@@ -12,11 +12,12 @@ npm run build:swift
 ./automerge-eval run --adapter swift
 ./automerge-eval fixtures run --adapter swift
 ./automerge-eval interop --adapter swift
+./automerge-eval generate --profile values --adapter swift --seed 42 --count 10
 ./automerge-eval generate --disjoint --adapter swift --seed 42 --count 10
 adapters/swift/.build/debug/automerge-eval-swift --probe
 ```
 
-With the [Rust and JS adapters built](../../docs/running.md#all-implementations), run `npm run --silent report:swift` to print the coverage report. This reruns all three adapters with both generators for 100 seeds. To render an existing macOS CI artifact instead, run `node adapters/swift/report.js PATH_TO_EXTRACTED_ARTIFACT` at the matching project revision. CI uses ten seeds per schedule.
+With the [Rust and JS adapters built](../../docs/running.md#all-implementations), run `npm run --silent report:swift` to print the coverage report. This reruns all three adapters with 100 seeds each for shared keys with operation IDs (`rich`), shared keys with distinct candidates (`values`) and disjoint keys (`rich --disjoint`). The `values` row counts five ordered pairs per seed: Swift with itself and both directions with Rust and JavaScript. It does not replace the unsupported operation-ID checks. To render an existing macOS CI artifact instead, run `node adapters/swift/report.js PATH_TO_EXTRACTED_ARTIFACT` at the matching project revision. CI uses ten seeds per schedule.
 
 ## What the public API permits
 
