@@ -110,6 +110,11 @@ test("companions bind to the exact index and live inputs; offline reading needs 
   const { dir, live, put } = checkout(t)("none")
   const offline = evidenceContext(dir)
   assert.equal(live().status, 0)
+  const runtime = structuredClone(offline.index)
+  runtime.environment.node = "other"
+  writeFileSync(join(dir, "index.json"), JSON.stringify(runtime))
+  assert.match(live().stderr, /live runtime changed/)
+  writeFileSync(join(dir, "index.json"), JSON.stringify(offline.index, null, 2) + "\n")
   put("adapters/javascript/main.js", "changed")
   assert.match(live().stderr, /live adapter files differ/)
   put("adapters/javascript/main.js", "adapter")
