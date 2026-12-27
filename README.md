@@ -19,11 +19,11 @@ Interop, with the build that writes in each row and the one that reads in each c
 
 |  | Rust 0.13.0 | Rust 0.12.0 | JavaScript 3.6.0 | JavaScript 3.5.0 | Swift 0.7.2 |
 | --- | --- | --- | --- | --- | --- |
-| **Rust 0.13.0** | 19 passed | 19 passed | 19 passed | 18 passed, 1 known failure | 15 passed, 4 unsupported |
-| **Rust 0.12.0** | 19 passed | 19 passed | 19 passed | 18 passed, 1 known failure | 15 passed, 4 unsupported |
-| **JavaScript 3.6.0** | 18 passed, 1 known failure | 18 passed, 1 known failure | 18 passed, 1 known failure | 17 passed, 2 known failures | 14 passed, 1 known failure, 4 unsupported |
-| **JavaScript 3.5.0** | 18 passed, 1 known failure | 18 passed, 1 known failure | 18 passed, 1 known failure | 17 passed, 2 known failures | 14 passed, 1 known failure, 4 unsupported |
-| **Swift 0.7.2** | 15 passed, 4 unsupported | 15 passed, 4 unsupported | 15 passed, 4 unsupported | 14 passed, 1 known failure, 4 unsupported | 15 passed, 4 unsupported |
+| **Rust 0.13.0** | 20 passed | 20 passed | 20 passed | 19 passed, 1 known failure | 16 passed, 4 unsupported |
+| **Rust 0.12.0** | 20 passed | 20 passed | 20 passed | 19 passed, 1 known failure | 16 passed, 4 unsupported |
+| **JavaScript 3.6.0** | 19 passed, 1 known failure | 19 passed, 1 known failure | 19 passed, 1 known failure | 18 passed, 2 known failures | 15 passed, 1 known failure, 4 unsupported |
+| **JavaScript 3.5.0** | 19 passed, 1 known failure | 19 passed, 1 known failure | 19 passed, 1 known failure | 18 passed, 2 known failures | 15 passed, 1 known failure, 4 unsupported |
+| **Swift 0.7.2** | 16 passed, 4 unsupported | 16 passed, 4 unsupported | 16 passed, 4 unsupported | 15 passed, 1 known failure, 4 unsupported | 16 passed, 4 unsupported |
 <!-- results:end -->
 
 * **Known failures** are differences with a known explanation, including bugs already fixed in newer releases. [The full list](docs/results.md#known-failures) gives the reason for each.

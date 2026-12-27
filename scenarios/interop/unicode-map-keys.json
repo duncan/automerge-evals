@@ -1,0 +1,34 @@
+{
+  "format": 1,
+  "id": "unicode-map-keys",
+  "category": "interop",
+  "description": "NFC and NFD spellings name distinct entries in one map. Preserve both object IDs on import and delete only the NFC entry.",
+  "source": "Original invariant: map keys and their escaped object pointers identify exact scalar sequences, not normalized strings.",
+  "basis": "invariant",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["~/"], {"map": {}}], ["put", ["~/", "\u00e9"], {"map": {}}], ["put", ["~/", "\u00e9", "n"], {"int": "1"}]]},
+    {"op": "edit", "doc": "a", "do": [["put", ["~/", "e\u0301"], {"map": {}}], ["put", ["~/", "e\u0301", "n"], {"int": "2"}]]},
+    {"op": "check", "doc": "a", "as": "both", "expect": {
+      "state": {"~/": {"map": {"\u00e9": {"map": {"n": {"int": "1"}}}, "e\u0301": {"map": {"n": {"int": "2"}}}}}},
+      "objects": {"/~0~1": "1@aa", "/~0~1/\u00e9": "2@aa", "/~0~1/e\u0301": "4@aa"}, "changeCount": 2
+    }},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "side": "reader", "data": "file"},
+    {"op": "check", "doc": "b", "as": "loaded", "same": "both"},
+    {"op": "edit", "doc": "b", "do": [["put", ["~/", "e\u0301", "n"], {"int": "7"}]]},
+    {"op": "check", "doc": "b", "as": "edited", "expect": {
+      "state": {"~/": {"map": {"\u00e9": {"map": {"n": {"int": "1"}}}, "e\u0301": {"map": {"n": {"int": "7"}}}}}},
+      "objects": {"/~0~1": "1@aa", "/~0~1/\u00e9": "2@aa", "/~0~1/e\u0301": "4@aa"}, "changeCount": 3
+    }},
+    {"op": "edit", "doc": "b", "do": [["del", ["~/", "\u00e9"]]]},
+    {"op": "check", "doc": "b", "as": "remaining", "expect": {
+      "state": {"~/": {"map": {"e\u0301": {"map": {"n": {"int": "7"}}}}}},
+      "objects": {"/~0~1": "1@aa", "/~0~1/e\u0301": "4@aa"}, "changeCount": 4
+    }},
+    {"op": "check", "doc": "b", "as": "beforeDelete", "at": "loaded", "same": "both"},
+    {"op": "save", "doc": "b", "as": "updated"},
+    {"op": "load", "doc": "c", "actor": "cc", "data": "updated"},
+    {"op": "check", "doc": "c", "as": "returned", "same": "remaining"}
+  ]
+}

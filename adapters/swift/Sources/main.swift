@@ -138,7 +138,7 @@ while let line = readLine() {
             response = ["error": String(describing: error)]
         }
         var bytes =
-            (try? JSONSerialization.data(withJSONObject: response))
+            (try? jsonBytes(response))
             ?? Data(#"{"error":"Could not encode response"}"#.utf8)
         bytes.append(10)
         FileHandle.standardOutput.write(bytes)
