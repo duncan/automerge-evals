@@ -1,6 +1,7 @@
 // Representative review faults, not the original scripts. See docs/mutations.md.
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { isDeepStrictEqual } from "node:util"
 import { generate } from "../generators/random.js"
 import { Adapter } from "../runner/adapter.js"
 import { Difference, evaluate, extractConflictValues } from "../runner/evaluate.js"
@@ -71,6 +72,23 @@ function inspect(doc, mutate) {
   }
 }
 
+function scenario(path) {
+  return validateScenario(read(root + "scenarios/" + path + ".json"))
+}
+
+// Change only the reported patches. The real document still supplies the
+// expected state; replay of the altered stream supplies the actual state.
+function patches(op, mutate) {
+  return async (req, send) => {
+    const reply = await send(req)
+    if (req.op === op && req.patches) {
+      mutate(reply.patches)
+      validate("patches", reply)
+    }
+    return reply
+  }
+}
+
 // Hide an entire tip so generic graph consistency still passes. The schedule
 // must predict the number of heads independently of the visible values.
 const hiddenHead = inspect("a", ({ heads, graph, actors }) => {
@@ -106,7 +124,7 @@ suite(equal, async ({ detects }) => {
   }), "merged/conflictValues/~1status", {}, { "/status": invented })
 })
 
-suite(validateScenario(read(root + "scenarios/interop/unicode-map-keys.json")), async ({ detects }) => {
+suite(scenario("interop/unicode-map-keys"), async ({ detects }) => {
   const nfd = "e\u0301"
   // Resolve collisions in favor of the NFC entry regardless of key order.
   const normalize = (obj) => Object.fromEntries(Object.keys(obj).map((k) => [k.normalize(), obj[k.normalize()] ?? obj[k]]))
@@ -161,4 +179,88 @@ suite(ballot(), async ({ detects, run, t }) => {
     assert.throws(() => checkBallotHistory(result.observations), (e) =>
       e instanceof Difference && e.path === "counted/actors/" + hash && e.expected === "dd" && e.actual === "ff")
   })
+})
+
+suite(scenario("sync/sync-saved-state-used"), async ({ detects }) => {
+  await detects("#32 reconnect from scratch", (req, send) => {
+    if (req.op === "connect" && req.doc === "a" && req.state)
+      return send({ op: "connect", doc: req.doc, peer: req.peer })
+    return send(req)
+  }, "resumed/smallerThan", true, false)
+})
+
+suite(scenario("sync/sync-unknown-need"), async ({ detects }) => {
+  let requested = false
+  await detects("#33 suppress the reply to an unknown need", async (req, send) => {
+    const reply = await send(req)
+    if (req.op === "receive" && req.doc === "b" && req.data === "420001" + "11".repeat(32) + "0000")
+      requested = true
+    if (requested && req.op === "send" && req.doc === "b" && reply) return null
+    return reply
+  }, "reply/quiet", false, true)
+})
+
+suite(scenario("sync/sync-formatted-text"), async ({ detects, obs }) => {
+  await detects("#32 lose bold on the receiver", inspect("b", ({ marks, spans }) => {
+    assert.deepEqual(marks["/t"].map((m) => m.name), ["bold"])
+    delete marks["/t"]
+    const bold = spans["/t"].find((s) => s.marks?.bold)
+    delete bold.marks.bold
+    if (!Object.keys(bold.marks).length) delete bold.marks
+  }), "b_done/marks/~1t", obs.b_done.marks, {})
+})
+
+suite(scenario("patches/patch-list-last-counter"), async ({ detects }) => {
+  await detects("#33 insert before the incremented counter", patches("merge", (list) => {
+    const insert = list.find(([op]) => op === "insert")
+    assert.deepEqual(insert, ["insert", ["l", 1], [{ str: "next" }]])
+    insert[1][1] = 0
+  }), "before/patched/state/l/list/0/counter", { counter: "3" }, { str: "next" })
+})
+
+suite(scenario("patches/patch-load-into-empty"), async ({ detects }) => {
+  await detects("#42 report no patches for the incremental load", patches("loadIncremental", (list) => {
+    assert.ok(list.length)
+    list.length = 0
+  }), "empty/patched/state/l", { l: { list: [{ str: "x" }] } }, {})
+})
+
+suite(scenario("patches/patch-own-edits"), async ({ detects }) => {
+  await detects("#42 omit the final deletion", patches("edit", (list) => {
+    assert.deepEqual(list.pop(), ["del", ["t", 2], 1])
+  }), "before/patched/state/t/text", "aXcf", "aXbcf")
+})
+
+suite(scenario("cursors/cursor-before-its-time"), async ({ detects }) => {
+  let early
+  await detects("#42 resolve a future cursor at current heads", async (req, send) => {
+    if (req.op === "position" && early && isDeepStrictEqual(req.at, early)) {
+      const { at, ...current } = req
+      const index = await send(current)
+      assert.equal(index, 1)
+      return index
+    }
+    const reply = await send(req)
+    if (req.op === "inspect" && reply.state.t.text === "ab") early = reply.heads
+    return reply
+  }, "a", "position rejection", "accepted")
+})
+
+suite(scenario("history/past-counter-decremented"), async ({ detects }) => {
+  await detects("#42 read today's map counter in the past", inspect("a", async (past, req, send) => {
+    if (req.at) past.state.c = (await send({ op: "inspect", doc: req.doc })).state.c
+  }), "past/state/c/counter", "7", "12")
+})
+
+suite(scenario("history/wide-merge"), async ({ detects }) => {
+  let eighth
+  await detects("#33 truncate the eight-change suffix", async (req, send) => {
+    const reply = await send(req)
+    if (req.op === "inspect" && reply.state.n?.int === "8") eighth = reply.heads
+    if (req.op === "changes" && eighth && isDeepStrictEqual(req.since, eighth)) {
+      assert.equal(reply.length, 8)
+      reply.pop()
+    }
+    return reply
+  }, "since_at_8/count", 8, 7)
 })
