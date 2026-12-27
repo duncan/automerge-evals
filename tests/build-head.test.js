@@ -23,7 +23,8 @@ test("head builds are independent and only matching successful stages make a man
   writeFileSync(join(upstream, "javascript/package.json"), '{"version":"3.7.0"}')
   const sha = "a".repeat(40)
   const tool = (name, body) => writeFileSync(join(root, name), "#!/bin/sh\n" + body + "\n", { mode: 0o755 })
-  tool("git", `if [ "$1" = rev-parse ]; then echo ${sha}; fi`)
+  const checkout = revision => tool("git", `if [ "$1" = rev-parse ]; then echo ${revision}; fi`)
+  checkout(sha)
   tool("wasm-bindgen", "echo wasm-bindgen 1")
   tool("cargo", `if [ "$1" = build ]; then exit "$RUST_EXIT"; fi
     echo '{"packages":[{"name":"wasm-bindgen","version":"1"}]}'`)
@@ -45,6 +46,11 @@ test("head builds are independent and only matching successful stages make a man
   assert.equal(full.builds["javascript-head"].revision, sha)
   assert.equal(run("prepare").stdout.trim(), sha)
   assert.ok(!has("versions.json") && !has("rust.json") && !has("javascript.json"))
+  // A checkout change after prepare must not produce a build receipt.
+  checkout("b".repeat(40))
+  assert.match(run("rust", "drift").stderr, /upstream checkout changed between stages/)
+  assert.ok(!has("rust.json") && !has("versions.json"))
+  checkout(sha)
   run("rust", "rust")
   run("javascript")
   assert.ok(has("javascript.json") && !has("rust.json"))
