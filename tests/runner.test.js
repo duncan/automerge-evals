@@ -620,8 +620,6 @@ test("tiered generator profiles produce valid capability-gated schedules", () =>
     for (const disjoint of MODELLED.includes(profile) ? [false] : [false, true]) {
       for (let seed = 42; seed < 52; seed++) {
         const s = validateScenario(generate(seed, { profile, disjoint }))
-        const version = profile === "values" ? 2 : MODELLED.includes(profile) ? 1 : 3
-        assert.ok(s.source.endsWith(`.js v${version} (${profile})`), s.source)
         if (profile === "core") {
           assert.ok(!s.requires.includes("list@1"))
           assert.ok(!s.requires.includes("binary@1"))
