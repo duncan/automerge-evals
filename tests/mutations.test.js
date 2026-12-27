@@ -208,6 +208,12 @@ suite(scenario("sync/sync-formatted-text"), async ({ detects, obs }) => {
     delete bold.marks.bold
     if (!Object.keys(bold.marks).length) delete bold.marks
   }), "b_done/marks/~1t", obs.b_done.marks, {})
+  await detects("#32 lose bold only in the receiver's spans", inspect("b", ({ marks, spans }) => {
+    assert.deepEqual(marks, obs.b_done.marks)
+    const bold = spans["/t"][2]
+    assert.deepEqual(bold, { text: "bold", marks: { bold: { bool: true } } })
+    delete bold.marks
+  }), "b_done/spans/~1t/1/text", "plain ", "plain bold")
 })
 
 suite(scenario("patches/patch-list-last-counter"), async ({ detects }) => {
