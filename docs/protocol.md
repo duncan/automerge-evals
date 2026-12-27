@@ -80,7 +80,7 @@ With `at`, the paths and positions of an edit refer to the document as it was at
 
 ### Rich text
 
-These mutations also take a text path. Positions are scalar indices, and a block marker takes up one position, where the text itself shows U+FFFC. Expand is `before`, `after`, `both` or `none`, and names the edges at which text typed later joins the mark.
+These mutations also take a text path. Like map keys, mark names identify exact Unicode scalar sequences, including in spans and patches. Positions are scalar indices, and a block marker takes up one position, where the text itself shows U+FFFC. Expand is `before`, `after`, `both` or `none`, and names the edges at which text typed later joins the mark.
 
 | Mutation | Fields after the path | Effect |
 | --- | --- | --- |

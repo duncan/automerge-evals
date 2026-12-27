@@ -36,3 +36,24 @@ With the [Rust and JS adapters built](../../docs/running.md#all-implementations)
 In [unicode-map-keys](../../scenarios/interop/unicode-map-keys.json), Swift 0.7.2's `keys` and `keysAt` return both spellings in `[String]`. `get` and `getAt` read different objects for U+00E9 and U+0065 U+0301. Deleting the former after loading the file leaves the latter intact. This is different from the `Set<Value>` limitation above.
 
 The previous adapter rejected this case at the first inspection with `Canonically equivalent map keys`. That was an adapter limitation, not an Automerge failure: assigning both spellings to a Swift `[String: Int]` leaves one entry, as does decoding a JSON object with both keys through `JSONSerialization` into `[String: Any]`. Edit requests carry keys as **values** in path arrays, so neither spelling is lost on input. [ExactMap](Sources/ExactMap.swift) indexes observed map entries and JSON pointers by UTF-8 bytes and emits each member separately, using Foundation for JSON string escaping. The historical comparison uses the same byte-preserving encoding. Reproduce with `./automerge-eval interop --id unicode-map-keys --pair swift,swift`.
+
+### Canonically equivalent mark names
+
+[patch-unicode-mark-names](diagnostics/patch-unicode-mark-names.json) puts two marks on `x`: U+00E9 → integer 1 and U+0065 U+0301 → integer 2. It checks both directly, saves and reloads, checks the whole observation including history, then applies the diff from empty. Reproduce after building the adapters:
+
+```sh
+./automerge-eval replay adapters/swift/diagnostics/patch-unicode-mark-names.json --all
+adapters/swift/.build/debug/automerge-eval-swift --probe
+```
+
+**Swift 0.7.2 fails at the diff.** Rust 0.13.0 and JavaScript 3.6.0 pass. In the [direct public API probe](Sources/Probes.swift), `marks(obj:)` after reload returns both names and values. `difference(from:to:)` emits a `SpliceText` for `x` with only one entry and no compensating `Marks` patch. Across runs the entry was either `[233] → Int(2)` or `[101, 769] → Int(1)` (decimal scalars). The surviving name carries the *other* name's value. This loss is visible before [adapter conversion](Sources/Patches.swift) or JSON serialization.
+
+The binding's [Rust code](https://github.com/automerge/automerge-swift/blob/aa45d17ac92cef2b8ded63b47e65a28dc85e3418/rust/src/patches.rs#L127-L139) copies the core mark set into a `HashMap<String, Value>` with distinct keys but no guaranteed traversal order. The [generated Swift decoder](https://github.com/automerge/automerge-swift/blob/aa45d17ac92cef2b8ded63b47e65a28dc85e3418/AutomergeUniffi/automerge.swift#L3205-L3218) assigns `dict[key] = value`. Swift treats the spellings as equal, keeping the first key and replacing its value. The [public patch](https://github.com/automerge/automerge-swift/blob/aa45d17ac92cef2b8ded63b47e65a28dc85e3418/Sources/Automerge/Patch.swift#L62) contains that dictionary, not two entries the adapter can recover. This points to a binding limitation, not lost document data or evidence of a Rust core bug.
+
+This is a replay diagnostic, **not included in scenario totals**. It has no `xfail`: the first difference varies between a missing key and a wrong integer, even the missing key varies if the values are made identical, and a single exact failure signature would be flaky. `report:swift` includes the direct observation. The [runner test](../../tests/patches.test.js) accepts both a complete splice and a splice followed by a mark, and rejects either lost name or swapped values.
+
+#### Fork comparison
+
+At [duncan/automerge-swift 4ec9e56](https://github.com/duncan/automerge-swift/tree/4ec9e56cbc95904aec2938dcf9a8e18e5c8942e6), the same replay **rejects step 4**, before the diff. The [fork adapter](https://github.com/duncan/automerge-swift/blob/4ec9e56cbc95904aec2938dcf9a8e18e5c8942e6/Evals/Sources/Observation.swift#L65-L70) reads spans even for a marks-only check. Directly after reload, `snapshot.marks(in:)` returned both, but `snapshot.spans(in:)` threw `equivalentKeys("é")`: the [public span API](https://github.com/duncan/automerge-swift/blob/4ec9e56cbc95904aec2938dcf9a8e18e5c8942e6/Sources/Automerge/Span.swift#L26-L34) deliberately rejects a lossy dictionary.
+
+Separately requesting the fork's diff from empty to the edit heads, without inspection, gave a splice with U+0065 U+0301 → 2 followed by a mark over `[0,1)` with U+00E9 → 1. Applying those wire patches with `comparePatched` reproduced the expected text and both marks. The [fork patch conversion](https://github.com/duncan/automerge-swift/blob/4ec9e56cbc95904aec2938dcf9a8e18e5c8942e6/Sources/Automerge/Patch.swift#L43-L54) explicitly handles this collision. This separate check is not a passing replay.

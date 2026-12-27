@@ -2,7 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { Difference, execute } from "../runner/evaluate.js"
 import { comparePatched } from "../runner/patches.js"
-import { validate, validateScenario } from "../runner/schema.js"
+import { read, root, validate, validateScenario } from "../runner/schema.js"
 import { generate } from "../generators/random.js"
 
 const text = (value) => ({ state: { t: { text: value } } })
@@ -39,6 +39,22 @@ test("text patches count the unit that the implementation declares", () => {
   patched(text("💡b"), text("💡!b"), insert(2), "utf16")
   assert.throws(() => patched(text("💡b"), text("💡!b"), insert(1), "utf16"), Difference)
   patched(text("a💡b"), text("ab"), [["del", ["t", 1], 2]], "utf16")
+})
+
+test("patch replay keeps canonically equivalent mark names distinct", () => {
+  const diagnostic = validateScenario(read(root + "adapters/swift/diagnostics/patch-unicode-mark-names.json"))
+  const after = diagnostic.steps.find((step) => step.as === "marked").expect
+  const before = { state: {}, marks: {} }
+  const put = ["put", ["t"], { text: "" }]
+  const splice = (marks) => ["splice", ["t"], 0, "x", marks]
+  const nfc = "\u00e9", nfd = "e\u0301"
+  const one = { int: "1" }, two = { int: "2" }
+  patched(before, after, [put, splice({ [nfc]: one, [nfd]: two })])
+  patched(before, after, [put, splice({ [nfd]: two }),
+    ["mark", ["t"], [{ name: nfc, start: 0, end: 1, value: one }]],
+  ])
+  for (const marks of [{ [nfc]: two }, { [nfd]: one }, { [nfc]: one }, { [nfd]: two }, { [nfc]: two, [nfd]: one }])
+    assert.throws(() => patched(before, after, [put, splice(marks)]), Difference)
 })
 
 test("patches carry marks and blocks when an observation shows them", () => {

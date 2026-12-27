@@ -46,3 +46,4 @@ console.log(
   "- Raw Date input " + probe.rawDate.inputMs + " ms returned " + probe.rawDate.returnedMs + " ms.",
 )
 console.log("- Reloaded text used `" + probe.loadedTextEncoding + "` indexing.")
+console.log("- Canonically equivalent mark names after reload (direct read and diff from empty): `" + JSON.stringify(probe.unicodeMarkNames) + "`.")
