@@ -8,6 +8,7 @@ import test from "node:test"
 import { evidenceContext, verify } from "../runner/evidence.js"
 import { coveragePlan, verify as verifyCoverage } from "../runner/swift-coverage.js"
 import { verify as verifyNative } from "../runner/swift-native.js"
+import { verify as verifyAttribution } from "../runner/swift-attribution.js"
 import { inputs, probe, revision } from "./readiness-inputs.js"
 
 // Exercise the actual CLI on both CI platforms without a Swift installation.
@@ -270,4 +271,32 @@ test("native capture preserves probe outcomes and refuses nested output, input d
   put("adapters/javascript/main.js", "adapter")
   put(fixture, "{}")
   reject(join(root, "wrong-input"), /unexpected probe input/)
+})
+
+test("attribution capture runs both filtered upgrades, preserves strict exits and rejects drift", t => {
+  const { dir, root, run, tool } = checkout(t, [{ id: "other" }])("none")
+  const { index, report } = verify(dir)
+  const cases = report.peers.map(candidate => {
+    const args = [...index.upgrade.command.slice(1)]
+    args[args.indexOf("--candidate") + 1] = candidate.name
+    const ref = structuredClone(report)
+    ref.candidate = candidate
+    Object.assign(ref.results[0].after, { adapters: [candidate.name], versions: [candidate.version] })
+    return `"${args.join(" ")}") echo '${JSON.stringify(ref)}'; exit 1 ;;`
+  })
+  const respond = `case "$*" in\n${cases.join("\n")}\n*) exit 2 ;;\nesac`
+  tool("automerge-eval", respond)
+  const capture = out => run(["runner/swift-attribution.js", "capture", dir, out])
+  const out = join(root, "references")
+  const result = capture(out)
+  assert.equal(result.status, 0, result.stderr)
+  const { index: saved } = verifyAttribution(dir, out)
+  assert.deepEqual(saved.runs.map(r => [r.candidate, r.exitCode]), [["rust", 1], ["javascript", 1]])
+  assert.equal(capture(join(dir, "nested")).status, 2)
+  tool("automerge-eval", `echo changed > adapters/javascript/main.js\n${respond}`)
+  const drift = join(root, "drift")
+  const err = capture(drift)
+  assert.equal(err.status, 2)
+  assert.match(err.stderr, /live adapter files differ/)
+  assert(!existsSync(join(drift, "index.json")))
 })
