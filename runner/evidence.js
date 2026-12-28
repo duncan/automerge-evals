@@ -166,21 +166,29 @@ function snapshot() {
   return { contents, evalsRevision, builds, binaryDigests }
 }
 
+export function rustBuildCommand(dir) {
+  return ["cargo", "build", "--locked", "--manifest-path", dir + "/Cargo.toml",
+    "--target-dir", dir + "/target", "--message-format=json-render-diagnostics"]
+}
+
+export function buildRustAdapter(command, executable) {
+  // build.target (including CARGO_BUILD_TARGET) can add a target triple
+  // below --target-dir, leaving a stale binary where the manifest points.
+  const messages = execFileSync(command[0], command.slice(1),
+    { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", 2] })
+  const executables = messages.trim().split("\n").filter(Boolean).map(line => JSON.parse(line))
+    .filter(m => m.reason === "compiler-artifact" && m.target.name === "automerge-eval-rust" && m.target.kind.includes("bin"))
+    .map(m => m.executable)
+  assert.deepEqual(executables, [join(root, executable)],
+    "expected one Cargo executable at the pinned adapter path; check CARGO_BUILD_TARGET and build.target")
+}
+
 function capture(dir, id) {
   // Pinned adapter revisions come from this checkout, not the binaries' hello
   // versions. Don't label an old executable with a new evals commit.
   const revision = checkout(".")
   const options = { cwd: root, stdio: ["ignore", 2, 2] }
-  // build.target (including CARGO_BUILD_TARGET) can add a target triple
-  // below --target-dir, leaving a stale binary where the manifest points.
-  const messages = execFileSync("cargo", ["build", "--locked", "--manifest-path", "adapters/rust/Cargo.toml",
-    "--target-dir", "adapters/rust/target", "--message-format=json-render-diagnostics"],
-    { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", 2] })
-  const executables = messages.trim().split("\n").filter(Boolean).map(line => JSON.parse(line))
-    .filter(m => m.reason === "compiler-artifact" && m.target.name === "automerge-eval-rust" && m.target.kind.includes("bin"))
-    .map(m => m.executable)
-  assert.deepEqual(executables, [join(root, binaries.rust)],
-    "expected one Cargo executable at the pinned adapter path; check CARGO_BUILD_TARGET and build.target")
+  buildRustAdapter(rustBuildCommand("adapters/rust"), binaries.rust)
   execFileSync("swift", ["build", "--package-path", "adapters/swift", "--scratch-path", "adapters/swift/.build",
     "--disable-automatic-resolution"], options)
   const initial = snapshot()

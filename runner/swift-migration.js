@@ -5,7 +5,7 @@ import { createHash } from "node:crypto"
 import { lstatSync, readFileSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { checkHistory, compare, compareObservations, Difference } from "./evaluate.js"
-import { createCompanionDirectory, evidenceContext } from "./evidence.js"
+import { buildRustAdapter, createCompanionDirectory, evidenceContext, rustBuildCommand } from "./evidence.js"
 import { isMain } from "./is-main.js"
 import { checkBallotHistory } from "./migration.js"
 import { root, validate, validateScenario } from "./schema.js"
@@ -14,8 +14,7 @@ const relay = "rust-0.12.0", adapters = ["swift", relay, "swift-fork"]
 const revision = "1755d0dbd9a467cb849cf08a5c86e207835f5533"
 const rust = "adapters/rust/versions/0.12.0"
 const executable = rust + "/target/debug/automerge-eval-rust"
-const buildCommand = ["cargo", "build", "--locked", "--manifest-path", rust + "/Cargo.toml",
-  "--target-dir", rust + "/target", "--message-format=json-render-diagnostics"]
+const buildCommand = rustBuildCommand(rust)
 const manifest = "generated/head/automerge-swift/Evals/.build/versions.json"
 const command = ["node", "runner/migration.js", "--manifest", manifest, ...adapters]
 const scenarioPath = "migrations/offline-votes.json"
@@ -134,12 +133,7 @@ function capture(bundle, dir) {
   const lock = read(root, rust + "/Cargo.lock"), ballot = read(root, scenarioPath)
   inputs(lock, ballot)
   createCompanionDirectory(bundle, dir)
-  const messages = execFileSync(buildCommand[0], buildCommand.slice(1),
-    { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", 2] })
-  const executables = messages.trim().split("\n").filter(Boolean).map(line => JSON.parse(line))
-    .filter(m => m.reason === "compiler-artifact" && m.target.name === "automerge-eval-rust" && m.target.kind.includes("bin"))
-    .map(m => m.executable)
-  assert.deepEqual(executables, [join(root, executable)], "expected one Cargo executable at the pinned relay path")
+  buildRustAdapter(buildCommand, executable)
   function live() {
     assert.deepEqual(context(bundle, true), initial, "migration inputs changed")
     inputs(read(root, rust + "/Cargo.lock"), read(root, scenarioPath))
