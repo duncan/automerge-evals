@@ -46,6 +46,9 @@ function finding(row, i, refs) {
     if (detail) lines.push(`  - ${label}: ${detail}${result.issue ? ` · ${code(result.issue)}` : ""}`)
   }
   if (failure(to) && refs) lines.push(refs.get(key(row)) ?? "  - Missing reference evidence")
+  if (transition === "regression") lines.push("  - Next: reproduce the first failure on the candidate and baseline before attributing it to a build change.")
+  if (transition === "coverage-lost") lines.push("  - Next: check the candidate’s capabilities and skip conditions against the baseline.")
+  if ([from, to].includes("unexpected-pass")) lines.push("  - Review the expected failure for this build name before treating the pass as a fix.")
   if (failure(from) || from === "infrastructure-error") lines.push(`  - Replay baseline: ${code(before.reproduce)}`)
   lines.push(`  - Replay candidate: ${code(after.reproduce)}`)
   return lines.join("\n")

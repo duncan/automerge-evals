@@ -135,7 +135,7 @@ test("same transition counts can conceal a newly blocking outcome under a differ
     const { markdown } = readiness(dir)
     assert(markdown.includes(`Strict upgrade: ${verdict}`))
     assert(markdown.includes(`Candidate outcomes: <code>${status}</code> 1`))
-    assert.match(markdown, /newly exercised comparisons, 0 passed/)
+    assert.match(markdown, /Newly exercised comparisons: 0 passed out of 1/)
     assert.match(markdown, /expected <code>2<\/code>, got <code>1/)
   }
 })

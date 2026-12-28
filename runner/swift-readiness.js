@@ -131,26 +131,29 @@ export function readiness(dir, { revision, policy } = {}) {
   const verdict = results.length === summary["not-run"] ? "NOT RUN" : ["PASSED", "BLOCKED", "INFRASTRUCTURE ERROR"][exitCode]
   const scope = selected === null ? `Full catalog (${evidence.catalog.length} scenarios)` : `**Filtered** to ${code(selected)}`
   const a = data.attribution?.index
+  const counts = (n = 0, label) => `${n} ${label}${n === 1 ? "" : "s"}`
+  const findings = a && `${counts(a.attribution.findings.length, "candidate failure finding")}; reference exits: ` +
+    a.runs.map(r => `${r.candidate} ${r.exitCode}`).join(", ")
   const transitionCounts = Object.entries(summary).map(([k, v]) => `${code(k)} ${v}`).join(" · ")
   const candidateOutcomes = Object.entries(Object.groupBy(results, r => r.to))
     .map(([k, rows]) => `${code(k)} ${rows.length}`).join(" · ")
   const gained = results.filter(r => r.transition === "coverage-gained" && r.to === "passed").length
   const fork = index.builds["swift-fork"].core
   const lines = ["# Swift upgrade review", "",
-    `**Strict upgrade: ${verdict} (exit ${exitCode})** · ${scope} · ${results.length} comparisons`, "",
+    `**Strict upgrade: ${verdict} (exit ${exitCode})** · ${scope} · ${counts(results.length, "comparison")}`, "",
     `Swift ${code(report.baseline.version)} → swift-fork ${code(report.candidate.version)} · fixed peers: ${report.peers.map(p => code(`${p.name} ${p.version}`)).join(", ")}`, "",
     `Fork core: ${code(fork.version)} ${fork.revision ? `at ${code(fork.revision)}` : "from crates.io"}. This verdict covers only the selected upgrade, not full conformance or release approval.`, ""]
   if (errors.length) lines.push("**Invalid evidence excluded.**", ...errors.map(e => `- ${code(e)}`), "")
   lines.push("| Evidence | Outcome |", "| --- | --- |",
-    `| [Strict upgrade](upgrade/upgrade.json) | ${summary.regression ?? 0} regressions · ${summary.fix ?? 0} fixes · ${summary["coverage-gained"] ?? 0} coverage gained · ${summary["coverage-lost"] ?? 0} coverage lost |`,
+    `| [Strict upgrade](upgrade/upgrade.json) | ${counts(summary.regression, "regression")} · ${summary.fix ?? 0} ${summary.fix === 1 ? "fix" : "fixes"} · ${summary["coverage-gained"] ?? 0} coverage gained · ${summary["coverage-lost"] ?? 0} coverage lost |`,
     `| Release policy | ${policy ? "Evaluated separately below" : "Not supplied"} |`,
-    `| Attribution | ${unavailable.attribution ?? `${a.attribution.findings.length} candidate failure findings; reference exits: ${a.runs.map(r => `${r.candidate} ${r.exitCode}`).join(", ")}`} |`,
+    `| Attribution | ${unavailable.attribution ?? findings} |`,
     `| Coverage | ${unavailable.coverage ?? coverageSummary(data.coverage)} |`,
     `| Offline ballot | ${unavailable.migration ?? data.migration.report.results[0].status} |`,
     `| Native Swift | ${unavailable.native ?? nativeSummary(data.native)} |`, "",
     `Transitions: ${transitionCounts}.`, "",
     `Candidate outcomes: ${candidateOutcomes}.`, "",
-    ...(summary["coverage-gained"] ? [`Of ${summary["coverage-gained"]} newly exercised comparisons, ${gained} passed.`, ""] : []),
+    ...(summary["coverage-gained"] ? [`Newly exercised comparisons: ${gained} passed out of ${summary["coverage-gained"]}.`, ""] : []),
     `Replay from the recorded checkout: ${code(index.upgrade.command.join(" "))}`)
   const sections = [lines.join("\n"), policySection(policy, report), findingsSection(report, data.attribution ?? null),
     data.coverage && coverageSection(data.coverage), data.migration && migrationSection(data.migration),
