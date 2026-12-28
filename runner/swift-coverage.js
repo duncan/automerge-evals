@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
-import { pathToFileURL } from "node:url"
+import { isMain } from "./is-main.js"
 import { generate } from "../generators/random.js"
 import { evidenceContext } from "./evidence.js"
 import { root } from "./schema.js"
@@ -131,7 +131,7 @@ export function verify(bundle, dir) {
   return { index, reports }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta)) {
   try {
     const [mode, bundle, dir, ...extra] = process.argv.slice(2)
     if (!["capture", "verify"].includes(mode) || !bundle || !dir || extra.length)
