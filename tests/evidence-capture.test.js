@@ -7,7 +7,8 @@ import { delimiter, dirname, join, resolve } from "node:path"
 import test from "node:test"
 import { evidenceContext, verify } from "../runner/evidence.js"
 import { coveragePlan, verify as verifyCoverage } from "../runner/swift-coverage.js"
-import { inputs, revision } from "./readiness-inputs.js"
+import { verify as verifyNative } from "../runner/swift-native.js"
+import { inputs, probe, revision } from "./readiness-inputs.js"
 
 // Exercise the actual CLI on both CI platforms without a Swift installation.
 // Seed stale executables. Only successful locked builds replace them.
@@ -58,7 +59,10 @@ function checkout(t, extra = []) {
         echo '{"reason":"compiler-artifact","target":{"name":"automerge-eval-rust","kind":["bin"]},"executable":"'"$dir"'/${rust}"}'
         if [ "$FAULT" = redirected ]; then exit 0; fi
       fi
-      printf fresh > '${output}'
+      if [ "${exe}" = swift ] && [ -f probe.sh ]; then
+        rm -f '${output}'
+        cp probe.sh '${output}'
+      else printf fresh > '${output}'; fi
     else echo version; fi`)
   }
   const identity = name => {
@@ -75,7 +79,8 @@ function checkout(t, extra = []) {
     if [ "$FAULT" = drift ]; then echo changed > '${swift}'; fi
     echo '${JSON.stringify(report)}'
     exit 1`)
-  return fault => {
+  return (fault, probeScript) => {
+    if (probeScript) tool("probe.sh", probeScript)
     const dir = join(root, "out-" + fault)
     rmSync(join(root, "built"), { force: true })
     const env = { ...process.env, PATH: root + delimiter + process.env.PATH, FAULT: fault }
@@ -204,4 +209,41 @@ test("coverage capture runs the plan and refuses nested output, changed inputs a
     return { id: (disjoint ? "disjoint-" : "") + profile + "-" + seed, source: "different version" }
   }`)
   reject(join(root, "version"), /generator changed/)
+})
+
+test("native capture preserves probe outcomes and refuses nested output, input drift and changed fixtures", t => {
+  const { dir, root, run, put } = checkout(t)("none", `
+    test "$*" = --probe
+    if [ -f error ]; then echo diagnostic >&2; exit 9; fi
+    if [ -f drift ]; then echo changed > adapters/javascript/main.js; fi
+    echo '${JSON.stringify(probe())}'`)
+  const fixture = "fixtures/conflict-reload.json"
+  for (const path of ["adapters/swift/Sources/Probes.swift", fixture, "fixtures/historical-conflict.json"])
+    cpSync(path, join(root, path))
+  const capture = out => run(["runner/swift-native.js", "capture", dir, out])
+  const out = join(root, "native")
+  const result = capture(out)
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(JSON.parse(result.stdout).checks["historical-conflict"], "failed")
+  assert.equal(verifyNative(dir, out)["swift-fork"].status, "unavailable")
+  assert.equal(capture(out).status, 2)
+  function reject(path, reason) {
+    const result = capture(path)
+    assert.equal(result.status, 2, result.stderr)
+    assert.match(result.stderr, reason)
+    assert(!existsSync(join(path, "swift.json")))
+  }
+  reject(join(dir, "nested"), /outside the bundle/)
+  put("error", "")
+  const failed = join(root, "failed")
+  assert.equal(capture(failed).status, 2)
+  const { swift } = verifyNative(dir, failed)
+  assert.equal(swift.probe.exitCode, 9)
+  assert(swift.checks.every(c => c.status === "not-run"))
+  rmSync(join(root, "error"))
+  put("drift", "")
+  reject(join(root, "changed"), /live adapter files differ/)
+  put("adapters/javascript/main.js", "adapter")
+  put(fixture, "{}")
+  reject(join(root, "wrong-input"), /unexpected probe input/)
 })

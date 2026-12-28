@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { lstatSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
-import { pathToFileURL } from "node:url"
+import { isMain } from "./is-main.js"
 import { isDeepStrictEqual } from "node:util"
 import Ajv from "ajv"
 import { evidenceContext } from "./evidence.js"
@@ -133,7 +133,7 @@ function capture(bundleDir, dir) {
   for (const [name, report] of Object.entries(derive(initial, raw))) write(`${name}.json`, json(report))
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta)) {
   try {
     const [mode, bundleDir, path, ...extra] = process.argv.slice(2)
     if (!["capture", "verify"].includes(mode) || !bundleDir || !path || extra.length)
