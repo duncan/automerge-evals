@@ -6,11 +6,12 @@ import { tmpdir } from "node:os"
 import { delimiter, dirname, join, resolve } from "node:path"
 import test from "node:test"
 import { evidenceContext, verify } from "../runner/evidence.js"
+import { coveragePlan, verify as verifyCoverage } from "../runner/swift-coverage.js"
 import { inputs, revision } from "./readiness-inputs.js"
 
 // Exercise the actual CLI on both CI platforms without a Swift installation.
 // Seed stale executables. Only successful locked builds replace them.
-function checkout(t) {
+function checkout(t, extra = []) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "capture-")))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   for (const path of ["runner", "schemas", "package.json", "package-lock.json"])
@@ -69,7 +70,8 @@ function checkout(t) {
     peers: [identity("rust"), identity("javascript")], exitCode: 1, summary: { "coverage-lost": 1 },
     results: [{ suite: "scenario", id: "sample", transition: "coverage-lost", from: "passed", to: "unsupported",
       before: { ...side("swift"), status: "passed" }, after: { ...side("swift-fork"), status: "unsupported" } }] }
-  tool("automerge-eval", `if [ "$1" = list ]; then echo '[{"id":"sample"}]'; exit 0; fi
+  const catalog = [{ id: "sample" }, ...extra]
+  tool("automerge-eval", `if [ "$1" = list ]; then echo '${JSON.stringify(catalog)}'; exit 0; fi
     if [ "$FAULT" = drift ]; then echo changed > '${swift}'; fi
     echo '${JSON.stringify(report)}'
     exit 1`)
@@ -83,7 +85,8 @@ function checkout(t) {
       return run(["--input-type=module", "-e",
         'import { evidenceContext } from "./runner/evidence.js"; evidenceContext(process.argv[1], {live:true})', dir])
     }
-    return { ...run(["runner/evidence.js", "capture", dir]), dir, live, put }
+    const filter = extra.length ? ["--id", "sample"] : []
+    return { ...run(["runner/evidence.js", "capture", dir, ...filter]), dir, live, put, root, run, tool }
   }
 }
 
@@ -159,4 +162,46 @@ test("verification through a symlinked directory cannot silently succeed", t => 
   const valid = run(dir)
   assert.equal(valid.status, 0, valid.stderr)
   assert.equal(JSON.parse(valid.stdout).integrity, "verified")
+})
+
+test("coverage capture runs the plan and refuses nested output, changed inputs and generator drift", t => {
+  const { dir, root, run, tool, put } = checkout(t, [
+    { id: "import", fixture: true }, { id: "exchange", category: "interop" },
+  ])("none")
+  cpSync("generators", join(root, "generators"), { recursive: true })
+  const { index } = verify(dir)
+  const plan = coveragePlan([
+    { id: "sample", fixture: false, interop: false }, { id: "import", fixture: true, interop: false },
+    { id: "exchange", fixture: false, interop: true },
+  ])
+  // Match exact CLI arguments and supply raw reports without starting native adapters.
+  const cases = plan.map(({ run, ids }) => {
+    const versions = run.adapters.map(name => index.builds[name].version)
+    const results = ids.map((id, i) => ({ id, adapters: run.adapters, versions, status: "passed",
+      reproduce: "example", ...(run.profile && { seed: 42 + i }) }))
+    put(run.file, JSON.stringify({ format: 1, results, summary: { passed: ids.length } }))
+    return `"${run.command.slice(1).join(" ")}") cat ${run.file} ;;`
+  })
+  const respond = `case "$*" in\n${cases.join("\n")}\n*) exit 2 ;;\nesac`
+  tool("automerge-eval", respond)
+  const capture = out => run(["runner/swift-coverage.js", "capture", dir, out])
+  const out = join(root, "coverage")
+  const result = capture(out)
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(verifyCoverage(dir, out).reports.length, 64)
+  function reject(path, reason) {
+    const result = capture(path)
+    assert.equal(result.status, 2, result.stderr)
+    assert.match(result.stderr, reason)
+    assert(!existsSync(join(path, "index.json")))
+  }
+  reject(join(dir, "nested"), /write outside the bundle/)
+  tool("automerge-eval", `echo changed > adapters/javascript/main.js\n${respond}`)
+  reject(join(root, "drift"), /live adapter files differ/)
+  put("adapters/javascript/main.js", "adapter")
+  tool("automerge-eval", respond)
+  put("generators/random.js", `export function generate(seed, { profile, disjoint }) {
+    return { id: (disjoint ? "disjoint-" : "") + profile + "-" + seed, source: "different version" }
+  }`)
+  reject(join(root, "version"), /generator changed/)
 })
