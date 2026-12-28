@@ -5,22 +5,9 @@ import { join } from "node:path"
 import test from "node:test"
 import { evidenceContext } from "../runner/evidence.js"
 import { derive, verify } from "../runner/swift-native.js"
-import { bundle } from "./readiness-inputs.js"
+import { bundle, probe } from "./readiness-inputs.js"
 
 const json = value => Buffer.from(JSON.stringify(value, null, 2) + "\n")
-function probe() {
-  const both = { current: [456, 789], atConflict: [456, 789] }
-  const resolved = { current: [7], atConflict: [456, 789] }
-  return {
-    rawDate: { inputMs: -905182979877, returnedMs: -905182979876 },
-    objectAfterMerge: { before: "first", after: "second", equal: false, originalHandleText: "💡" },
-    loadedTextEncoding: "unicodeScalar", equalAssignments: { heads: 2, values: [7] },
-    unicodeMarkNames: { direct: [{ name: "e\u0301", scalars: [101, 769], value: "Int(2)" }],
-      textPatches: [{ splice: "x", marks: [] }, { mark: [] }] },
-    "conflict-reload": { changes: both, document: both },
-    "historical-conflict": { changes: resolved, document: { ...resolved, atConflict: [789] } },
-  }
-}
 function example(t, exitCode = 0) {
   const { dir: source } = bundle(t)
   const dir = mkdtempSync(join(tmpdir(), "native-"))
