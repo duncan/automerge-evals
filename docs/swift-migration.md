@@ -10,7 +10,7 @@ First capture the upgrade bundle. Keep the same clean checkouts, installed adapt
 node runner/swift-migration.js capture generated/upgrade generated/migration
 ```
 
-Capture checks both manifest entries for the Rust relay, then runs a locked Cargo build of `adapters/rust/versions/0.12.0`, even if the adapter already exists. Cargo can reuse its cache. A failed build or a different executable path (for example with `CARGO_BUILD_TARGET` set) stops capture. Capture checks the live parent evidence, scenario, lock and relay executable before and after this command from the repo root:
+Capture checks both manifest entries for the Rust relay and matches `rustc --version` against the parent bundle, then runs a locked Cargo build of `adapters/rust/versions/0.12.0`, even if the adapter already exists. Cargo can reuse its cache. A failed build or a different executable path (for example with `CARGO_BUILD_TARGET` set) stops capture. Capture checks the live parent evidence, scenario, lock and relay executable before and after this command from the repo root:
 
 ```sh
 node runner/migration.js --manifest generated/head/automerge-swift/Evals/.build/versions.json swift rust-0.12.0 swift-fork
