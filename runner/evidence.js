@@ -3,8 +3,8 @@
 import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { lstatSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs"
+import { dirname, join, resolve } from "node:path"
 import { isMain } from "./is-main.js"
 import { indexUpgrade } from "./failure-attribution.js"
 import { deriveBuilds } from "./readiness-builds.js"
@@ -100,6 +100,17 @@ function readEvidence(dir, expectedRevision) {
 export function verify(dir, expectedRevision) {
   const { index, report } = readEvidence(dir, expectedRevision)
   return { index, report }
+}
+
+export function createCompanionDirectory(bundleDir, dir) {
+  // A sibling path on a case-insensitive volume may actually alias the bundle.
+  const bundle = statSync(bundleDir)
+  for (let parent = realpathSync(dirname(dir)); ; parent = dirname(parent)) {
+    const { dev, ino } = statSync(parent)
+    assert(dev !== bundle.dev || ino !== bundle.ino, "write outside the bundle")
+    if (parent === dirname(parent)) break
+  }
+  mkdirSync(dir)
 }
 
 // Companion captures check this before and after their commands. Offline readers

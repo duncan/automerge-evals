@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { delimiter, dirname, join, resolve } from "node:path"
 import test from "node:test"
@@ -200,7 +200,12 @@ test("coverage capture runs the plan and refuses nested output, changed inputs a
     assert.match(result.stderr, reason)
     assert(!existsSync(join(path, "index.json")))
   }
-  reject(join(dir, "nested"), /write outside the bundle/)
+  reject(join(dir, "nested"), /outside the bundle/)
+  // Use the real case alias on default macOS volumes, a symlink elsewhere.
+  const alias = join(root, "OUT-NONE")
+  if (!existsSync(alias)) symlinkSync(dir, alias, "dir")
+  reject(join(alias, "aliased"), /outside the bundle/)
+  assert(!existsSync(join(dir, "aliased")))
   tool("automerge-eval", `echo changed > adapters/javascript/main.js\n${respond}`)
   reject(join(root, "drift"), /live adapter files differ/)
   put("adapters/javascript/main.js", "adapter")
@@ -214,13 +219,14 @@ test("coverage capture runs the plan and refuses nested output, changed inputs a
 test("native capture preserves probe outcomes and refuses nested output, input drift and changed fixtures", t => {
   const { dir, root, run, put } = checkout(t)("none", `
     test "$*" = --probe
+    if [ -f hang ]; then exec sleep 2; fi
     if [ -f error ]; then echo diagnostic >&2; exit 9; fi
     if [ -f drift ]; then echo changed > adapters/javascript/main.js; fi
     echo '${JSON.stringify(probe())}'`)
   const fixture = "fixtures/conflict-reload.json"
   for (const path of ["adapters/swift/Sources/Probes.swift", fixture, "fixtures/historical-conflict.json"])
     cpSync(path, join(root, path))
-  const capture = out => run(["runner/swift-native.js", "capture", dir, out])
+  const capture = (out, options = []) => run([...options, "runner/swift-native.js", "capture", dir, out])
   const out = join(root, "native")
   const result = capture(out)
   assert.equal(result.status, 0, result.stderr)
@@ -234,6 +240,24 @@ test("native capture preserves probe outcomes and refuses nested output, input d
     assert(!existsSync(join(path, "swift.json")))
   }
   reject(join(dir, "nested"), /outside the bundle/)
+  const binary = join(root, "adapters/swift/.build/debug/automerge-eval-swift")
+  chmodSync(binary, 0o644)
+  reject(join(root, "launch"), /EACCES/)
+  chmodSync(binary, 0o755)
+  // Shorten only the real probe subprocess timeout, not the checkout checks.
+  put("timer.cjs", `const child = require("node:child_process"), spawn = child.spawnSync
+    child.spawnSync = (exe, args, opts) => {
+      if (args[0] === "--probe" && opts.timeout === 30000) opts = { ...opts, timeout: 50 }
+      return spawn(exe, args, opts)
+    }
+    require("node:module").syncBuiltinESMExports()`)
+  put("hang", "")
+  const timed = join(root, "timeout")
+  const timeout = capture(timed, ["--require", "./timer.cjs"])
+  assert.equal(timeout.status, 2)
+  assert.match(timeout.stderr, /ETIMEDOUT/)
+  assert(!existsSync(join(timed, "swift.json")))
+  rmSync(join(root, "hang"))
   put("error", "")
   const failed = join(root, "failed")
   assert.equal(capture(failed).status, 2)

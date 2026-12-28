@@ -3,11 +3,11 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
-import { dirname, join, resolve, sep } from "node:path"
+import { lstatSync, readFileSync, writeFileSync } from "node:fs"
+import { join, resolve } from "node:path"
 import { isMain } from "./is-main.js"
 import { generate } from "../generators/random.js"
-import { evidenceContext } from "./evidence.js"
+import { createCompanionDirectory, evidenceContext } from "./evidence.js"
 import { root } from "./schema.js"
 
 const manifest = "generated/head/automerge-swift/Evals/.build/versions.json"
@@ -96,8 +96,7 @@ function capture(bundle, dir) {
   const initial = evidenceContext(bundle, { live: true })
   const { index, indexSha256 } = initial
   const plan = coveragePlan(catalog(bundle, index), true)
-  assert(!(realpathSync(dirname(dir)) + sep).startsWith(realpathSync(bundle) + sep), "write outside the bundle")
-  mkdirSync(dir)
+  createCompanionDirectory(bundle, dir)
   const runs = []
   for (const item of plan) {
     const { run } = item
