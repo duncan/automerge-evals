@@ -15,7 +15,7 @@ function outcome(r) {
 const passes = (status) => ["passed", "unexpected-pass"].includes(status)
 const absent = (status) => ["unsupported", "skipped"].includes(status)
 const failure = ({ step, path, actual, error }) => ({ step, path, actual, error })
-const blocks = (transition, to) =>
+export const blocks = (transition, to) =>
   to === "failed" || ["regression", "coverage-lost", "changed-failure"].includes(transition)
 
 export function classify(before, after) {

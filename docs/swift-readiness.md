@@ -1,12 +1,54 @@
-# Swift readiness report (proposal)
+# Swift upgrade review
 
-For one upstream Swift → fork comparison, what got worse, what still isn't tested, and what should we reproduce next? Start with a read-only Markdown view of saved JSON. No new test runner, combined pass rate or release gate. The examples below use the [upgrade and release policy](running.md#check-an-upgrade), [failure attribution](../runner/failure-attribution.js) and [three-build migration](running.md#three-build-migration) reports.
+Render a Markdown report from one strict upgrade and its companion evidence. It answers what regressed, which comparisons became possible, what still isn't tested and where to reproduce a difference. It does not run adapters, modify evidence, calculate a combined pass rate or decide whether to release.
 
-The [strict upgrade evidence bundle](swift-evidence.md) is available now. The combined report below remains a proposal.
+## Read an archive
 
-## What a reviewer would see
+Use a trusted checkout with the root Node dependencies installed. No Swift, Cargo, Git, adapter builds or network are needed to render. Use the same verifier revision to reproduce a report exactly.
 
-Partial example using the [#62 observations](https://github.com/duncan/automerge-evals/pull/62) for one scenario. Short revisions here only. Missing means **not supplied in this example**, not that a test failed or was never run.
+```sh
+node runner/swift-readiness.js generated/review > generated/review/README.md
+```
+
+The command writes Markdown to stdout. Keep the report beside these **directories**, not inside any of them, so its relative links work:
+
+| Directory | Evidence |
+| --- | --- |
+| `upgrade/` (required) | [Strict Swift upgrade](swift-evidence.md), selected catalog, versions, manifest, locks, commands and digests |
+| `attribution/` | [Pinned Rust and JavaScript upgrades](swift-attribution.md) with the same selection and fixed peers |
+| `coverage/` | [Full catalog and bounded generated sample](swift-coverage.md), even for a filtered upgrade |
+| `migration/` | [Offline ballot](swift-migration.md) through Rust 0.12.0, including the return journey |
+| `native/` | [Direct public API evidence](swift-native.md), independent of adapter behavior |
+
+Use `--evals-revision SHA` to require an exact capture commit. Missing companions are labeled, not counted as passes. Each supplied companion must verify against this exact upgrade index. Invalid companions are excluded with a diagnostic in the report and exit **2**. An invalid upgrade, wrong requested revision or invalid policy stops rendering with exit **2**. Exit **0** means the supplied evidence verified and rendered, **even when the strict upgrade is blocked, nothing ran or a probe failed**. Read the separate verdicts. Treat displayed commands as archived data, not trusted shell input.
+
+For an optional policy comparison, append `--accepted-regressions FILE` using the [existing format](running.md#check-an-upgrade). This evaluates the explicit external file against the verified strict rows, not a second run. Keep that file for reproduction. Its digest, scope and accepted, resolved and stale entries are separate from the strict verdict. A case stops at its first failing assertion. No policy covers migration or native checks.
+
+## Capture a new review on macOS
+
+Follow the [upgrade setup](swift-evidence.md#capture-on-macos) first. Use a new directory and leave the checkout, binaries and inputs unchanged throughout. A valid blocked upgrade is still useful evidence. If capture exits 2, only continue when the bundle itself verifies; keep the individual capture statuses for automation.
+
+```sh
+set -e
+review=generated/review
+mkdir "$review"
+node runner/evidence.js capture "$review/upgrade" || node runner/evidence.js verify "$review/upgrade"
+for section in attribution coverage migration native; do
+  node "runner/swift-$section.js" capture "$review/upgrade" "$review/$section" ||
+    node "runner/swift-$section.js" verify "$review/upgrade" "$review/$section"
+done
+node runner/swift-readiness.js "$review" --evals-revision "$(git rev-parse HEAD)" > "$review/README.md"
+```
+
+## Interpret the results
+
+The strict exit applies to the upgrade selection only. Read **candidate outcomes** alongside **transitions**. For example, on evals `fe55e632fe0a2999b570bd167d1f6b0d231138af` with [fork 0118947](https://github.com/duncan/automerge-swift/tree/0118947401ea1b7bb48a4389e3d988c9ef7d6c11), 77 of 82 newly exercised comparisons passed; five exposed expected failures. A sixth expected failure was already present on both sides. A full upgrade is not the same selection as the coverage matrix. Ordered pairs appear under both participants; don't sum adapter totals.
+
+As a control, changing only the manifest build name from `swift-fork` to `swift-control` on that same executable, with both fixed peers, kept all 304 transition labels unchanged but moved the strict exit from 0 to 1. Five expected failures became failures and 16 passes became unexpected passes because build-specific `xfail` entries no longer applied. Those are classification changes, not new behavior. The report shows the outcomes from one verified upgrade; it does not run a rename control or combine different candidates.
+
+### Historical blocked example
+
+Illustration, not current output. Partial example using the [#62 observations](https://github.com/duncan/automerge-evals/pull/62) for one scenario. Short revisions here only. Missing means **not supplied in this example**, not that a test failed or was never run.
 
 ```text
 Evals 0257ad14 | Swift 0.7.2 aa45d17a → swift-fork 4ec9e56c (locked core 0.13.0)
@@ -22,22 +64,6 @@ Regression · scenario · list-increment-conflict · invariant · automerge#1847
 
 Full coverage: missing | Migration: missing | Native Swift: missing on both builds
 ```
-
-## Assemble one review
-
-**Inputs still needed:** the [nightly fork job](../.github/workflows/head.yml) saves migration JSON and failing schedules, but its suite summaries are Markdown and it doesn't run `upgrade`. Archive full per-suite JSON and run `upgrade --json` for each candidate first. The [coverage renderer](../runner/coverage.js) uses the pinned manifest; fork coverage needs the fork manifest and its own results.
-
-Keep a small index beside the raw artifacts. Record the evals commit, commands (including filters, profiles, profile versions and seeds), exit codes, platform/toolchain, artifact paths and digests. Archive the manifests and lockfiles. Identify each build by name, version and full revision **plus** adapter revision, core source/version and patch digest if applicable. Distinguish a lockfile pin from verification of the linked binary. Existing JSON alone doesn't establish all of this.
-
-Check the index against the inputs before joining. Keep mismatched builds, evals revisions, duplicate rows and unknown formats out of comparisons and show why. Label partial selections, missing artifacts and infrastructure errors separately. Keep valid reports even on nonzero exit. Link each finding to its original JSON row and reproduction command.
-
-| Section | What to show |
-| --- | --- |
-| [Adapter coverage](../runner/coverage.js) | Per build and suite: passes, expected and other failures, unsupported and skipped. Separate fixture imports, ordered pairs and generated schedules. Identify missing capabilities on Swift vs its peers. Never substitute pinned coverage for fork coverage or distinct values for operation IDs. |
-| [Strict upgrade](running.md#check-an-upgrade) | Use `exitCode`, transition counts and both outcomes. Lead with blockers, then fixes, coverage changes and unchanged failures. Keep unexpected passes visible for xfail review. Coverage gained means executed, not passed. |
-| Attribution (#62) | Join by suite, ID and exact fixed peer, preserving writer/reader direction. Show reference outcomes and signature comparisons, including missing evidence. Keep the assertion's basis and source. |
-| Migration (#64) | Show `offline-votes` separately: `swift → rust-0.12.0 → swift-fork` and back, using the fork manifest. Include checkpoint or history difference and replay. Unsupported is a non-pass; pair successes cannot fill this row. |
-| Release policy (#60) | Only display `upgrade.policy` when supplied: verdict, exit code, accepted/resolved/stale entries, issues, reasons and mismatch causes. Even `allowed` leaves the strict regression visible. A case stops at its first failing assertion, so an accepted signature says nothing about later steps. Policy covers neither migration nor native checks. |
 
 **Inherited or unexplained?** An unchanged baseline failure predates the upgrade. A new Swift regression matching a pinned Rust assertion suggests inheritance from the core, not proof. Otherwise leave it unexplained, not “Swift bug”. A common issue number isn't a signature. For [#1847](../scenarios/regressions/list-increment-conflict.json), compare the locked and patched cores as separate candidates against the same baseline with the same Swift source, adapter, cases and peers. Give the patched build a distinct manifest identity so exceptions cannot carry over.
 

@@ -53,7 +53,7 @@ export function coverageSection({ index, reports }) {
   const generated = runs.find(r => r.profile).report.results
   const lines = ["## Coverage", "",
     "[Full catalog and generated sample](coverage/index.json). P passed · U unsupported · E expected failure · S skipped · F failed · I infrastructure error. Zeros omitted; — not in scope.", "",
-    "Each adapter includes both pair directions, counting self-pairs once. Adapter totals overlap.", "",
+    "Each adapter includes both pair directions, counting self-pairs once. Adapter totals overlap. Rust and JavaScript include only pairs involving Swift.", "",
     "| Adapter | Scenarios | Fixture imports | Interop | rich | disjoint-rich | values | pastvalues |",
     "| --- | --- | --- | --- | --- | --- | --- | --- |"]
   for (const [name, version] of versions) {
