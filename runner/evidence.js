@@ -27,24 +27,37 @@ const inputs = {
 const files = [...Object.keys(inputs), "catalog.json", "upgrade.json"]
 const peers = ["rust", "javascript"]
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex")
-const command = id => ["./automerge-eval", "upgrade", "--manifest", manifest,
-  "--baseline", "swift", "--candidate", "swift-fork", ...peers.flatMap(name => ["--peer", name]),
+const command = (id, candidate = "swift-fork") => ["./automerge-eval", "upgrade", "--manifest", manifest,
+  "--baseline", "swift", "--candidate", candidate, ...peers.flatMap(name => ["--peer", name]),
   ...(id === null ? [] : ["--id", id]), "--json"]
 const digests = contents => Object.fromEntries(files.map(name => [name, sha256(contents[name])]))
 
+export function checkUpgrade(run, builds, catalog, report) {
+  checkStrict("swift-fork", run, builds, catalog, report)
+}
+
+// Only the two pinned peers can be reference candidates, in this order.
+export function referencePlan({ index: { upgrade: { id }, builds }, catalog }) {
+  if (id !== null) assert.match(id, /^[a-zA-Z][a-zA-Z0-9._-]*$/, "invalid scenario ID")
+  return peers.map(candidate => ({
+    run: { candidate, file: candidate + ".json", command: command(id, candidate) },
+    check: (run, report) => checkStrict(candidate, { ...run, id }, builds, catalog, report),
+  }))
+}
+
 // Read the case roster saved at capture, not today's scenarios. A suite and
 // direction are part of the row key: a pass as writer can't replace a reader.
-export function checkUpgrade(run, builds, catalog, report) {
+function checkStrict(candidate, run, builds, catalog, report) {
   const { id } = run
   assert(id === null || (typeof id === "string" && id.length), "invalid selection")
-  assert.deepEqual(run.command, command(id), "unexpected upgrade command")
+  assert.deepEqual(run.command, command(id, candidate), "unexpected upgrade command")
   assert(!Object.hasOwn(report, "policy"), "expected strict upgrade only")
   function identity(name) {
     const { version, revision } = builds[name]
     return { name, version, revision }
   }
   assert.deepEqual(report.baseline, identity("swift"))
-  assert.deepEqual(report.candidate, identity("swift-fork"))
+  assert.deepEqual(report.candidate, identity(candidate))
   assert.deepEqual(report.peers, peers.map(identity))
   indexUpgrade(report) // validate sides, outcomes, transitions, duplicate keys and failure evidence
   assert(Array.isArray(catalog) && catalog.length, "missing scenario catalog")
@@ -93,8 +106,9 @@ function readEvidence(dir, expectedRevision) {
   const inputs = Object.fromEntries(files.map(name => [name, contents[name].toString("utf8")]))
   assert.deepEqual(index.builds, deriveBuilds(inputs, index.evalsRevision), "inconsistent build identities")
   const report = JSON.parse(inputs["upgrade.json"])
-  checkUpgrade(index.upgrade, index.builds, JSON.parse(inputs["catalog.json"]), report)
-  return { index, report, indexSha256: sha256(rawIndex) }
+  const catalog = JSON.parse(inputs["catalog.json"])
+  checkUpgrade(index.upgrade, index.builds, catalog, report)
+  return { index, report, catalog, indexSha256: sha256(rawIndex) }
 }
 
 export function verify(dir, expectedRevision) {
@@ -115,8 +129,8 @@ export function createCompanionDirectory(bundleDir, dir) {
 
 // Companion captures check this before and after their commands. Offline readers
 // can match the exact parent index without the original checkout or executables.
-export function evidenceContext(dir, { live = false } = {}) {
-  const { index, indexSha256 } = readEvidence(dir)
+export function evidenceContext(dir, { live = false, includeUpgrade = false } = {}) {
+  const { index, indexSha256, report, catalog } = readEvidence(dir)
   if (live) {
     const current = snapshot()
     assert.equal(current.evalsRevision, index.evalsRevision, "wrong live evals revision")
@@ -128,7 +142,7 @@ export function evidenceContext(dir, { live = false } = {}) {
       assert.equal(sha256(text), index.sha256[file], `live input changed: ${file}`)
     }
   }
-  return { index, indexSha256 }
+  return includeUpgrade ? { index, indexSha256, report, catalog } : { index, indexSha256 }
 }
 
 function text(exe, ...args) {
