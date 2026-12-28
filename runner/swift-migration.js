@@ -129,6 +129,8 @@ export function verify(bundle, dir) {
 
 function capture(bundle, dir) {
   const initial = context(bundle, true)
+  const rustc = execFileSync("rustc", ["--version"], { cwd: root, encoding: "utf8" }).trim()
+  assert.equal(rustc, initial.index.environment.rustc, "wrong live rustc version")
   const lock = read(root, rust + "/Cargo.lock"), ballot = read(root, scenarioPath)
   inputs(lock, ballot)
   createCompanionDirectory(bundle, dir)
