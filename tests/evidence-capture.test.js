@@ -207,6 +207,12 @@ test("coverage capture runs the plan and refuses nested output, changed inputs a
   if (!existsSync(alias)) symlinkSync(dir, alias, "dir")
   reject(join(alias, "aliased"), /outside the bundle/)
   assert(!existsSync(join(dir, "aliased")))
+  // The immediate parent is not the bundle, and its lexical ancestors are outside it.
+  const child = join(dir, "child"), link = join(root, "linked-child")
+  mkdirSync(child)
+  symlinkSync(child, link, "dir")
+  reject(join(link, "coverage"), /outside the bundle/)
+  assert(!existsSync(join(child, "coverage")))
   tool("automerge-eval", `echo changed > adapters/javascript/main.js\n${respond}`)
   reject(join(root, "drift"), /live adapter files differ/)
   put("adapters/javascript/main.js", "adapter")
