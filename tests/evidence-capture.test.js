@@ -8,6 +8,7 @@ import test from "node:test"
 import { evidenceContext, verify } from "../runner/evidence.js"
 import { coveragePlan, verify as verifyCoverage } from "../runner/swift-coverage.js"
 import { verify as verifyNative } from "../runner/swift-native.js"
+import { verify as verifyMigration } from "../runner/swift-migration.js"
 import { verify as verifyAttribution } from "../runner/swift-attribution.js"
 import { inputs, probe, revision } from "./readiness-inputs.js"
 
@@ -304,5 +305,43 @@ test("attribution capture runs both filtered upgrades, preserves strict exits an
   const err = capture(drift)
   assert.equal(err.status, 2)
   assert.match(err.stderr, /live adapter files differ/)
+  assert(!existsSync(join(drift, "index.json")))
+})
+
+test("migration capture rebuilds the relay, keeps unsupported evidence and detects a changed relay", t => {
+  const { dir, root, run, tool, put } = checkout(t)("none")
+  const relay = "adapters/rust/versions/0.12.0"
+  const binary = `${relay}/target/debug/automerge-eval-rust`
+  for (const path of [`${relay}/Cargo.lock`, `${relay}/Cargo.toml`, "migrations/offline-votes.json"])
+    cpSync(path, join(root, path))
+  put(binary, "stale")
+  const args = "--manifest generated/head/automerge-swift/Evals/.build/versions.json swift rust-0.12.0 swift-fork"
+  const result = { id: "offline-votes", adapters: ["swift", "rust-0.12.0", "swift-fork"],
+    versions: ["0.7.2", "0.12.0", verify(dir).index.builds["swift-fork"].version], observations: {},
+    status: "unsupported", reason: "binary@1", reproduce: `npm run migration -- ${args}` }
+  const raw = { format: 1, results: [result], summary: { unsupported: 1 } }
+  const respond = `test "$*" = "runner/migration.js ${args}"
+    echo '${JSON.stringify(raw)}'
+    exit 1`
+  tool("node", respond)
+  const capture = out => run(["runner/swift-migration.js", "capture", dir, out])
+  const out = join(root, "migration")
+  tool("rustc", "echo other")
+  assert.match(capture(join(root, "wrong-rustc")).stderr, /wrong live rustc version/)
+  tool("rustc", "echo rustc")
+  // The fake checkout's default Cargo reports the 0.13.0 path, not the relay.
+  assert.match(capture(join(root, "redirected")).stderr, /Cargo executable/)
+  tool("cargo", `case " $* " in *" --locked "*) ;; *) exit 3 ;; esac
+    printf fresh > '${binary}'
+    echo '{"reason":"compiler-artifact","target":{"name":"automerge-eval-rust","kind":["bin"]},"executable":"'"$PWD"'/${binary}"}'`)
+  const captured = capture(out)
+  assert.equal(captured.status, 0, captured.stderr)
+  const { index, report } = verifyMigration(dir, out)
+  assert.equal(index.exitCode, 1)
+  assert.deepEqual(report, raw)
+  assert.equal(capture(join(dir, "nested")).status, 2)
+  tool("node", `echo changed > ${binary}\n${respond}`)
+  const drift = join(root, "drift")
+  assert.match(capture(drift).stderr, /relay executable changed/)
   assert(!existsSync(join(drift, "index.json")))
 })
