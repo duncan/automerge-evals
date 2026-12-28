@@ -4,8 +4,10 @@ import { isMain } from "./is-main.js"
 import { read, root } from "./schema.js"
 import { classify } from "./upgrade.js"
 
-const manifest = read(root + "versions.json")
-const pins = new Map(Object.entries({ ...manifest.adapters, ...manifest.builds }))
+function currentPins() {
+  const manifest = read(root + "versions.json")
+  return new Map(Object.entries({ ...manifest.adapters, ...manifest.builds }))
+}
 const text = (s) => typeof s === "string" && s.trim().length > 0
 const failure = (status) => status === "failed" || status === "expected-failure"
 const key = ({ id, suite, peer }) => JSON.stringify([id, suite, peer])
@@ -78,7 +80,8 @@ function compare(row, peer, target, ref) {
   return { ...evidence, comparison }
 }
 
-export function attribution(target, references) {
+// Offline companions supply pins derived from their verified manifests and lockfiles.
+export function attribution(target, references, pins = currentPins()) {
   if (!references.length) throw Error("provide at least one pinned reference upgrade")
   const { candidate, fixed, rows } = indexUpgrade(target)
   const refs = references.map(indexUpgrade)
