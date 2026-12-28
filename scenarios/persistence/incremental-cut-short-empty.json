@@ -8,7 +8,8 @@
   "xfail": {
     "rust": {"path": "recovered/state/k/int", "actual": "1", "reason": "Loading into an empty document keeps only the first chunk when a later one is damaged", "issue": "https://github.com/automerge/automerge/issues/1590"},
     "javascript": {"path": "recovered/state/k/int", "actual": "1", "reason": "Loading into an empty document keeps only the first chunk when a later one is damaged", "issue": "https://github.com/automerge/automerge/issues/1590"},
-    "swift": {"path": "recovered/state/k/int", "actual": "1", "reason": "Loading into an empty document keeps only the first chunk when a later one is damaged", "issue": "https://github.com/automerge/automerge/issues/1590"}
+    "swift": {"path": "recovered/state/k/int", "actual": "1", "reason": "Loading into an empty document keeps only the first chunk when a later one is damaged", "issue": "https://github.com/automerge/automerge/issues/1590"},
+    "swift-fork": null
   },
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa"},
