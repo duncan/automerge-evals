@@ -140,11 +140,17 @@ test("verification through a symlinked directory cannot silently succeed", t => 
     assert.notEqual(result.status, 0, cli)
     assert.match(result.stderr, /usage:|Unknown option/i, cli)
   }
-  const fallback = spawnSync(process.execPath, ["--input-type=module", "-e", `
-    import { isMain } from "./runner/is-main.js"
-    if (!isMain({ url: new URL("./runner/evidence.js", import.meta.url).href })) process.exit(1)
-  `, join(tmp, "alias", "evidence.js")])
-  assert.equal(fallback.status, 0, fallback.stderr.toString())
+  symlinkSync(resolve("tests"), join(tmp, "tests"), "dir")
+  const guard = spawnSync(process.execPath, [join(tmp, "tests", "check-coverage.js"), join(tmp, "absent.json")], { encoding: "utf8" })
+  assert.notEqual(guard.status, 0)
+  assert.match(guard.stderr, /ENOENT/)
+  for (const script of ["evidence.js", "evidence"]) {
+    const fallback = spawnSync(process.execPath, ["--input-type=module", "-e", `
+      import { isMain } from "./runner/is-main.js"
+      if (!isMain({ url: new URL("./runner/evidence.js", import.meta.url).href })) process.exit(1)
+    `, join(tmp, "alias", script)])
+    assert.equal(fallback.status, 0, script + ": " + fallback.stderr.toString())
+  }
   const { dir } = checkout(t)("none")
   const run = path => spawnSync(process.execPath, [join(tmp, "alias", "evidence.js"), "verify", path], { encoding: "utf8" })
   const missing = run(join(tmp, "absent"))

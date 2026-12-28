@@ -1,8 +1,7 @@
 // Treat a lost capability or unexpected failure as a CI regression, even if remaining cases pass.
 import assert from "node:assert/strict"
 import { readdirSync } from "node:fs"
-import { resolve } from "node:path"
-import { pathToFileURL } from "node:url"
+import { isMain } from "../runner/is-main.js"
 import { read, root, validateScenario } from "../runner/schema.js"
 import { generate, PROFILES } from "../generators/random.js"
 
@@ -89,7 +88,7 @@ export function verifyCoverageReport(report, { platform = process.platform } = {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta)) {
   for (const file of process.argv.slice(2)) {
     const report = read(file)
     console.log(file, report.summary)
