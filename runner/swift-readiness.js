@@ -148,7 +148,7 @@ export function readiness(dir, { revision, policy } = {}) {
     `| [Strict upgrade](upgrade/upgrade.json) | ${counts(summary.regression, "regression")} · ${summary.fix ?? 0} ${summary.fix === 1 ? "fix" : "fixes"} · ${summary["coverage-gained"] ?? 0} coverage gained · ${summary["coverage-lost"] ?? 0} coverage lost |`,
     `| Release policy | ${policy ? "Evaluated separately below" : "Not supplied"} |`,
     `| Attribution | ${unavailable.attribution ?? findings} |`,
-    `| Coverage | ${unavailable.coverage ?? coverageSummary(data.coverage)} |`,
+    `| Coverage (all builds and pairs) | ${unavailable.coverage ?? coverageSummary(data.coverage)} |`,
     `| Offline ballot | ${unavailable.migration ?? data.migration.report.results[0].status} |`,
     `| Native Swift | ${unavailable.native ?? nativeSummary(data.native)} |`, "",
     `Transitions: ${transitionCounts}.`, "",

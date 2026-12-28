@@ -198,7 +198,9 @@ test("coverage capture runs the plan and refuses nested output, changed inputs a
   assert.equal(result.status, 0, result.stderr)
   assert.equal(verifyCoverage(dir, out).reports.length, 64)
   cpSync(dir, join(root, "upgrade"), { recursive: true })
-  assert.match(readiness(root).markdown, /## Coverage[\s\S]*coverage\/run_swift-fork.json/)
+  const { markdown } = readiness(root)
+  assert(markdown.includes("| Coverage (all builds and pairs) |"))
+  assert.match(markdown, /## Coverage[\s\S]*coverage\/run_swift-fork.json/)
   function reject(path, reason) {
     const result = capture(path)
     assert.equal(result.status, 2, result.stderr)
