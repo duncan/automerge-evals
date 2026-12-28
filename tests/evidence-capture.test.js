@@ -5,6 +5,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rm
 import { tmpdir } from "node:os"
 import { delimiter, dirname, join, resolve } from "node:path"
 import test from "node:test"
+import { readiness } from "../runner/swift-readiness.js"
 import { evidenceContext, verify } from "../runner/evidence.js"
 import { coveragePlan, verify as verifyCoverage } from "../runner/swift-coverage.js"
 import { verify as verifyNative } from "../runner/swift-native.js"
@@ -196,6 +197,8 @@ test("coverage capture runs the plan and refuses nested output, changed inputs a
   const result = capture(out)
   assert.equal(result.status, 0, result.stderr)
   assert.equal(verifyCoverage(dir, out).reports.length, 64)
+  cpSync(dir, join(root, "upgrade"), { recursive: true })
+  assert.match(readiness(root).markdown, /## Coverage[\s\S]*coverage\/run_swift-fork.json/)
   function reject(path, reason) {
     const result = capture(path)
     assert.equal(result.status, 2, result.stderr)
@@ -294,11 +297,13 @@ test("attribution capture runs both filtered upgrades, preserves strict exits an
   const respond = `case "$*" in\n${cases.join("\n")}\n*) exit 2 ;;\nesac`
   tool("automerge-eval", respond)
   const capture = out => run(["runner/swift-attribution.js", "capture", dir, out])
-  const out = join(root, "references")
+  const out = join(root, "attribution")
   const result = capture(out)
   assert.equal(result.status, 0, result.stderr)
   const { index: saved } = verifyAttribution(dir, out)
   assert.deepEqual(saved.runs.map(r => [r.candidate, r.exitCode]), [["rust", 1], ["javascript", 1]])
+  cpSync(dir, join(root, "upgrade"), { recursive: true })
+  assert.match(readiness(root).markdown, /reference exits: rust 1, javascript 1/)
   assert.equal(capture(join(dir, "nested")).status, 2)
   tool("automerge-eval", `echo changed > adapters/javascript/main.js\n${respond}`)
   const drift = join(root, "drift")
@@ -339,6 +344,8 @@ test("migration capture rebuilds the relay, keeps unsupported evidence and detec
   const { index, report } = verifyMigration(dir, out)
   assert.equal(index.exitCode, 1)
   assert.deepEqual(report, raw)
+  cpSync(dir, join(root, "upgrade"), { recursive: true })
+  assert.match(readiness(root).markdown, /## Offline ballot migration[\s\S]*unsupported.*exit 1[\s\S]*binary@1/)
   assert.equal(capture(join(dir, "nested")).status, 2)
   tool("node", `echo changed > ${binary}\n${respond}`)
   const drift = join(root, "drift")

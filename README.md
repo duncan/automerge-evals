@@ -94,7 +94,7 @@ To run a single case:
 ./automerge-eval run --adapter javascript --id counter-candidates
 ```
 
-[Running the evals](docs/running.md) covers Rust, Swift, unreleased Automerge, random schedules and investigating a difference.
+[Running the evals](docs/running.md) covers Rust, Swift, unreleased Automerge, random schedules and investigating a difference. The [Swift upgrade review](docs/swift-readiness.md) brings saved results together in a read-only Markdown report.
 
 ## How it works
 

@@ -1,3 +1,4 @@
+import { blocks } from "./upgrade.js"
 import { code, details } from "./readiness-markdown.js"
 
 const key = ({ suite, id, peer }) => JSON.stringify([suite, id, peer])
@@ -70,8 +71,8 @@ export function findingsSection(report, attribution) {
   const blockers = [], review = [], fixes = [], groups = new Map()
   for (const [i, row] of report.results.entries()) {
     const { transition, from, to } = row
-    // Mirror upgrade's strict blockers; an infrastructure error also needs investigation.
-    if (to === "failed" || ["regression", "coverage-lost", "changed-failure", "infrastructure-error"].includes(transition))
+    // An infrastructure error also needs investigation.
+    if (blocks(transition, to) || transition === "infrastructure-error")
       blockers.push(finding(row, i, refs))
     else if (failure(to) || [from, to].includes("unexpected-pass")) review.push(finding(row, i, refs))
     else if (transition === "fix") fixes.push(finding(row, i, refs))

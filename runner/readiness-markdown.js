@@ -3,7 +3,7 @@
 export function code(value) {
   const text = typeof value === "string" ? value : JSON.stringify(value) ?? "undefined"
   const escaped = text.replace(/[\x00-\x1f\x7f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g,
-    c => JSON.stringify(c).slice(1, -1) === c ? "\\u" + c.charCodeAt(0).toString(16) : JSON.stringify(c).slice(1, -1))
+    c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"))
     .replace(/[&<>|`*_[\]\\~]/g, c => `&#${c.charCodeAt(0)};`)
   return `<code>${escaped}</code>`
 }
