@@ -2,12 +2,12 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { lstatSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs"
-import { dirname, join, resolve } from "node:path"
+import { lstatSync, readFileSync, writeFileSync } from "node:fs"
+import { join, resolve } from "node:path"
 import { isMain } from "./is-main.js"
 import { isDeepStrictEqual } from "node:util"
 import Ajv from "ajv"
-import { evidenceContext } from "./evidence.js"
+import { createCompanionDirectory, evidenceContext } from "./evidence.js"
 import { root } from "./schema.js"
 
 const command = ["adapters/swift/.build/debug/automerge-eval-swift", "--probe"]
@@ -115,14 +115,7 @@ function capture(bundleDir, dir) {
     return context
   }
   const initial = live()
-  // A sibling path on a case-insensitive volume may actually alias the bundle.
-  const bundle = statSync(bundleDir)
-  for (let parent = realpathSync(dirname(dir)); ; parent = dirname(parent)) {
-    const { dev, ino } = statSync(parent)
-    assert(dev !== bundle.dev || ino !== bundle.ino, "keep native evidence outside the bundle")
-    if (parent === dirname(parent)) break
-  }
-  mkdirSync(dir)
+  createCompanionDirectory(bundleDir, dir)
   const run = spawnSync(command[0], command.slice(1), { cwd: root, timeout: 30000, stdio: ["ignore", "pipe", "pipe"] })
   if (run.error) throw run.error
   assert.deepEqual(live(), initial, "evidence changed during native capture")
