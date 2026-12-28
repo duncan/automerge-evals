@@ -95,7 +95,7 @@ jobs:
   # The fork owns its adapter and the script that compares it with the pinned releases.
   swift-fork:
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       RUSTUP_TOOLCHAIN: '1.91.1'
     steps:
@@ -120,13 +120,29 @@ jobs:
       - run: npm run build:swift
       - name: Evaluate the fork
         shell: bash
-        run: generated/head/automerge-swift/scripts/evals.sh . | tee swift-fork.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Migrate a Swift ballot through Rust to the fork and back
+        # Keep the checkout clean for evidence capture, including on failure.
+        run: generated/head/automerge-swift/scripts/evals.sh . | tee generated/swift-fork.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Capture and summarize the Swift upgrade review
+        if: ${{ !cancelled() }}
+        run: bash runner/nightly-swift.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: swift-readiness
+          path: generated/swift-readiness/
+          if-no-files-found: error
+      - name: Preserve the fork comparison and standalone ballot result
         if: ${{ !cancelled() }}
         shell: bash
-        run: >-
-          npm run --silent migration -- --manifest generated/head/automerge-swift/Evals/.build/versions.json
-          swift rust-0.12.0 swift-fork | tee swift-fork-migration.json
+        run: |
+          if [[ -f generated/swift-fork.md ]]; then cp generated/swift-fork.md swift-fork.md; fi
+          if [[ -f generated/swift-readiness/migration/index.json ]]; then
+            cp generated/swift-readiness/migration/migration.json swift-fork-migration.json
+          else
+            # Still exercise the original route when no companion could be captured.
+            npm run --silent migration -- --manifest generated/head/automerge-swift/Evals/.build/versions.json \
+              swift rust-0.12.0 swift-fork | tee swift-fork-migration.json
+          fi
       # The fork works around automerge/automerge#1840, so it can run the graphemes profile too.
       - name: Run new random seeds on the fork
         if: ${{ !cancelled() }}

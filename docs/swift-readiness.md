@@ -74,3 +74,17 @@ Full coverage: missing | Migration: missing | Native Swift: missing on both buil
 [Native capture](swift-native.md) writes a separate `swift-native/v1` report per build, independent of wire and upgrade formats. The released Swift report uses [direct probes](../adapters/swift/Sources/Probes.swift) (`swift-api.json`), not adapter replies. It records build identity, probe source revision, command, stable check ID and revision, inputs, raw observation or error, and expectation with basis/source if asserted. Compare only matching check revisions and inputs. Show observation-only, unavailable API, not run and error distinctly. The fork report currently says `unavailable` because it has no matching probe. Do not infer a regression from the known run-to-run variation in `unicodeMarkNames.textPatches`.
 
 For example, show raw `Date` milliseconds in/out beside, not inside, adapter results: the [adapter adjusts writes](../adapters/swift/README.md#what-the-public-api-permits). A portable round trip can pass while a direct write loses a millisecond. Neither result cancels the other.
+
+## Nightly publication
+
+The macOS job of [Automerge head](../.github/workflows/head.yml) publishes a short summary and a separate **swift-readiness** artifact. Download that artifact into a new directory. Its root contains `README.md`, `exits.txt` and the evidence directories above. To reproduce a complete review from the workflow run's evals commit, with root dependencies installed:
+
+```sh
+gh run download RUN_ID -n swift-readiness -D generated/download
+node runner/swift-readiness.js generated/download --evals-revision "$(git rev-parse HEAD)" > generated/review.md
+cmp generated/download/README.md generated/review.md
+```
+
+A failed job can still have useful evidence. The job preserves a nonzero strict upgrade exit, attempts all companions when the parent verifies, and uploads partial output even on failure. `exits.txt` records command exits, not assertion counts. A capture or render error fails the step. The ballot must still pass independently of migration capture. Reference upgrade exits, coverage rows and native assertions are evidence, not additional release gates. Read the report even on a green run.
+
+The original **swift-fork** artifact retains the comparison, ballot JSON and rotating random schedules. If the companion cannot be produced, the standalone ballot runs separately; it does not fill a gap in the verified report. The **head** artifact covers upstream Rust and JavaScript, including the direct PatchLog test, not the Swift fork.
