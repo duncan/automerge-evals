@@ -4,7 +4,7 @@ Keep the raw runner reports beside a [strict upgrade bundle](swift-evidence.md).
 
 ## Capture on macOS
 
-First capture the upgrade as described above. Keep the same clean checkouts, installed adapters and fork manifest. Use a new sibling directory under `generated/` or outside the checkout, with an existing parent:
+First [capture the upgrade bundle](swift-evidence.md). Keep the same clean checkouts, installed adapters and fork manifest. Use a new sibling directory under `generated/` or outside the checkout, with an existing parent:
 
 ```sh
 node runner/swift-coverage.js capture generated/upgrade generated/coverage
@@ -20,6 +20,8 @@ Capture checks the source evidence, live inputs, evals revision and adapter dige
 | `generate` | Each of the same pairs | `rich` v3 (strict and `--disjoint` separately), `values` v2 and `pastvalues` v1, each `--seed 42 --count 10` |
 
 Use the four builds `swift`, `swift-fork`, `rust` and `javascript`. Include a pair exactly once if either participant is a Swift build: two Swift self-pairs, both Swift-to-Swift directions and eight directions involving Rust or JavaScript. That's 64 commands, including 48 generated runs. Seeds 42–51 are a bounded initial sample, not all profiles or a substitute for longer random runs. Capture checks the versioned source labels against the generators.
+
+With Swift 0.7.2, all 70 strict `rich` rows involving released Swift are `unsupported`: it lacks `conflicts@1` operation identities. The fork gets strict coverage, but there is no before-and-after comparison for that contract. `values` and `pastvalues` exercise both Swift builds without asserting operation identities.
 
 ## Verify offline
 
