@@ -6,7 +6,8 @@
   "basis": "invariant",
   "source": "Original automerge-evals scenario, v1",
   "xfail": {
-    "rust": {"path": "made/spans/~1t/1/text", "actual": "on💡 ehreewo", "reason": "updateSpans counts a block marker as one byte, though it takes three, so edits after it land in the wrong place", "issue": "https://github.com/automerge/automerge/issues/1842"}
+    "rust": {"path": "made/spans/~1t/1/text", "actual": "on💡 ehreewo", "reason": "updateSpans counts a block marker as one byte, though it takes three, so edits after it land in the wrong place", "issue": "https://github.com/automerge/automerge/issues/1842"},
+    "swift-fork": {"step": 4, "reject": "update spans in UTF-8 text with block markers", "reason": "The package refuses this edit, because the core would misplace it", "issue": "https://github.com/automerge/automerge/issues/1842"}
   },
   "steps": [
     {"op": "create", "doc": "a", "actor": "aa", "unit": "utf8"},
