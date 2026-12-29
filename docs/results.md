@@ -8,6 +8,8 @@ Differences that a scenario expects from a particular build. If one starts to pa
 
 <!-- results:start -->
 * `apply-damaged-change` · Change::from_bytes skips the chunk checksum check, so applying a damaged change succeeds. ([automerge/automerge#1849](https://github.com/automerge/automerge/issues/1849))
+* `change-dates-extreme` · Swift 0.7.2 takes the time of a change as a Date, whose Double cannot hold the largest Int64, and stops the process if asked to
+* `change-message-empty` · An empty message stays in the document that made it, and is missing where the same change is applied
 * `concurrent-list` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 as float64 instead of int (splice_from_hydrate) ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
 * `conflict-values-unicode` · automerge-swift 0.7.2 getAll returns Set&lt;Value> using Swift String canonical Unicode equivalence, collapsing NFC é and NFD e\u0301 into one set element
 * `counter-candidates` · @automerge/automerge 3.5.0 and 3.6.0: returns visible counter 6 before reload and 8 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
@@ -56,6 +58,8 @@ Differences that a scenario expects from a particular build. If one starts to pa
 * `text-slash-key` · splice joins the path with slashes, so it edits the text at a, b ([automerge/automerge#1740](https://github.com/automerge/automerge/issues/1740))
 * `update-spans-graphemes` · updateSpans deletes one scalar for each grapheme it removes, so text stays behind and later edits in the same call are misplaced ([automerge/automerge#1840](https://github.com/automerge/automerge/issues/1840))
 * `update-spans-shorten-parents` · Core 0.12.0 removes the first parents rather than the last when updateSpans shortens the list; fixed in 0.13.0
+* `utf8-patch-block-removed` · joinBlock reports a deletion of one byte, though the block marker takes three ([automerge/automerge#1842](https://github.com/automerge/automerge/issues/1842))
+* `utf8-update-spans-block` · updateSpans counts a block marker as one byte, though it takes three, so edits after it land in the wrong place ([automerge/automerge#1842](https://github.com/automerge/automerge/issues/1842))
 * `wide-merge` · Merging many writers' changes panics
 <!-- results:end -->
 

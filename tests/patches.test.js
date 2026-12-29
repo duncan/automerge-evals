@@ -41,6 +41,33 @@ test("text patches count the unit that the implementation declares", () => {
   patched(text("a💡b"), text("ab"), [["del", ["t", 1], 2]], "utf16")
 })
 
+test("UTF-8 patches count every byte of a character and of a block marker", () => {
+  const block = { type: { str: "p" } }
+  const spans = (...parts) => ({ state: { t: { text: parts.map((p) => p.text ?? "\ufffc").join("") } }, spans: { "/t": parts } })
+  patched(text("é漢b"), text("é漢!b"), [["splice", ["t"], 5, "!", {}]], "utf8")
+  patched(text("é漢b"), text("éb"), [["del", ["t", 2], 3]], "utf8")
+  const insert = [["insert", ["t", 2], [{ map: {} }]], ["put", ["t", 2, "type"], { str: "p" }], ["splice", ["t"], 5, "!", {}]]
+  patched(spans({ text: "éb" }), spans({ text: "é" }, { block }, { text: "!b" }), insert, "utf8")
+  patched(spans({ block }, { text: "b" }), spans({ text: "b" }), [["del", ["t", 0], 3]], "utf8")
+  // A patch that takes only some of the bytes is wrong, even if no visible character is missing.
+  for (const count of [1, 2])
+    assert.throws(() => patched(spans({ block }, { text: "b" }), spans({ text: "b" }), [["del", ["t", 0], count]], "utf8"), Difference)
+  assert.throws(() => patched(text("éb"), text("b"), [["del", ["t", 0], 1]], "utf8"), Difference)
+  assert.throws(() => patched(text("éb"), text("é!b"), [["splice", ["t"], 1, "!", {}]], "utf8"), Difference)
+})
+
+test("marks convert from the document's unit to the unit of its patches", () => {
+  const bold = { bool: true }
+  const marks = (start, end) => ({ ...text("é💡b"), marks: { "/t": [{ name: "bold", start, end, value: bold }] } })
+  const mark = (start, end) => [["mark", ["t"], [{ name: "bold", start, end, value: bold }]]]
+  const run = (unit, counted, after, patches) =>
+    comparePatched({ unit, patches }, { ...text("é💡b"), marks: {} }, after, "x", counted)
+  run("utf8", "utf8", marks(2, 6), mark(2, 6))
+  run("utf16", "utf8", marks(2, 6), mark(1, 3))
+  run("scalar", "utf16", marks(1, 3), mark(1, 2))
+  assert.throws(() => run("utf16", "utf8", marks(2, 6), mark(2, 6)), Difference)
+})
+
 test("patch replay keeps canonically equivalent mark names distinct", () => {
   const diagnostic = validateScenario(read(root + "adapters/swift/diagnostics/patch-unicode-mark-names.json"))
   const after = diagnostic.steps.find((step) => step.as === "marked").expect

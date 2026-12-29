@@ -9,21 +9,21 @@ This is an independent project, not currently affiliated with or endorsed by Aut
 <!-- results:start -->
 | Implementation | Version | Scenarios | Fixture imports |
 | --- | --- | --- | --- |
-| Rust | 0.13.0 | 171 passed, 15 known failures | 18 passed |
-| Rust | 0.12.0 | 165 passed, 21 known failures | 18 passed |
-| JavaScript | 3.6.0 | 143 passed, 25 known failures, 18 unsupported | 16 passed, 2 unsupported |
-| JavaScript | 3.5.0 | 133 passed, 35 known failures, 18 unsupported | 16 passed, 2 unsupported |
-| Swift | 0.7.2 | 102 passed, 16 known failures, 68 unsupported | 15 passed, 3 unsupported |
+| Rust | 0.13.0 | 231 passed, 18 known failures | 18 passed |
+| Rust | 0.12.0 | 225 passed, 24 known failures | 18 passed |
+| JavaScript | 3.6.0 | 178 passed, 25 known failures, 46 unsupported | 16 passed, 2 unsupported |
+| JavaScript | 3.5.0 | 163 passed, 35 known failures, 51 unsupported | 16 passed, 2 unsupported |
+| Swift | 0.7.2 | 105 passed, 18 known failures, 126 unsupported | 15 passed, 3 unsupported |
 
 Interop, with the build that writes in each row and the one that reads in each column:
 
 |  | Rust 0.13.0 | Rust 0.12.0 | JavaScript 3.6.0 | JavaScript 3.5.0 | Swift 0.7.2 |
 | --- | --- | --- | --- | --- | --- |
-| **Rust 0.13.0** | 20 passed | 20 passed | 20 passed | 19 passed, 1 known failure | 16 passed, 4 unsupported |
-| **Rust 0.12.0** | 20 passed | 20 passed | 20 passed | 19 passed, 1 known failure | 16 passed, 4 unsupported |
-| **JavaScript 3.6.0** | 19 passed, 1 known failure | 19 passed, 1 known failure | 19 passed, 1 known failure | 18 passed, 2 known failures | 15 passed, 1 known failure, 4 unsupported |
-| **JavaScript 3.5.0** | 19 passed, 1 known failure | 19 passed, 1 known failure | 19 passed, 1 known failure | 18 passed, 2 known failures | 15 passed, 1 known failure, 4 unsupported |
-| **Swift 0.7.2** | 16 passed, 4 unsupported | 16 passed, 4 unsupported | 16 passed, 4 unsupported | 15 passed, 1 known failure, 4 unsupported | 16 passed, 4 unsupported |
+| **Rust 0.13.0** | 24 passed | 24 passed | 24 passed | 22 passed, 1 known failure, 1 unsupported | 16 passed, 8 unsupported |
+| **Rust 0.12.0** | 24 passed | 24 passed | 24 passed | 22 passed, 1 known failure, 1 unsupported | 16 passed, 8 unsupported |
+| **JavaScript 3.6.0** | 23 passed, 1 known failure | 23 passed, 1 known failure | 23 passed, 1 known failure | 21 passed, 2 known failures, 1 unsupported | 15 passed, 1 known failure, 8 unsupported |
+| **JavaScript 3.5.0** | 22 passed, 1 known failure, 1 unsupported | 22 passed, 1 known failure, 1 unsupported | 22 passed, 1 known failure, 1 unsupported | 21 passed, 2 known failures, 1 unsupported | 15 passed, 1 known failure, 8 unsupported |
+| **Swift 0.7.2** | 16 passed, 8 unsupported | 16 passed, 8 unsupported | 16 passed, 8 unsupported | 15 passed, 1 known failure, 8 unsupported | 16 passed, 8 unsupported |
 <!-- results:end -->
 
 * **Known failures** are differences with a known explanation, including bugs already fixed in newer releases. [The full list](docs/results.md#known-failures) gives the reason for each.
@@ -42,7 +42,7 @@ I reported these, and they are open upstream. Where there is a case here, I've l
 | --- | --- | --- | --- |
 | 0 and negative integers inserted in a list become floats | JavaScript | [automerge#1839](https://github.com/automerge/automerge/issues/1839) | [list-integer-types](scenarios/interop/list-integer-types.json) |
 | `updateSpans` leaves part of an emoji behind | Rust, JavaScript | [automerge#1840](https://github.com/automerge/automerge/issues/1840) | [update-spans-graphemes](scenarios/rich-text/update-spans-graphemes.json) |
-| With UTF-8 indexing, `update_spans` misplaces edits and marks after a block marker | Rust | [automerge#1842](https://github.com/automerge/automerge/issues/1842) | None yet |
+| With UTF-8 indexing, `update_spans` misplaces edits and marks after a block marker | Rust | [automerge#1842](https://github.com/automerge/automerge/issues/1842) | [utf8-update-spans-block](scenarios/rich-text/utf8-update-spans-block.json), [utf8-patch-block-removed](scenarios/patches/utf8-patch-block-removed.json) |
 | A `before` cursor on a deleted character doesn't go where the docs say. Which rule is intended is an open question | Rust, JavaScript | [automerge#1843](https://github.com/automerge/automerge/issues/1843) | [cursor-before-typed-earlier](scenarios/cursors/cursor-before-typed-earlier.json), [cursor-before-concurrent-sibling](scenarios/cursors/cursor-before-concurrent-sibling.json) |
 | A change with an unknown column makes the saved document unloadable | Rust, JavaScript | [automerge#1844](https://github.com/automerge/automerge/issues/1844) | [`unknown-column`](docs/binary-format.md) |
 | A loaded file can show a value that none of its changes contains | All | [automerge#1845](https://github.com/automerge/automerge/issues/1845) | [`operation-has-change`](docs/binary-format.md) |
@@ -98,7 +98,7 @@ To run a single case:
 
 ## How it works
 
-Each [scenario](scenarios) is a JSON file with steps and expected results, and says where each expectation comes from. A small adapter for each implementation carries out the steps through its public API, over [JSON Lines](docs/protocol.md). The 170 scenarios include cases ported from Automerge's own tests, with [their sources](docs/upstream-candidates.md).
+Each [scenario](scenarios) is a JSON file with steps and expected results, and says where each expectation comes from. A small adapter for each implementation carries out the steps through its public API, over [JSON Lines](docs/protocol.md). The 273 scenarios include cases ported from Automerge's own tests, with [their sources](docs/upstream-candidates.md).
 
 Portable scenarios check behavior and interoperability through the APIs each adapter uses. Direct API tests check paths the adapter may never take. For example, Rust’s `AutoCommit` can report a complete diff even if a direct `PatchLog` misses changes. The [portable scenario](scenarios/patches/patch-load-into-empty.json) and the [direct Rust test](adapters/rust/tests/incremental_patch_log.rs) both replay patches, but neither replaces the other.
 

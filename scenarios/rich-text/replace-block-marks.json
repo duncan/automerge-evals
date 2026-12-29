@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "replace-block-marks",
+  "category": "rich-text",
+  "description": "Replacing a marker inside bold text leaves the text on both sides bold.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "lix"}]]},
+    {"op": "edit", "doc": "a", "do": [["mark", ["t"], 0, 3, "bold", {"bool": true}, "after"], ["splitBlock", ["t"], 1, {"type": {"str": "paragraph"}}]]},
+    {"op": "edit", "doc": "a", "do": [["replaceBlock", ["t"], 1, {"type": {"str": "heading"}}]]},
+    {"op": "check", "doc": "a", "as": "made", "expect": {"spans": {"/t": [{"text": "l", "marks": {"bold": {"bool": true}}}, {"block": {"type": {"str": "heading"}}}, {"text": "ix", "marks": {"bold": {"bool": true}}}]}}}
+  ]
+}

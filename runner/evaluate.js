@@ -162,10 +162,16 @@ export function canonicalSpans(spans) {
 
 // Marks and spans matter only to scenarios that require them. Then they are always present.
 export function relevant(s, observation) {
-  const { marks = {}, spans = {}, ...rest } = observation
+  const { marks = {}, spans = {}, metadata = {}, ...rest } = observation
   const nonEmpty = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v.length))
   if (s.requires.includes("marks@1")) rest.marks = nonEmpty(mapValues(marks, canonicalMarks))
   if (s.requires.includes("spans@1")) rest.spans = mapValues(spans, canonicalSpans)
+  if (s.requires.includes("metadata@1") || s.requires.includes("authors@1")) {
+    // Hashes differ between executions, so key by change name.
+    const names = changeNames(observation)
+    compare([...names.keys()].sort(), Object.keys(metadata).sort(), "metadata")
+    rest.metadata = Object.fromEntries(Object.entries(metadata).map(([hash, about]) => [names.get(hash), about]))
+  }
   return rest
 }
 
@@ -250,6 +256,7 @@ export function compareWithOracle(oracleObs, candidateObs) {
       "oracle/" + as + "/changeCount",
     )
     compare(causalOrder(o), causalOrder(c), "oracle/" + as + "/graph")
+    compare(o.metadata, c.metadata, "oracle/" + as + "/metadata")
   }
 }
 
@@ -267,12 +274,20 @@ const ROUNDS = 100
 export async function execute(s, writer, reader, result, relay) {
   const bindings = new Map(),
     owners = new Map(),
+    // What the positions in each document's text count.
+    units = new Map(),
+    byteCursors = new Set(),
     roles = { reader, relay }
   for (const [i, step] of s.steps.entries()) {
     const { op, doc, side, from, actor, data, indices, at, since, expect, same, path, peer } = step
     result.step = i + 1
     result.operation = step
-    if (actor) owners.set(doc, side ? roles[side] : owners.get(from) || writer)
+    if (actor) {
+      owners.set(doc, side ? roles[side] : owners.get(from) || writer)
+      units.set(doc, step.unit ?? units.get(from) ?? "scalar")
+    }
+    const { author, unit, allowMissing, message, time, readOnly } = step
+    const given = (fields) => Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined))
     const adapter = owners.get(doc)
     const send = (op, fields = {}) => adapter.send({ op, doc, ...fields })
     const then = at ? { at: bindings.get(at).heads } : {}
@@ -291,26 +306,31 @@ export async function execute(s, writer, reader, result, relay) {
     const change = async (fields) => {
       const reported = await send(op, { ...fields, ...(step.patches && { patches: true }) })
       if (step.patches)
-        comparePatched(reported, bindings.get(step.patches), await inspect(s, adapter, doc), step.patches + "/patched")
+        comparePatched(reported, bindings.get(step.patches), await inspect(s, adapter, doc), step.patches + "/patched", units.get(doc))
     }
     switch (op) {
       case "create":
       case "fork":
-        await send(op, { actor, ...(from && { from }) })
+        await send(op, { actor, ...given({ from, author, unit }) })
         break
       case "edit":
         if (step.rejects) await refused(op, op, { do: step.do, ...then })
-        else await change({ do: step.do, ...then })
+        else await change({ do: step.do, ...given({ message, time }), ...then })
         break
       case "merge":
         await change({ from })
         break
       case "load":
-        await send(op, {
+      case "rescue": {
+        const fields = {
           actor,
           data: step.file ? readUpstreamBinary(step.file, step.sha256) : pieces(bindings, step),
-        })
+          ...given({ author, unit, allowMissing }),
+        }
+        if (step.rejects) await refused(op, op, fields)
+        else await send(op, fields)
         break
+      }
       case "saveIncremental":
         value = await send(op, since && { since: bindings.get(since).heads })
         if (step.quiet !== undefined) compare(step.quiet, value === null, step.as + "/quiet")
@@ -326,7 +346,7 @@ export async function execute(s, writer, reader, result, relay) {
       case "diff": {
         const [before, after] = [bindings.get(step.before), bindings.get(step.after)]
         value = await send(op, { before: before.heads, after: after.heads })
-        comparePatched(value, before, after, step.as)
+        comparePatched(value, before, after, step.as, units.get(doc))
         break
       }
       case "rejectLoad":
@@ -360,7 +380,9 @@ export async function execute(s, writer, reader, result, relay) {
         break
       }
       case "cursor":
-        value = await send(op, { path, index: step.index, ...(step.move && { move: step.move }), ...then })
+        value = await send(op, { path, index: step.index, ...given({ move: step.move, bytes: step.bytes }), ...then })
+        if (step.bytes) byteCursors.add(step.as)
+        if (expect) compare(expect, value, step.as)
         break
       case "elements":
         value = await send(op, { path, ...then })
@@ -369,7 +391,10 @@ export async function execute(s, writer, reader, result, relay) {
         break
       case "position": {
         const [ids, index] = step.element ?? []
-        const target = ids ? { element: bindings.get(ids)[index] } : { cursor: bindings.get(step.cursor) }
+        const cursor = step.hex ?? bindings.get(step.cursor)
+        const target = ids
+          ? { element: bindings.get(ids)[index] }
+          : { [step.hex || byteCursors.has(step.cursor) ? "bytes" : "cursor"]: cursor }
         if (ids && !target.element)
           throw new Difference(ids, "an element at " + index, bindings.get(ids).length + " elements")
         if (step.rejects) {
@@ -381,7 +406,10 @@ export async function execute(s, writer, reader, result, relay) {
         break
       }
       case "connect":
-        await send(op, { peer, ...(step.state && { state: bindings.get(step.state) }) })
+        await send(op, { peer, ...given({ state: step.state && bindings.get(step.state), readOnly }) })
+        break
+      case "setReadOnly":
+        await send(op, { peer, value: step.value })
         break
       case "send":
         value = await send(op, { peer })

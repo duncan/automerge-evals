@@ -371,6 +371,85 @@ test("elements inside a text need their own capability, and a literal sync messa
   assert.throws(() => needs([...peers, receive]), /not connected/)
 })
 
+test("authors, dates, units, read-only sync, rescues and cursor bytes need their own capabilities", () => {
+  const scenario = (steps, category = "history") => ({
+    format: 1, id: "x", category, description: "x", basis: "invariant", source: "test", steps,
+  })
+  const create = (doc, actor, fields) => ({ op: "create", doc, actor, ...fields })
+  const edit = (fields) => ({ op: "edit", doc: "a", do: [["put", ["t"], { text: "ab" }]], ...fields })
+  const check = (fields) => ({ op: "check", doc: "a", as: "end", ...fields })
+  const cursor = (fields) => ({ op: "cursor", doc: "a", path: ["t"], index: 0, as: "c", ...fields })
+  const peers = (fields) => [create("a", "aa"), create("b", "bb"), { op: "connect", doc: "a", peer: "b", ...fields }, { op: "connect", doc: "b", peer: "a" }]
+  const own = ["metadata@1", "authors@1", "read-only-sync@1", "read-only-switch@1", "start-cursors@1", "cursor-bytes@1",
+    "replace-block@1", "missing-changes@1", "rescue@1", "utf8@1", "utf16@1", "grapheme@1", "numeric64@1"]
+  // Every scenario needs an assertion.
+  const last = { op: "check", doc: "a", as: "last", expect: { state: {} } }
+  const needs = (...steps) => validateScenario(scenario([...steps, last])).requires.filter((c) => own.includes(c))
+  const a = create("a", "aa")
+  const saved = [a, edit(), { op: "save", doc: "a", as: "file" }]
+  for (const [expected, ...steps] of [
+    [[], a, edit(), check()],
+    [["metadata@1"], a, edit({ message: "" })],
+    [["metadata@1"], a, edit({ time: "5" })],
+    [["metadata@1", "numeric64@1"], a, edit({ time: "9223372036854775807" })],
+    [["metadata@1"], a, edit(), check({ expect: { metadata: { "1@aa": { time: "0" } } } })],
+    [["authors@1", "metadata@1"], a, edit(), check({ expect: { metadata: { "1@aa": { time: "0", author: "a1" } } } })],
+    [["authors@1"], create("a", "aa", { author: "a1" })],
+    [["authors@1"], a, { op: "fork", doc: "b", from: "a", actor: "bb", author: "a1" }],
+    ...["utf8", "utf16", "grapheme"].map((unit) => [[unit + "@1"], create("a", "aa", { unit }), edit()]),
+    [["start-cursors@1"], a, edit(), cursor({ index: "start" })],
+    [["cursor-bytes@1"], a, edit(), cursor({ bytes: true })],
+    [["cursor-bytes@1"], a, edit(), { op: "position", doc: "a", path: ["t"], hex: "0101", expect: 0, as: "p" }],
+    [["replace-block@1"], a, edit(), edit({ do: [["replaceBlock", ["t"], 0, {}]] })],
+    [["missing-changes@1"], ...saved, { op: "load", doc: "b", actor: "bb", data: "file", allowMissing: true }],
+    [["rescue@1"], ...saved, { op: "rescue", doc: "b", actor: "bb", data: "file" }],
+    [["read-only-sync@1"], ...peers({ readOnly: true }), { op: "sync", doc: "a", peer: "b" }],
+    [["read-only-switch@1"], ...peers(), { op: "setReadOnly", doc: "a", peer: "b", value: true }],
+  ])
+    assert.deepEqual(needs(...steps), expected, JSON.stringify(steps))
+  for (const [error, ...steps] of [
+    [/out of range time/, a, edit({ time: "9223372036854775808" })],
+    [/not connected/, a, create("b", "bb"), { op: "setReadOnly", doc: "a", peer: "b", value: true }],
+    [/unknown document b/, ...saved, { op: "rescue", doc: "b", actor: "bb", data: "file", rejects: true }, check({ doc: "b" })],
+    [/missing saved bytes/, a, { op: "rescue", doc: "b", actor: "bb", data: "file" }],
+    [/cannot count graphemes/, create("a", "aa", { unit: "grapheme" }), check({ as: "one" }), edit({ patches: "one" })],
+    [/./, a, edit({ time: "1.5" })],
+    [/./, create("a", "aa", { unit: "words" })],
+    [/./, create("a", "aa", { author: "xyz" })],
+    [/./, a, edit(), check({ expect: { metadata: { "aa": { time: "0" } } } })],
+    [/./, a, edit(), check({ expect: { metadata: { "1@aa": { message: "no time" } } } })],
+  ])
+    assert.throws(() => needs(...steps), error, JSON.stringify(steps))
+})
+
+test("a wrong message, date or author fails, and an adapter that reports none is caught", async () => {
+  const one = { op: "edit", doc: "a", message: "one", time: "5", do: [["put", ["k"], { int: "1" }]] }
+  const expect = { metadata: { "1@aa": { time: "5", message: "one", author: "a1" } } }
+  const s = validateScenario({
+    format: 1, id: "x", category: "history", description: "x", basis: "invariant", source: "test",
+    steps: [{ op: "create", doc: "a", actor: "aa", author: "a1" }, one, { op: "check", doc: "a", as: "end", expect }],
+  })
+  const hash = "a".repeat(64)
+  const run = async (metadata) => {
+    const sent = []
+    const observation = {
+      state: { k: { int: "1" } }, objects: {}, conflicts: {}, heads: [hash], graph: { [hash]: [] }, actors: { [hash]: "aa" }, metadata,
+    }
+    const fake = {
+      version: "1",
+      hello: async () => ({ capabilities: s.requires }),
+      send: async (r) => (sent.push(r), r.op === "inspect" ? observation : null),
+    }
+    return { sent, ...(await evaluate(s, ["fake"], new Map([["fake", fake]]))) }
+  }
+  const right = expect.metadata["1@aa"]
+  const good = await run({ [hash]: right })
+  assert.equal(good.status, "passed", good.error)
+  assert.deepEqual(good.sent.slice(1, 3), [s.steps[0], one])
+  for (const metadata of [undefined, {}, { [hash]: { ...right, time: "6" } }, { [hash]: { ...right, message: "two" } }, { [hash]: { time: "5", message: "one" } }])
+    assert.equal((await run(metadata)).status, "failed", JSON.stringify(metadata))
+})
+
 test("saves can be compared, and an edit's patches need their own capability", () => {
   const { requires, xfail, ...base } = example()
   const create = { op: "create", doc: "a", actor: "aa" }
@@ -1455,7 +1534,7 @@ test("cursor and element steps imply their capabilities and check positions", as
     [found],
     [cursor, { ...found, expect: null }],
     [cursor, { ...found, expect: undefined }],
-    [{ ...cursor, index: "start" }, found],
+    [{ ...cursor, index: "middle" }, found],
     [cursor, { ...found, cursor: undefined, element: ["c", 0] }],
   ])
     assert.throws(() => validateScenario(JSON.parse(JSON.stringify(scenario(bad, ["cursors@1", "elements@1"])))))

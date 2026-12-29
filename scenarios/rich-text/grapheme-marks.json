@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "grapheme-marks",
+  "category": "rich-text",
+  "description": "Marks take and report ranges in graphemes.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa", "unit": "grapheme"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "é漢💡👩‍💻x"}]]},
+    {"op": "edit", "doc": "a", "do": [["mark", ["t"], 2, 4, "bold", {"bool": true}, "after"], ["mark", ["t"], 1, 3, "link", {"str": "u"}, "none"]]},
+    {"op": "check", "doc": "a", "as": "marked", "expect": {"marks": {"/t": [{"name": "link", "start": 1, "end": 3, "value": {"str": "u"}}, {"name": "bold", "start": 2, "end": 4, "value": {"bool": true}}]}}},
+    {"op": "edit", "doc": "a", "do": [["unmark", ["t"], 3, 4, "bold", "none"]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 0, 0, "💡"]]},
+    {"op": "check", "doc": "a", "as": "moved", "expect": {"marks": {"/t": [{"name": "link", "start": 2, "end": 4, "value": {"str": "u"}}, {"name": "bold", "start": 3, "end": 4, "value": {"bool": true}}]}}},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file", "unit": "grapheme"},
+    {"op": "check", "doc": "b", "as": "loaded", "same": "moved"}
+  ]
+}

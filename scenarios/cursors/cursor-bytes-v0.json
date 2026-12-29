@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "cursor-bytes-v0",
+  "category": "cursors",
+  "description": "Cursors stored in the version 0 layout, which has no direction, still open and move after.",
+  "basis": "specified",
+  "source": "Cursor::try_from for bytes, https://github.com/automerge/automerge/blob/5d528e77734afda035495be74805fbf32004ee8f/rust/automerge/src/cursor.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aabb"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "one"}]]},
+    {"op": "position", "doc": "a", "path": ["t"], "hex": "0002aabb03", "expect": 1, "as": "found"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 0, 2, "💡"]]},
+    {"op": "position", "doc": "a", "path": ["t"], "hex": "0002aabb03", "expect": 1, "as": "moved"}
+  ]
+}

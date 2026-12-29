@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "cursor-start",
+  "category": "cursors",
+  "description": "A cursor at the start stays there when text is typed or deleted before the first character. A cursor on the first character moves.",
+  "basis": "specified",
+  "source": "CursorPosition::Start, https://github.com/automerge/automerge/blob/5d528e77734afda035495be74805fbf32004ee8f/rust/automerge/src/cursor.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "one"}]]},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": "start", "as": "start"},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": "end", "as": "end"},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 0, "as": "first"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 0, 0, "💡 "]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "start", "expect": 0, "as": "typed_start"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "first", "expect": 2, "as": "typed_first"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "end", "expect": 5, "as": "typed_end"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 0, 5, ""]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "start", "expect": 0, "as": "empty_start"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "end", "expect": 0, "as": "empty_end"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 0, 0, "new"]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "start", "expect": 0, "as": "new_start"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "end", "expect": 3, "as": "new_end"}
+  ]
+}

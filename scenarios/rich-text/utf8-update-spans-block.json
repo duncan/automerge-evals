@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "utf8-update-spans-block",
+  "category": "rich-text",
+  "description": "Changing the text after a block marker edits the right characters when positions count UTF-8 bytes.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "xfail": {
+    "rust": {"path": "made/spans/~1t/1/text", "actual": "on💡 ehreewo", "reason": "updateSpans counts a block marker as one byte, though it takes three, so edits after it land in the wrong place", "issue": "https://github.com/automerge/automerge/issues/1842"}
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa", "unit": "utf8"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "one two"}]]},
+    {"op": "edit", "doc": "a", "do": [["splitBlock", ["t"], 0, {"type": {"str": "paragraph"}}]]},
+    {"op": "edit", "doc": "a", "do": [["updateSpans", ["t"], [{"block": {"type": {"str": "paragraph"}}}, {"text": "one 💡 three"}], {"default": "none"}]]},
+    {"op": "check", "doc": "a", "as": "made", "expect": {"spans": {"/t": [{"block": {"type": {"str": "paragraph"}}}, {"text": "one 💡 three"}]}}}
+  ]
+}

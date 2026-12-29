@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "id": "utf16-patches",
+  "category": "patches",
+  "description": "Patches from a document that counts UTF-16 code units leave the view matching the document.",
+  "basis": "invariant",
+  "source": "Applying patches leaves a view of the current state, https://github.com/automerge/automerge/issues/802",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa", "unit": "utf16"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "é漢💡👩‍💻x"}]]},
+    {"op": "check", "doc": "a", "as": "first"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 2, 2, "🎈é"], ["mark", ["t"], 1, 4, "bold", {"bool": true}, "after"]]},
+    {"op": "check", "doc": "a", "as": "second"},
+    {"op": "diff", "doc": "a", "before": "first", "after": "second", "as": "forward"},
+    {"op": "diff", "doc": "a", "before": "second", "after": "first", "as": "back"},
+    {"op": "fork", "doc": "b", "from": "a", "actor": "bb"},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 1, 1, "-"], ["splitBlock", ["t"], 0, {"type": {"str": "paragraph"}}]]},
+    {"op": "merge", "doc": "a", "from": "b", "patches": "second"},
+    {"op": "check", "doc": "a", "as": "merged"},
+    {"op": "check", "doc": "b", "as": "b_done", "same": "merged"},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "create", "doc": "d", "actor": "dd", "unit": "utf16"},
+    {"op": "check", "doc": "d", "as": "empty"},
+    {"op": "loadIncremental", "doc": "d", "data": "file", "patches": "empty"},
+    {"op": "check", "doc": "d", "as": "filled", "same": "merged"}
+  ]
+}

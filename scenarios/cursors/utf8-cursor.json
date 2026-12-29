@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "utf8-cursor",
+  "category": "cursors",
+  "description": "Cursors take and give positions in UTF-8 bytes, now and at an earlier version.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa", "unit": "utf8"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "é漢💡👩‍💻x"}]]},
+    {"op": "check", "doc": "a", "as": "then"},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 9, "as": "coder"},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": 20, "as": "x"},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": "end", "as": "end"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "coder", "expect": 9, "as": "coder_first"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "x", "expect": 20, "as": "x_first"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "end", "expect": 21, "as": "end_first"},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 0, 5, "💡💡💡"]]},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "coder", "expect": 16, "as": "coder_now"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "x", "expect": 27, "as": "x_now"},
+    {"op": "position", "doc": "a", "path": ["t"], "cursor": "x", "expect": 20, "at": "then", "as": "x_then"}
+  ]
+}

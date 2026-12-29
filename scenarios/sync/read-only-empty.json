@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "read-only-empty",
+  "category": "sync",
+  "description": "An empty read-only document stays empty.",
+  "basis": "specified",
+  "source": "Ported from read_only_empty_peer_syncs_with_data_peer, https://github.com/automerge/automerge/blob/5d528e77734afda035495be74805fbf32004ee8f/rust/automerge/src/sync.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "create", "doc": "b", "actor": "bb"},
+    {"op": "edit", "doc": "b", "do": [["put", ["b"], {"int": "1"}]]},
+    {"op": "connect", "doc": "a", "peer": "b", "readOnly": true},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "a", "as": "a_done", "expect": {"state": {}, "changeCount": 0}},
+    {"op": "check", "doc": "b", "as": "b_done", "expect": {"state": {"b": {"int": "1"}}, "changeCount": 1}}
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "id": "read-only-saved-state-again",
+  "category": "sync",
+  "description": "A read-only side reconnects from its saved state, still read-only, and keeps ignoring changes.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "create", "doc": "b", "actor": "bb"},
+    {"op": "edit", "doc": "a", "do": [["put", ["a"], {"int": "1"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["b"], {"int": "1"}]]},
+    {"op": "connect", "doc": "a", "peer": "b", "readOnly": true},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "saveSync", "doc": "a", "peer": "b", "as": "a_state"},
+    {"op": "saveSync", "doc": "b", "peer": "a", "as": "b_state"},
+    {"op": "connect", "doc": "a", "peer": "b", "state": "a_state", "readOnly": true},
+    {"op": "connect", "doc": "b", "peer": "a", "state": "b_state"},
+    {"op": "edit", "doc": "a", "do": [["put", ["a"], {"int": "2"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["b"], {"int": "2"}]]},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "a", "as": "a_done", "expect": {"state": {"a": {"int": "2"}}, "changeCount": 2}},
+    {"op": "check", "doc": "b", "as": "b_done", "expect": {"state": {"a": {"int": "2"}, "b": {"int": "2"}}, "changeCount": 4}}
+  ]
+}

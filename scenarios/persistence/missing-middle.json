@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "id": "missing-middle",
+  "category": "persistence",
+  "description": "A file that lacks a piece in the middle shows everything before the gap, keeps the rest waiting through a save, and is complete once the piece arrives. Its first chunk is whole, so it opens with or without allowing missing changes.",
+  "basis": "reference",
+  "source": "LoadOptions::on_partial_load and allow_missing_changes, https://github.com/automerge/automerge/blob/5d528e77734afda035495be74805fbf32004ee8f/rust/automerge/src/automerge.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"int": "1"}]]},
+    {"op": "save", "doc": "a", "as": "full"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"int": "2"}]]},
+    {"op": "saveIncremental", "doc": "a", "as": "piece"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"int": "3"}]]},
+    {"op": "saveIncremental", "doc": "a", "as": "last"},
+    {"op": "check", "doc": "a", "as": "whole", "expect": {"state": {"k": {"int": "3"}}}},
+    {"op": "load", "doc": "plain", "actor": "ee", "data": ["full", "last"]},
+    {"op": "check", "doc": "plain", "as": "plain_gap", "expect": {"state": {"k": {"int": "1"}}, "changeCount": 1}},
+    {"op": "load", "doc": "b", "actor": "bb", "data": ["full", "last"], "allowMissing": true},
+    {"op": "check", "doc": "b", "as": "gap", "same": "plain_gap"},
+    {"op": "save", "doc": "b", "as": "file"},
+    {"op": "load", "doc": "c", "actor": "cc", "data": "file", "allowMissing": true},
+    {"op": "check", "doc": "c", "as": "gap_again", "same": "gap"},
+    {"op": "loadIncremental", "doc": "c", "data": "piece"},
+    {"op": "check", "doc": "c", "as": "complete", "same": "whole"}
+  ]
+}

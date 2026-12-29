@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "change-dates",
+  "category": "history",
+  "description": "A change can be dated before 1970 and far in the future.",
+  "basis": "invariant",
+  "source": "Change times are signed 64-bit integers, https://github.com/automerge/automerge/blob/5d528e77734afda035495be74805fbf32004ee8f/rust/automerge/src/change.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "time": "-86400", "do": [["put", ["k"], {"int": "1"}]]},
+    {"op": "edit", "doc": "a", "time": "253402300800", "do": [["put", ["k"], {"int": "2"}]]},
+    {"op": "edit", "doc": "a", "time": "-1", "do": [["put", ["k"], {"int": "3"}]]},
+    {"op": "edit", "doc": "a", "time": "1", "do": [["put", ["k"], {"int": "4"}]]},
+    {"op": "check", "doc": "a", "as": "made", "expect": {"metadata": {"1@aa": {"time": "-86400"}, "2@aa": {"time": "253402300800"}, "3@aa": {"time": "-1"}, "4@aa": {"time": "1"}}}},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file"},
+    {"op": "check", "doc": "b", "as": "loaded", "same": "made"}
+  ]
+}

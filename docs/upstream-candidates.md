@@ -82,6 +82,15 @@ These are upstream-produced bytes. The [current fixture workflow](../CONTRIBUTIN
 | 6 · Rich text | [update_text_big_ole_graphemes](https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/text.rs#L36), [test_AMmark_unicode_indexing](https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge-c/test/mark_tests.c#L68), [update_spans_keeps_the_prefix_when_shortening_block_parents](https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/block_tests.rs#L358), [fully deleted marks](https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge-wasm/test/marks.mts#L617) | Test whole-text reconciliation independently of explicit splices. Mark the second flag, replace the first, delete all marked text and reinsert. Compare scalar ranges, block attributes and historical spans. Gate whole-text, marks and blocks separately. |
 | 7 · Streams and failed writes | [common-head incremental load](https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/test.rs#L3309), [partial tails](https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/rust/automerge/tests/partial_load_tails.rs#L262), [rollback](https://github.com/automerge/automerge/blob/bc2d09ef52672fc7b1453d249c2995e9345ea381/javascript/test/basic_test.ts#L907) | Add streaming import with explicit recovery policy. Separately test transactional rollback and whether a subsequent valid edit succeeds. The existing edit API cannot promise rollback on all bindings. |
 
+## Added at Rust 0.13.0
+
+These follow [automerge/automerge at 5d528e7](https://github.com/automerge/automerge/tree/5d528e77734afda035495be74805fbf32004ee8f). Each scenario names its own source.
+
+| Area | Upstream source | Scenarios |
+| --- | --- | --- |
+| Read-only sync | The `read_only`, `switch_read` and `toggle` tests in [sync.rs](https://github.com/automerge/automerge/blob/5d528e77734afda035495be74805fbf32004ee8f/rust/automerge/src/sync.rs) | `read-only-*` in [sync](../scenarios/sync), and [read-only-exchange](../scenarios/interop/read-only-exchange.json) |
+| Rescuing a file | [broken_zero_width_mark.automerge](../fixtures/upstream/broken_zero_width_mark.automerge), from `load_rejects_historical_zero_width_mark_end_before_begin` | [rescue-zero-width-mark](../scenarios/persistence/rescue-zero-width-mark.json) |
+
 ## Scope and provenance
 
 The survey inventoried 821 tracked files. A source scan found 2,992 potential test declarations across 239 files. It matched Rust test attributes, JS/TS test calls with literal titles and C test functions. These are navigation counts, including possible disabled cases and excluding some generated tests. Selected bodies and related code were reviewed in detail.

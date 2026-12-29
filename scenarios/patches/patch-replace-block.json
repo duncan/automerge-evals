@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "patch-replace-block",
+  "category": "patches",
+  "description": "Patches for a replaced block marker, before and after a merge, leave the view matching the document.",
+  "basis": "invariant",
+  "source": "Applying patches leaves a view of the current state, https://github.com/automerge/automerge/issues/802",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "a 💡 b"}], ["splitBlock", ["t"], 4, {"type": {"str": "paragraph"}}]]},
+    {"op": "check", "doc": "a", "as": "before"},
+    {"op": "fork", "doc": "b", "from": "a", "actor": "bb"},
+    {"op": "edit", "doc": "b", "do": [["replaceBlock", ["t"], 4, {"type": {"str": "heading"}}]]},
+    {"op": "check", "doc": "b", "as": "b_done"},
+    {"op": "diff", "doc": "b", "before": "before", "after": "b_done", "as": "forward"},
+    {"op": "diff", "doc": "b", "before": "b_done", "after": "before", "as": "back"},
+    {"op": "merge", "doc": "a", "from": "b", "patches": "before"},
+    {"op": "check", "doc": "a", "as": "a_done", "same": "b_done"}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "author-fork",
+  "category": "history",
+  "description": "A copy made by forking keeps writing as the same author, unless it is given another.",
+  "basis": "reference",
+  "source": "Authors, https://github.com/automerge/automerge/blob/5d528e77734afda035495be74805fbf32004ee8f/rust/automerge/src/automerge/tests.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa", "author": "a1a1"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"int": "1"}]]},
+    {"op": "fork", "doc": "b", "from": "a", "actor": "bb"},
+    {"op": "edit", "doc": "b", "do": [["put", ["b"], {"int": "1"}]]},
+    {"op": "fork", "doc": "c", "from": "a", "actor": "cc", "author": "c3c3"},
+    {"op": "edit", "doc": "c", "do": [["put", ["c"], {"int": "1"}]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "merge", "doc": "a", "from": "c"},
+    {"op": "check", "doc": "a", "as": "merged", "expect": {"metadata": {"1@aa": {"time": "0", "author": "a1a1"}, "1@bb": {"time": "0", "author": "a1a1"}, "1@cc": {"time": "0", "author": "c3c3"}}}}
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "read-only-exchange",
+  "category": "interop",
+  "description": "A read-only side syncs with another implementation, then connects again to receive what it ignored.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "create", "doc": "b", "actor": "bb", "side": "reader"},
+    {"op": "edit", "doc": "a", "do": [["put", ["a"], {"int": "1"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["b"], {"int": "1"}]]},
+    {"op": "connect", "doc": "a", "peer": "b", "readOnly": true},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "a", "as": "a_first", "expect": {"state": {"a": {"int": "1"}}}},
+    {"op": "check", "doc": "b", "as": "b_first", "expect": {"state": {"a": {"int": "1"}, "b": {"int": "1"}}}},
+    {"op": "edit", "doc": "b", "do": [["put", ["b"], {"int": "2"}]]},
+    {"op": "connect", "doc": "a", "peer": "b"},
+    {"op": "connect", "doc": "b", "peer": "a", "readOnly": true},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "a", "as": "a_done", "expect": {"state": {"a": {"int": "1"}, "b": {"int": "2"}}, "changeCount": 3}},
+    {"op": "check", "doc": "b", "as": "b_done", "same": "a_done"}
+  ]
+}

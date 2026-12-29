@@ -3,8 +3,9 @@ use automerge::{
     marks::{ExpandMark, Mark, UpdateSpansConfig},
     sync::{Message, State, SyncDoc},
     transaction::{CommitOptions, Transactable},
-    ActorId, AutoCommit, Change, ChangeHash, Cursor, CursorPosition, MoveCursor, ObjId, ObjType,
-    Patch, PatchAction, Prop, ReadDoc, ScalarValue as S, Span, TextEncoding, Value, ROOT,
+    ActorId, Author, AutoCommit, Automerge, Change, ChangeHash, Cursor, CursorPosition,
+    LoadOptions, MoveCursor, ObjId, ObjType, OnPartialLoad, Patch, PatchAction, Prop, ReadDoc,
+    ScalarValue as S, Span, TextEncoding, Value, ROOT,
 };
 use serde_json::{json, Value as J};
 use std::{
@@ -184,7 +185,7 @@ fn mutate(d: &mut AutoCommit, m: &J) -> Result<()> {
                 string(&m[4])?,
             )?;
         }
-        "mark" | "unmark" | "splitBlock" | "joinBlock" | "updateSpans" => {
+        "mark" | "unmark" | "splitBlock" | "replaceBlock" | "joinBlock" | "updateSpans" => {
             let id = d.get(obj, p)?.ok_or("missing text")?.1;
             match op {
                 "mark" => {
@@ -200,8 +201,13 @@ fn mutate(d: &mut AutoCommit, m: &J) -> Result<()> {
                     number(&m[3])?,
                     expand(&m[5])?,
                 )?,
-                "splitBlock" => {
-                    let marker = d.split_block(id, number(&m[2])?)?;
+                "splitBlock" | "replaceBlock" => {
+                    let index = number(&m[2])?;
+                    let marker = if op == "splitBlock" {
+                        d.split_block(id, index)?
+                    } else {
+                        d.replace_block(id, index)?
+                    };
                     d.update_object(marker, &hydrate::Value::Map(block(&m[3])?))?
                 }
                 "joinBlock" => d.join_block(id, number(&m[2])?)?,
@@ -333,14 +339,26 @@ fn observe(doc: &AutoCommit, at: Option<Vec<ChangeHash>>) -> Result<J> {
 fn inspect(d: &mut AutoCommit) -> Result<J> {
     let mut graph = json!({});
     let mut actors = json!({});
+    let mut metadata = json!({});
     for change in d.get_changes(&[]) {
-        graph[change.hash().to_string()] = json!(hashes(change.deps()));
-        actors[change.hash().to_string()] = json!(change.actor_id().to_hex_string());
+        let hash = change.hash().to_string();
+        graph[&hash] = json!(hashes(change.deps()));
+        actors[&hash] = json!(change.actor_id().to_hex_string());
+        let mut about = json!({"time":change.timestamp().to_string()});
+        if let Some(message) = change.message() {
+            about["message"] = json!(message);
+        }
+        // Only the first change of an actor holds its author, so ask the document.
+        if let Some(author) = d.get_author_for_actor(change.actor_id()) {
+            about["author"] = json!(author.to_hex_string());
+        }
+        metadata[&hash] = about;
     }
     let mut out = observe(d, None)?;
     out["heads"] = json!(hashes(&d.get_heads()));
     out["graph"] = graph;
     out["actors"] = actors;
+    out["metadata"] = metadata;
     Ok(out)
 }
 // A past version can be copied, or read directly from the document as it is now, item by item or whole.
@@ -380,7 +398,7 @@ fn put_value(v: &Value<'_>) -> Result<J> {
         Value::Scalar(s) => tagged(s.as_ref())?,
     })
 }
-fn packed_patches(patches: Vec<Patch>) -> Result<J> {
+fn packed_patches(unit: &str, patches: Vec<Patch>) -> Result<J> {
     let mut out = Vec::new();
     for patch in patches {
         let path: Vec<J> = patch.path.iter().map(|(_, p)| key(p)).collect();
@@ -421,7 +439,7 @@ fn packed_patches(patches: Vec<Patch>) -> Result<J> {
             PatchAction::Conflict { .. } => continue,
         });
     }
-    Ok(json!({"unit":"scalar","patches":out}))
+    Ok(json!({"unit":unit,"patches":out}))
 }
 fn saved(bytes: &[u8]) -> J {
     json!((!bytes.is_empty()).then(|| hex::encode(bytes)))
@@ -455,6 +473,7 @@ impl<'a> Sequence<'a> {
     }
     fn cursor(&self, r: &J) -> Result<J> {
         let position = match r["index"].as_str() {
+            Some("start") => CursorPosition::Start,
             Some(_) => CursorPosition::End,
             None => CursorPosition::Index(number(&r["index"])?),
         };
@@ -468,6 +487,9 @@ impl<'a> Sequence<'a> {
             }
             _ => self.doc.get_cursor(&self.obj, position, at)?,
         };
+        if r["bytes"] == json!(true) {
+            return Ok(json!(hex::encode(cursor.to_bytes())));
+        }
         Ok(json!(cursor.to_string()))
     }
     fn position(&self, r: &J) -> Result<J> {
@@ -475,7 +497,10 @@ impl<'a> Sequence<'a> {
             let id = string(&r["element"])?;
             return Ok(json!(self.elements()?.iter().position(|x| x == id)));
         }
-        let cursor = Cursor::try_from(string(&r["cursor"])?)?;
+        let cursor = match &r["bytes"] {
+            J::Null => Cursor::try_from(string(&r["cursor"])?)?,
+            bytes => Cursor::try_from(hex::decode(string(bytes)?)?)?,
+        };
         // Only 0.13.0 has a type of its own for versions.
         #[allow(clippy::useless_conversion)]
         let at = self.at.as_deref().map(Into::into);
@@ -491,6 +516,41 @@ fn session(r: &J) -> Result<(String, String)> {
     Ok((string(&r["doc"])?.into(), string(&r["peer"])?.into()))
 }
 
+// The unit that a document's text positions count, which its data does not store.
+fn unit(r: &J) -> Result<TextEncoding> {
+    Ok(match r["unit"].as_str() {
+        None => TextEncoding::UnicodeCodePoint,
+        Some("utf8") => TextEncoding::Utf8CodeUnit,
+        Some("utf16") => TextEncoding::Utf16CodeUnit,
+        Some("grapheme") => TextEncoding::GraphemeCluster,
+        Some(_) => return Err("unknown unit".into()),
+    })
+}
+fn unit_name(encoding: TextEncoding) -> &'static str {
+    match encoding {
+        TextEncoding::UnicodeCodePoint => "scalar",
+        TextEncoding::Utf8CodeUnit => "utf8",
+        TextEncoding::Utf16CodeUnit => "utf16",
+        TextEncoding::GraphemeCluster => "grapheme",
+    }
+}
+fn author(r: &J) -> Result<Option<Author<'static>>> {
+    let bytes =
+        (!r["author"].is_null()).then(|| hex::decode(string(&r["author"])?).map_err(Box::from));
+    bytes.transpose().map(|b| b.map(Author::from))
+}
+// Open saved bytes. Without any, this makes an empty document.
+fn open(r: &J, data: &[u8]) -> Result<AutoCommit> {
+    let mut options = LoadOptions::new().text_encoding(unit(r)?);
+    if let Some(author) = author(r)? {
+        options = options.author(author);
+    }
+    if r["allowMissing"] == json!(true) {
+        options = options.on_partial_load(OnPartialLoad::Ignore);
+    }
+    Ok(AutoCommit::load_with_options(data, options)?)
+}
+
 // Pin actor IDs for reproducible unattested test histories.
 #[allow(deprecated)]
 fn request(docs: &mut HashMap<String, AutoCommit>, sessions: &mut Sessions, r: J) -> Result<J> {
@@ -504,7 +564,10 @@ fn request(docs: &mut HashMap<String, AutoCommit>, sessions: &mut Sessions, r: J
                 "history@1", "conflicts@1", "conflict-values@1", "queue@1", "numeric64@1",
                 "list-text@1", "text-elements@1", "marks@1", "spans@1", "cursors@1", "cursor-before@1",
                 "list-cursors@1", "cursor-exchange@1", "elements@1", "sync@1",
-                "patches@1", "incremental@1", "edit-at@1", "edit-patches@1"
+                "patches@1", "incremental@1", "edit-at@1", "edit-patches@1", "metadata@1",
+                "authors@1", "read-only-sync@1", "read-only-switch@1", "start-cursors@1", "cursor-bytes@1",
+                "replace-block@1", "missing-changes@1", "rescue@1", "utf8@1", "utf16@1",
+                "grapheme@1"
             ]
         }));
     }
@@ -514,18 +577,34 @@ fn request(docs: &mut HashMap<String, AutoCommit>, sessions: &mut Sessions, r: J
         return Ok(J::Null);
     }
     let name = string(&r["doc"])?;
-    if matches!(op, "create" | "fork" | "load") {
+    if matches!(op, "create" | "fork" | "load" | "rescue") {
         let doc = match op {
-            "create" => AutoCommit::new(),
-            "fork" => docs
-                .get_mut(string(&r["from"])?)
-                .ok_or("missing source")?
-                .fork(),
-            _ => AutoCommit::load(&hex::decode(string(&r["data"])?)?)?,
+            "create" => open(&r, &[])?,
+            "fork" => {
+                let source = docs.get_mut(string(&r["from"])?).ok_or("missing source")?;
+                match author(&r)? {
+                    None => source.fork(),
+                    #[cfg(not(feature = "infallible-actor"))]
+                    author => source.fork_with_author(author)?,
+                    #[cfg(feature = "infallible-actor")]
+                    author => source.fork().with_author(author),
+                }
+            }
+            "rescue" => open(&r, &[])?,
+            _ => open(&r, &hex::decode(string(&r["data"])?)?)?,
         };
         let doc = doc.with_actor(ActorId::from(hex::decode(string(&r["actor"])?)?));
         #[cfg(not(feature = "infallible-actor"))]
         let doc = doc?;
+        let mut doc = doc;
+        if op == "rescue" {
+            // A rescue gives the contents alone, so they start a new history.
+            let data = hex::decode(string(&r["data"])?)?;
+            if let hydrate::Value::Map(contents) = Automerge::rescue(&data)? {
+                doc.init_root_from_hydrate(&contents)?;
+                doc.commit_with(CommitOptions::default().with_time(0));
+            }
+        }
         docs.insert(name.into(), doc);
         return Ok(J::Null);
     }
@@ -545,7 +624,12 @@ fn request(docs: &mut HashMap<String, AutoCommit>, sessions: &mut Sessions, r: J
                     .iter()
                     .try_for_each(|m| mutate(&mut doc, m));
                 if done.is_ok() {
-                    doc.commit_with(CommitOptions::default().with_time(0));
+                    let time = r["time"].as_str().map_or(Ok(0), str::parse)?;
+                    let mut options = CommitOptions::default().with_time(time);
+                    if let Some(message) = r["message"].as_str() {
+                        options.set_message(message);
+                    }
+                    doc.commit_with(options);
                 } else {
                     doc.rollback();
                 }
@@ -580,7 +664,10 @@ fn request(docs: &mut HashMap<String, AutoCommit>, sessions: &mut Sessions, r: J
             }
             "diff" => {
                 let (before, after) = (heads(&r["before"])?, heads(&r["after"])?);
-                packed_patches(doc.diff(&before[..], &after[..]))?
+                packed_patches(
+                    unit_name(doc.text_encoding()),
+                    doc.diff(&before[..], &after[..]),
+                )?
             }
             "changes" => json!(doc
                 .get_changes(&heads(&r["since"])?)
@@ -596,11 +683,17 @@ fn request(docs: &mut HashMap<String, AutoCommit>, sessions: &mut Sessions, r: J
                 J::Null
             }
             "connect" => {
-                let state = match &r["state"] {
+                let mut state = match &r["state"] {
                     J::Null => State::new(),
                     s => State::decode(&hex::decode(string(s)?)?)?,
                 };
+                state.set_read_only(r["readOnly"] == json!(true));
                 sessions.insert(session(&r)?, state);
+                J::Null
+            }
+            "setReadOnly" => {
+                let state = sessions.get_mut(&session(&r)?).ok_or("not connected")?;
+                state.set_read_only(r["value"].as_bool().ok_or("expected boolean")?);
                 J::Null
             }
             "saveSync" => {
@@ -628,7 +721,7 @@ fn request(docs: &mut HashMap<String, AutoCommit>, sessions: &mut Sessions, r: J
         })
     })();
     let out = match out {
-        Ok(_) if watched => packed_patches(doc.diff_incremental()),
+        Ok(_) if watched => packed_patches(unit_name(doc.text_encoding()), doc.diff_incremental()),
         out => out,
     };
     docs.insert(name.into(), doc);
