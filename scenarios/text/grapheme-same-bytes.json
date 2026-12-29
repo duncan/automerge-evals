@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "grapheme-same-bytes",
+  "category": "text",
+  "description": "What a document counts isn't saved, so one that counts graphemes and one that counts scalars write the same changes and read each other's.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa", "unit": "grapheme"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "é漢💡👩‍💻x"}]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 4, 0, "!"]]},
+    {"op": "check", "doc": "a", "as": "made", "expect": {"state": {"t": {"text": "é漢💡👩‍💻!x"}}}},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file"},
+    {"op": "check", "doc": "b", "as": "scalars", "same": "made"},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 6, 0, "?"]]},
+    {"op": "changes", "doc": "b", "as": "changes"},
+    {"op": "apply", "doc": "a", "data": "changes"},
+    {"op": "check", "doc": "a", "as": "back", "expect": {"state": {"t": {"text": "é漢💡👩‍💻?!x"}}}}
+  ]
+}

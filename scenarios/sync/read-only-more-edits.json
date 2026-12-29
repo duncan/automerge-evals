@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "read-only-more-edits",
+  "category": "sync",
+  "description": "Both sides keep editing after a read-only sync. Only the read-only side's edits travel.",
+  "basis": "specified",
+  "source": "Ported from read_only_peer_new_changes_between_sync_rounds, https://github.com/automerge/automerge/blob/5d528e77734afda035495be74805fbf32004ee8f/rust/automerge/src/sync.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "create", "doc": "b", "actor": "bb"},
+    {"op": "edit", "doc": "a", "do": [["put", ["a"], {"int": "1"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["b"], {"int": "1"}]]},
+    {"op": "connect", "doc": "a", "peer": "b", "readOnly": true},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "edit", "doc": "a", "do": [["put", ["a"], {"int": "2"}]]},
+    {"op": "edit", "doc": "b", "do": [["put", ["b"], {"int": "2"}]]},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "a", "as": "a_done", "expect": {"state": {"a": {"int": "2"}}, "changeCount": 2}},
+    {"op": "check", "doc": "b", "as": "b_done", "expect": {"state": {"a": {"int": "2"}, "b": {"int": "2"}}, "changeCount": 4}}
+  ]
+}

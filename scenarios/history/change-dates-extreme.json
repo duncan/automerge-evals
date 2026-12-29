@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "change-dates-extreme",
+  "category": "history",
+  "description": "The earliest and latest times that a change can hold survive saving.",
+  "basis": "invariant",
+  "source": "Change times are signed 64-bit integers, https://github.com/automerge/automerge/blob/5d528e77734afda035495be74805fbf32004ee8f/rust/automerge/src/change.rs",
+  "xfail": {
+    "swift": {"step": 2, "reject": "Date cannot hold this time", "reason": "Swift 0.7.2 takes the time of a change as a Date, whose Double cannot hold the largest Int64, and stops the process if asked to"}
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "time": "9223372036854775807", "do": [["put", ["k"], {"int": "1"}]]},
+    {"op": "check", "doc": "a", "as": "latest", "expect": {"metadata": {"1@aa": {"time": "9223372036854775807"}}}},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file"},
+    {"op": "check", "doc": "b", "as": "latest_loaded", "same": "latest"},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "edit", "doc": "c", "time": "-9223372036854775808", "do": [["put", ["k"], {"int": "1"}]]},
+    {"op": "check", "doc": "c", "as": "earliest", "expect": {"metadata": {"1@cc": {"time": "-9223372036854775808"}}}},
+    {"op": "save", "doc": "c", "as": "file2"},
+    {"op": "load", "doc": "d", "actor": "dd", "data": "file2"},
+    {"op": "check", "doc": "d", "as": "earliest_loaded", "same": "earliest"}
+  ]
+}

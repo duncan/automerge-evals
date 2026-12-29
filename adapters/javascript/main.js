@@ -51,11 +51,17 @@ const block = (map) => Object.fromEntries(Object.entries(map).map(([k, v]) => [k
 const markValue = (v) => v.str ?? unpack(v)
 const markValues = (marks = {}) =>
   Object.fromEntries(Object.entries(marks).map(([k, v]) => [k, markValue(v)]))
+// Documents whose positions count UTF-16 code units, as this package does. Others count scalars.
+const native = new Set()
+let nativeUnits = false
 function utf16(text, index) {
+  if (nativeUnits) return index
   const scalars = Array.from(text)
   if (index > scalars.length) throw Error("index outside text")
   return scalars.slice(0, index).join("").length
 }
+// The reverse of utf16.
+const outward = (text, index) => (nativeUnits ? index : Array.from(text.slice(0, index)).length)
 function mutate(root, [op, path, a, b, ...rest]) {
   const parent = path.slice(0, -1).reduce((o, k) => o[k], root)
   const k = path.at(-1)
@@ -87,6 +93,9 @@ function mutate(root, [op, path, a, b, ...rest]) {
     }
     case "splitBlock":
       A.splitBlock(root, path, utf16(parent[k], a), block(b))
+      break
+    case "replaceBlock":
+      A.updateBlock(root, path, utf16(parent[k], a), block(b))
       break
     case "joinBlock":
       A.joinBlock(root, path, utf16(parent[k], a))
@@ -122,15 +131,15 @@ function inspect(doc) {
     marks = {},
     spans = {},
     graph = {},
-    actors = {}
+    actors = {},
+    metadata = {}
   const textIds = new Set()
   const conflictPaths = []
   function richText(text, ptr, keys) {
-    const scalars = (index) => Array.from(text.slice(0, index)).length
     const found = A.marks(doc, keys).map(({ name, start, end, value }) => ({
       name,
-      start: scalars(start),
-      end: scalars(end),
+      start: outward(text, start),
+      end: outward(text, end),
       value: packMark(value),
     }))
     if (found.length) marks[ptr] = found
@@ -164,13 +173,16 @@ function inspect(doc) {
   }
   for (const change of A.getAllChanges(doc)) {
     // getConflicts erases the distinction between top-level scalar strings and text.
-    const { hash, deps, actor, startOp, ops } = A.decodeChange(change)
+    const { hash, deps, actor, startOp, ops, message, time } = A.decodeChange(change)
     ops.forEach((op, i) => {
       if (["uint", "float64"].includes(op.datatype)) throw Error("requires numeric64@1")
       if (op.action === "makeText") textIds.add(startOp + i + "@" + actor)
     })
     graph[hash] = deps.sort()
     actors[hash] = actor
+    // Only the first change of an actor holds its author, so ask the document.
+    const author = A.getAuthorForActor(doc, actor)
+    metadata[hash] = { time: String(time), ...(message !== null && { message }), ...(author !== null && { author }) }
   }
   // Read visible state directly from doc (never via clone) so live-document bugs remain observable.
   const state = pack(doc, "", true).map
@@ -201,6 +213,7 @@ function inspect(doc) {
     heads: A.getHeads(doc).sort(),
     graph,
     actors,
+    metadata,
   }
 }
 
@@ -211,13 +224,13 @@ function sequence(d, { at, path }) {
 }
 function cursor(d, r) {
   const { doc, value } = sequence(d, r)
-  const index = typeof value === "string" && r.index !== "end" ? utf16(value, r.index) : r.index
+  const index = typeof value === "string" && typeof r.index === "number" ? utf16(value, r.index) : r.index
   return A.getCursor(doc, r.path, index, r.move)
 }
 function position(d, r) {
   const { doc, value } = sequence(d, r)
   const index = A.getCursorPosition(doc, r.path, r.cursor)
-  return typeof value === "string" ? Array.from(value.slice(0, index)).length : index
+  return typeof value === "string" ? outward(value, index) : index
 }
 
 // Positions count UTF-16 code units. Converting them would need the text as it is before each patch.
@@ -259,6 +272,9 @@ function request(r) {
   const { op, doc: name, actor } = r
   let d = docs.get(name)
   const session = name + " " + r.peer
+  const author = r.author && { author: r.author }
+  if (r.unit || native.has(r.from)) native.add(name)
+  nativeUnits = native.has(name)
   // Automerge passes on the patches of a change from elsewhere, or does nothing if it changed nothing.
   let reported = []
   const options = r.patches ? { patchCallback: (patches) => (reported = patches) } : {}
@@ -288,20 +304,29 @@ function request(r) {
           "incremental@1",
           "edit-at@1",
           "edit-patches@1",
+          "metadata@1",
+          // Setting an author in 3.5.0 replaces the actor that was given with a random one.
+          ...(version === "3.5.0" ? [] : ["authors@1"]),
+          "read-only-sync@1",
+          "start-cursors@1",
+          "replace-block@1",
+          "missing-changes@1",
+          "utf16@1",
         ],
       }
     case "reset":
       docs.clear()
       sessions.clear()
+      native.clear()
       return null
     case "create":
-      d = A.init({ actor })
+      d = A.init({ actor, ...author })
       break
     case "fork":
-      d = A.clone(docs.get(r.from), { actor })
+      d = A.clone(docs.get(r.from), { actor, ...author })
       break
     case "load":
-      d = A.load(bytes(r.data), { actor })
+      d = A.load(bytes(r.data), { actor, ...author, ...(r.allowMissing && { allowMissingChanges: true }) })
       break
     case "save":
       return hex(A.save(d))
@@ -316,7 +341,8 @@ function request(r) {
       const edit = (root) => {
         for (const m of r.do) mutate(root, m)
       }
-      d = r.at ? A.changeAt(d, r.at, { time: 0 }, edit).newDoc : A.change(d, { time: 0, ...options }, edit)
+      const about = { time: integer(r.time ?? 0), ...(r.message !== undefined && { message: r.message }) }
+      d = r.at ? A.changeAt(d, r.at, about, edit).newDoc : A.change(d, { ...about, ...options }, edit)
       break
     case "merge":
       // merge takes no options of its own, but uses those of the document.
@@ -332,9 +358,12 @@ function request(r) {
       return cursor(d, r)
     case "position":
       return position(d, r)
-    case "connect":
-      sessions.set(session, r.state ? A.decodeSyncState(bytes(r.state)) : A.initSyncState())
+    case "connect": {
+      const fresh = A.initSyncState({ readOnly: r.readOnly })
+      // A saved state doesn't say whether it was read-only.
+      sessions.set(session, r.state ? { ...A.decodeSyncState(bytes(r.state)), readOnly: fresh.readOnly } : fresh)
       return null
+    }
     case "saveSync":
       return hex(A.encodeSyncState(sessions.get(session)))
     case "send": {

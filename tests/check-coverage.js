@@ -9,7 +9,8 @@ import { generate, PROFILES } from "../generators/random.js"
 // Dropping any other capability causes CI to fail immediately.
 const expectedMissingCapabilities = {
   rust: new Set(),
-  javascript: new Set(["numeric64@1", "list-text@1", "text-elements@1", "list-cursors@1", "elements@1"]),
+  javascript: new Set(["numeric64@1", "list-text@1", "text-elements@1", "list-cursors@1", "elements@1",
+    "read-only-switch@1", "cursor-bytes@1", "rescue@1", "utf8@1", "grapheme@1"]),
   swift: new Set([
     "text-elements@1",
     "conflicts@1",
@@ -19,6 +20,17 @@ const expectedMissingCapabilities = {
     "elements@1",
     "edit-at@1",
     "edit-patches@1",
+    "authors@1",
+    "read-only-sync@1",
+    "read-only-switch@1",
+    "start-cursors@1",
+    "cursor-bytes@1",
+    "replace-block@1",
+    "missing-changes@1",
+    "rescue@1",
+    "utf8@1",
+    "utf16@1",
+    "grapheme@1",
   ]),
 }
 

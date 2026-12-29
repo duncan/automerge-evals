@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "grapheme-update-spans",
+  "category": "rich-text",
+  "description": "Changing a whole formatted text finds the differences after characters of every width when positions count graphemes.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa", "unit": "grapheme"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "💡é one"}]]},
+    {"op": "edit", "doc": "a", "do": [["updateSpans", ["t"], [{"text": "💡é "}, {"text": "two", "marks": {"bold": {"bool": true}}}, {"text": "漢!"}], {"default": "none"}]]},
+    {"op": "check", "doc": "a", "as": "made", "expect": {"spans": {"/t": [{"text": "💡é "}, {"text": "two", "marks": {"bold": {"bool": true}}}, {"text": "漢!"}]}}},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file", "unit": "grapheme"},
+    {"op": "check", "doc": "b", "as": "loaded", "same": "made"}
+  ]
+}

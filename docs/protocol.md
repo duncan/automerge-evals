@@ -23,22 +23,24 @@ Version is the implementation release string checked against the manifest. Reset
 
 | Request | Additional wire fields | Result or effect |
 | --- | --- | --- |
-| create | actor | New empty root map |
-| fork | from, actor | Independent writable copy at current heads of from |
-| edit | do, optional at, an array of hashes, optional patches | Commit ordered mutations together, time 0, message absent. With `at`, [edit that version](#edits-at-a-past-version) |
+| create | actor, optional author, optional unit | New empty root map |
+| fork | from, actor, optional author | Independent writable copy at current heads of from, with its author and unit unless given another author |
+| edit | do, optional message, optional time, optional at, an array of hashes, optional patches | Commit ordered mutations together. Without `time`, use 0, and without `message`, leave it absent. With `at`, [edit that version](#edits-at-a-past-version) |
 | merge | from, optional patches | Integrate source into doc locally |
 | inspect | optional at, an array of hashes | Complete observation at that frontier or current heads. If there are several ways to read a past version, try them all and report an error if they disagree |
-| cursor | path, index, optional move, optional at | A cursor on that element, as a nonempty string |
-| position | path, cursor or element, optional at | Current index of that cursor or element ID |
+| cursor | path, index, optional move, optional bytes, optional at | A cursor on that element, as a nonempty string |
+| position | path, cursor, bytes or element, optional at | Current index of that cursor or element ID |
 | elements | path, optional at | Array of the operation IDs of all elements, in order |
 | save | none | Full document as lowercase hex |
-| load | actor, data | Open hex document as a fresh writable handle |
+| load | actor, data, optional author, unit and allowMissing | Open hex document as a fresh writable handle |
+| rescue | actor, data | [What can be read](#damaged-files-and-missing-changes) of a file that does not open, as a new document |
 | changes | since, an array of hashes | Array of individual hex changes since heads, dependencies first. Empty heads mean all |
 | saveIncremental | optional since, an array of hashes | What is new since the last full or incremental save, or since those heads, as hex, or null when nothing is |
 | loadIncremental | data, optional patches | Add hex data, one or more saved pieces joined, to an open document |
 | apply | data, optional patches | Apply the supplied array of hex changes in order, preserving identities |
 | diff | before, after, both arrays of hashes | [Patches](#patches) that turn the document at one frontier into the other |
-| connect | peer, optional state, in hex | Start a connection to that peer, with an empty sync state or a saved one |
+| connect | peer, optional state, in hex, optional readOnly | Start a connection to that peer, with an empty sync state or a saved one |
+| setReadOnly | peer, value | Start or stop ignoring that peer's changes during a connection |
 | send | peer | The next sync message for that peer as hex, or null when there is nothing to say |
 | receive | peer, data, optional patches | Take in a hex message from that peer |
 | saveSync | peer | The sync state for that peer as hex, encoded to be kept for a later connection |
@@ -74,6 +76,14 @@ A value is a single-key object. The root state is the contents of a map. Indices
 
 Paths are nonempty arrays of nonempty map keys and zero-based list indices. Map keys identify exact Unicode scalar sequences. Preserve both `\u00e9` and `e\u0301` as distinct keys in the same map, including in observation objects and JSON pointers. Traverse visible children. Put assigns a map entry or replaces an existing list element. Insert at a list gap. Del removes an entry. Inc adds a signed delta. Splice takes a text path, start, nonnegative deletion length and insertion. Count **Unicode scalars** in the current text at each mutation. No NFC conversion or grapheme snapping. For example 💡 occupies one scalar, four UTF-8 bytes and two UTF-16 code units. A combining mark, skin tone modifier, regional indicator or ZWJ each counts separately. Convert both boundaries for UTF-8 or UTF-16 APIs. Scenarios use in-bounds edits and exclude unpaired surrogates.
 
+### Messages, dates and authors
+
+`metadata@1` covers a change's `message`, any string, and its `time`, a signed 64-bit decimal number of **seconds** since the Unix epoch, where 0 means undated. `authors@1` covers `author`, which is hex bytes that name who writes through a handle. Automerge stores an author only in the first change by each actor, and it applies to all of that actor's changes. A fork keeps writing as the author of its source, and an open file has no author unless `load` gives one.
+
+### Position units
+
+A document counts text positions in Unicode scalars unless `create` or `load` gives it a `unit`: `utf8` and `utf16` count code units and `grapheme` counts extended grapheme clusters, each with a capability of the same name, such as `utf8@1`. The unit then applies to every position that enters or leaves that document: splices, marks, blocks, cursors, observed marks and patches. A block marker is one U+FFFC, so it takes three positions in UTF-8. Forks keep the unit. Files do not store it. Scenarios place positions only at the boundaries of whole characters, because implementations may treat others differently.
+
 ### Edits at a past version
 
 With `at`, the paths and positions of an edit refer to the document as it was at those heads, and its mutations see nothing later. The change depends on exactly those heads. The document then holds the new change along with everything it held before, as if a fork at those heads had been edited and merged back. The change can have an actor of its own, because the document's actor may already have made later changes. A rejected edit changes nothing, and the next edit without `at` sees the whole document.
@@ -88,6 +98,7 @@ These mutations also take a text path. Like map keys, mark names identify exact 
 | unmark | start, end, name, expand | Remove that mark from the range |
 | splitBlock | index, block | Insert a block marker with these contents |
 | joinBlock | index | Remove the block marker at index |
+| replaceBlock | index, block | Put a new marker with these contents in place of the one at index. Has its own capability, `replace-block@1` |
 | updateSpans | spans, expand settings | Change the whole text to match the spans, editing only what differs |
 
 A block is an object of tagged values. Unlike other edits, it can hold filled maps and lists. A span is `{"text":"…"}`, with optional `marks` from name to tagged scalar, or `{"block":{…}}`. Expand settings are `{"default":"after","marks":{"link":"none"}}`, where `marks` is optional.
@@ -105,6 +116,8 @@ A block is an object of tagged values. Unlike other edits, it can hold filled ma
 These reads take the path of a visible list or text. With `at`, they follow the path and count positions as they were at those heads. Indices count list items or Unicode scalars, and a block marker takes one position.
 
 `cursor` attaches to the element at an index below the current length, or to `"end"`, which always resolves to the length. While its element exists, the cursor resolves to that element's index. Afterwards `move` decides. With `"after"`, the default, it goes to the next surviving element, or else to the length. With `"before"` it goes to the previous surviving element, or else to 0. The string can be anything the adapter recognizes until the next reset. Adapters with `cursor-exchange@1` use Automerge's own string form, such as `3@aa`, `-3@aa` for `"before"` and `e` for the end, and accept strings from other adapters.
+
+`start-cursors@1` adds the index `"start"`, for a cursor that always resolves to 0. With `cursor-bytes@1`, `"bytes":true` asks for Automerge's own binary form as hex, and `position` takes it back as `bytes`. The [layout](https://github.com/automerge/automerge/blob/5d528e77734afda035495be74805fbf32004ee8f/rust/automerge/src/cursor.rs) is a version byte, 01, then 01 for the start or 02 for the end. For an element it is 03, the actor's length and bytes, the counter as unsigned LEB128, and 01 for `"before"` or 02 for `"after"`. Version 00 holds only the actor and the counter, and means `"after"`.
 
 `elements` names each element by the operation that made its value, in the same form as an object ID. Giving a list item a new value gives it a new ID. `position` returns null for an element that is not there, because it was deleted, replaced or not yet made.
 
@@ -132,13 +145,15 @@ The protocol [assumes](https://github.com/automerge/automerge/blob/bc2d09ef52672
 {"ok":null}
 ```
 
+`read-only-sync@1` adds `"readOnly":true` to `connect`. That side sends its own changes and ignores the ones that it receives, and both sides must still settle. The setting belongs to the connection, so a saved state does not include it. `read-only-switch@1` adds `setReadOnly`, which changes it while connected. A side that stops being read-only must then receive what it ignored.
+
 ## Patches
 
 `patches@1` covers the patches that an implementation reports, so that an app can update what it shows. Ask for them with `diff`, or add `"patches":true` to `merge`, `apply`, `receive` or `loadIncremental`, whose reply is then the patches instead of null. Adapters with `edit-patches@1` also take it on `edit`. Implementations may choose different patches, so the runner does not compare them. It [applies them](../runner/patches.js) to what it observed before, and the result must be what it observes after.
 
 When the heads before and after are identical, the patch list must be empty. This also applies to `diff` between identical heads. The runner applies the patches and checks the resulting state and spans first, so a patch count mismatch cannot hide an incorrect result.
 
-The reply is `{"unit":UNIT,"patches":[…]}`. The unit says what text positions and lengths count, `scalar` or `utf16`, because converting them would need the text as it is before each patch. Each patch applies to the result of the ones before it.
+The reply is `{"unit":UNIT,"patches":[…]}`. The unit says what text positions and lengths count, `scalar`, `utf8` or `utf16`, because converting them would need the text as it is before each patch. In UTF-8, a patch that takes only some of the bytes of a character or block marker is wrong. Scenarios cannot ask for patches from a document that counts graphemes, because typing can join two of them. Each patch applies to the result of the ones before it.
 
 | Patch | Fields after the path | Effect |
 | --- | --- | --- |
@@ -160,6 +175,10 @@ A new object arrives empty, and later patches fill it. A path that goes through 
 
 `incremental@1` covers files that grow by appending. A full save followed by the pieces saved after it, joined in order, is itself a valid file for `load`. `loadIncremental` adds pieces to an open document. Loading a file whose end is missing must fail with `load`, while `loadIncremental` keeps the pieces before the damage. A piece whose dependencies are missing waits for them.
 
+## Damaged files and missing changes
+
+`missing-changes@1` adds `"allowMissing":true` to `load`, which then opens a file even if changes that others depend on are missing. The changes that depend on them wait, as they do after `loadIncremental`. Without it, a file whose first chunk depends on missing changes must not open. `rescue@1` covers recovering what a file showed when its history does not open. The result is a new document with only the visible contents and a new history, so check its `state`, not its changes. An error means that nothing could be read.
+
 ## Observation
 
 * `state` contains all visible entries. A missing key differs from `{"null":null}`.
@@ -168,6 +187,7 @@ A new object arrives empty, and later patches fill it. A path that goes through 
 * Optional `conflictValues` maps pointers with two or more distinct candidate values to a sorted array of unique tagged values. Adapters advertising `conflicts@1` may omit it (the runner derives it from `conflicts`). Bindings whose public API exposes candidate value sets without scalar operation IDs (such as `automerge-swift` 0.7.2) may advertise `conflict-values@1` and emit `conflictValues` while leaving `conflicts` empty.
 * `heads` is the sorted list of tips. `graph` maps each reachable hash to its sorted immediate dependencies, including empty arrays. Pending changes with missing dependencies are outside the visible history.
 * `actors` maps the same hashes to the actor that made each change. Hashes differ between independent runs of a scenario, so the runner names each change by its actor and its position among that actor's changes, then compares the causal order by those names.
+* `metadata` maps the same hashes to `{"time","message","author"}`, without a message or author that the change does not have. Give each change the author of its actor. The runner compares it by the same names as `actors`, and only in cases that require `metadata@1` or `authors@1`.
 * `marks` maps pointers of visible texts to `{"name","start","end","value"}` objects. `spans` maps them to the text's contents as spans, in order. Both leave out texts with nothing to report. Before comparing, the runner joins neighboring runs that are marked alike and drops marks whose value is null, so an adapter can report what its API returns.
 
 ## Capability gates
@@ -185,8 +205,11 @@ The separate [migration run](running.md#three-build-migration) accepts only `cat
 * `check` becomes inspect. Bind the observation with `as`. Optional `at` names a prior checkpoint whose heads to read. `same` names a checkpoint for full equality. `expect` selects exact fields and can include headCount and changeCount.
 * `edit` can name a prior checkpoint as `at`, to edit the document as it was there.
 * `cursor` binds a cursor with `as`. `position` takes that name as `cursor`, or `["NAME",index]` as `element` to look up an entry of an earlier `elements` step. It asserts `expect`, which is null for a missing element. `elements` binds its array and can assert `expect` or `same`. As in `check`, `at` names a checkpoint, and `basis` and `source` can override the scenario's.
+* `cursor` with `bytes` can assert the exact form as `expect`. `position` also takes a literal cursor as `hex`.
+* `check` names the changes in `expect.metadata` by their place among their actor's changes, as in `{"2@aa":{"time":"0","message":"Second"}}`. All changes must be listed.
+* `rescue` takes `data` and `drop`, or `file` and `sha256`, like `load`. It requires an error with `"rejects":true`.
 * `save` and `changes` bind results with `as`. For `save`, optional `same` names an earlier save that must hold the same bytes. For `changes`, optional `since` names a checkpoint, defaulting to empty heads. Optional `count` asserts batch length.
-* `connect` takes a peer document, which must exist, and an optional `state` naming a `saveSync` step. Both documents must connect to each other before either sends. `send` binds its message with `as`, and optional `quiet` asserts whether there is nothing to send. Optional `smallerThan` names an earlier `send` whose message must be larger. `receive` takes a message's name as `data`, or a literal message as `hex`, which stands outside the connection's order. It does nothing if that `send` had nothing to say, and a `send` with `"quiet":true` leaves nothing to receive. `sync` exchanges messages between `doc` and `peer` until neither has more to send, with both sides sending at once. It needs every earlier message to have arrived, and fails if they have not settled after 100 rounds. It does not compare the documents, so follow it with a `check` that uses `same`.
+* `connect` takes a peer document, which must exist, and an optional `state` naming a `saveSync` step. Both documents must connect to each other before either sends. `send` binds its message with `as`, and optional `quiet` asserts whether there is nothing to send. Optional `smallerThan` names an earlier `send` whose message must be larger. `receive` takes a message's name as `data`, or a literal message as `hex`, which stands outside the connection's order. `setReadOnly` needs an open connection. It does nothing if that `send` had nothing to say, and a `send` with `"quiet":true` leaves nothing to receive. `sync` exchanges messages between `doc` and `peer` until neither has more to send, with both sides sending at once. It needs every earlier message to have arrived, and fails if they have not settled after 100 rounds. It does not compare the documents, so follow it with a `check` that uses `same`.
 * `edit`, `merge`, `apply`, `receive` and `loadIncremental` can name a check as `patches`. It must show the document as it is just before the step. The runner asks for patches, applies them to that check and compares the result with the document. `diff` does the same between two checks, `before` and `after`, in either order.
 * `saveIncremental` binds its piece with `as`. Optional `since` names a checkpoint, and `quiet` asserts whether there was nothing to save. `load`, `rejectLoad` and `loadIncremental` take one saved name as `data`, or an array of names whose bytes the runner joins. Optional `drop` leaves out that many bytes at the end, like a write that was cut short.
 * Load and apply take a binding name as `data`. Load may alternatively supply `file` (relative to `fixtures/upstream/`) and `sha256` to import a static upstream binary without regenerating it. Optional apply `indices` selects zero-based entries in the given order, permitting repeats. `rejectLoad` supplies literal `hex` (or `file` and `sha256`) and a fresh name and actor. It requires a load error. `edit`, `position`, `apply` and `loadIncremental` require an error with `"rejects":true`. `apply` can take literal changes as an array in `hex`, and must do so there, where `loadIncremental` takes literal bytes. Follow it with a `check` that uses `same`, to show that nothing changed. A crash or malformed response fails the run.

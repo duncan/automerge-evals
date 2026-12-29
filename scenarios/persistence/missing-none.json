@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "missing-none",
+  "category": "persistence",
+  "description": "Allowing missing changes makes no difference to a file that has them all.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"int": "1"}]]},
+    {"op": "save", "doc": "a", "as": "full"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"int": "2"}]]},
+    {"op": "saveIncremental", "doc": "a", "as": "piece"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"int": "3"}]]},
+    {"op": "saveIncremental", "doc": "a", "as": "last"},
+    {"op": "check", "doc": "a", "as": "whole", "expect": {"state": {"k": {"int": "3"}}}},
+    {"op": "load", "doc": "b", "actor": "bb", "data": ["full", "piece", "last"], "allowMissing": true},
+    {"op": "check", "doc": "b", "as": "loaded", "same": "whole"},
+    {"op": "edit", "doc": "b", "do": [["put", ["k"], {"int": "4"}]]},
+    {"op": "check", "doc": "b", "as": "edited", "expect": {"state": {"k": {"int": "4"}}, "changeCount": 4}}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "utf8-splice",
+  "category": "text",
+  "description": "Positions and lengths count UTF-8 bytes when a document asks for it, also after reopening it.",
+  "basis": "specified",
+  "source": "TextEncoding, https://github.com/automerge/automerge/blob/5d528e77734afda035495be74805fbf32004ee8f/rust/automerge/src/types.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa", "unit": "utf8"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "é漢💡👩‍💻x"}]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 5, 4, "🎈é"]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 22, 0, "-"]]},
+    {"op": "check", "doc": "a", "as": "made", "expect": {"state": {"t": {"text": "é漢🎈é👩‍💻-x"}}}},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 11, 11, ""]]},
+    {"op": "check", "doc": "a", "as": "removed", "expect": {"state": {"t": {"text": "é漢🎈é-x"}}}},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file", "unit": "utf8"},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 11, 1, ""]]},
+    {"op": "check", "doc": "b", "as": "reopened", "expect": {"state": {"t": {"text": "é漢🎈éx"}}}}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "author-incremental",
+  "category": "history",
+  "description": "Changes delivered in pieces keep their author, also when the piece doesn't hold the change that stores it.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa", "author": "a1a1"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"int": "1"}]]},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"int": "2"}]]},
+    {"op": "saveIncremental", "doc": "a", "as": "piece"},
+    {"op": "check", "doc": "a", "as": "made", "expect": {"metadata": {"1@aa": {"time": "0", "author": "a1a1"}, "2@aa": {"time": "0", "author": "a1a1"}}}},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file"},
+    {"op": "loadIncremental", "doc": "b", "data": "piece"},
+    {"op": "check", "doc": "b", "as": "pieces", "same": "made"}
+  ]
+}

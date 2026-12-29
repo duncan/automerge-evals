@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "units-transfer",
+  "category": "interop",
+  "description": "Two implementations edit one text, one counting UTF-16 code units and the other scalars.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa", "unit": "utf16"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "💡 one"}]]},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file", "side": "reader"},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 2, 3, "👩‍💻!"]]},
+    {"op": "check", "doc": "b", "as": "b_done", "expect": {"state": {"t": {"text": "💡 👩‍💻!"}}}},
+    {"op": "save", "doc": "b", "as": "file2"},
+    {"op": "load", "doc": "c", "actor": "cc", "data": "file2", "unit": "utf16"},
+    {"op": "edit", "doc": "c", "do": [["splice", ["t"], 8, 1, "é?"]]},
+    {"op": "check", "doc": "c", "as": "c_done", "expect": {"state": {"t": {"text": "💡 👩‍💻é?"}}}}
+  ]
+}

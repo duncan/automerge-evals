@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "read-only-not-sent",
+  "category": "sync",
+  "description": "Once a side says that it is read-only, the other stops sending it changes.",
+  "basis": "specified",
+  "source": "Ported from changes_not_sent_to_read_only_peer, https://github.com/automerge/automerge/blob/5d528e77734afda035495be74805fbf32004ee8f/rust/automerge/src/sync.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "create", "doc": "b", "actor": "bb"},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "connect", "doc": "a", "peer": "b", "readOnly": true},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "connect", "doc": "c", "peer": "b"},
+    {"op": "connect", "doc": "b", "peer": "c"},
+    {"op": "sync", "doc": "c", "peer": "b"},
+    {"op": "edit", "doc": "b", "do": [["put", ["b"], {"bytes": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"}]]},
+    {"op": "send", "doc": "b", "peer": "c", "quiet": false, "as": "full"},
+    {"op": "send", "doc": "b", "peer": "a", "quiet": false, "smallerThan": "full", "as": "news"},
+    {"op": "receive", "doc": "a", "peer": "b", "data": "news"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "a", "as": "a_done", "expect": {"state": {}, "changeCount": 0}}
+  ]
+}

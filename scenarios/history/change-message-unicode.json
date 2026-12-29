@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "change-message-unicode",
+  "category": "history",
+  "description": "A change message keeps every character, including line breaks, a null character and characters that need more than one scalar.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "message": "👩‍💻 fixed\n“é” and é\u0000 漢 end", "do": [["put", ["k"], {"int": "1"}]]},
+    {"op": "check", "doc": "a", "as": "made", "expect": {"metadata": {"1@aa": {"time": "0", "message": "👩‍💻 fixed\n“é” and é\u0000 漢 end"}}}},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file"},
+    {"op": "check", "doc": "b", "as": "loaded", "same": "made"}
+  ]
+}

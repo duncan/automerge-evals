@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "change-metadata-transfer",
+  "category": "interop",
+  "description": "Another implementation reads messages, dates and authors, adds its own, and sends them back.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa", "author": "a1a1"},
+    {"op": "edit", "doc": "a", "message": "Première 💡", "time": "1700000000", "do": [["put", ["k"], {"int": "1"}]]},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"int": "2"}]]},
+    {"op": "check", "doc": "a", "as": "made", "expect": {"metadata": {"1@aa": {"time": "1700000000", "message": "Première 💡", "author": "a1a1"}, "2@aa": {"time": "0", "author": "a1a1"}}}},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file", "author": "b2b2", "side": "reader"},
+    {"op": "check", "doc": "b", "as": "read", "same": "made"},
+    {"op": "edit", "doc": "b", "message": "Réponse", "time": "-5", "do": [["put", ["k"], {"int": "3"}]]},
+    {"op": "check", "doc": "b", "as": "answered", "expect": {"metadata": {"1@aa": {"time": "1700000000", "message": "Première 💡", "author": "a1a1"}, "2@aa": {"time": "0", "author": "a1a1"}, "1@bb": {"time": "-5", "message": "Réponse", "author": "b2b2"}}}},
+    {"op": "save", "doc": "b", "as": "file2"},
+    {"op": "load", "doc": "c", "actor": "cc", "data": "file2"},
+    {"op": "check", "doc": "c", "as": "returned", "same": "answered"}
+  ]
+}

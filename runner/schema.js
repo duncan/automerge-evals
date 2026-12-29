@@ -167,6 +167,12 @@ export function validateScenario(s, { migration = false } = {}) {
     if (!Number.isSafeInteger(Number(n)) || (tag === "time" && Math.abs(Number(n)) > 8.64e15))
       need.add("numeric64@1")
   }
+  // Change times are whole seconds.
+  function changeTime(x) {
+    const n = BigInt(x)
+    if (n < -(2n ** 63n) || n >= 2n ** 63n) throw Error("out of range time")
+    if (!Number.isSafeInteger(Number(n))) need.add("numeric64@1")
+  }
   function checkTaggedValue(v, inList = false) {
     const [tag, x] = Object.entries(v ?? {})[0] || []
     if (["int", "uint", "time", "counter"].includes(tag)) numeric(tag, x)
@@ -183,11 +189,13 @@ export function validateScenario(s, { migration = false } = {}) {
   function checkBlock(block) {
     for (const v of Object.values(block)) checkTaggedValue(v)
   }
-  function checkAnchor({ op, doc, at, path, cursor, element, move, as }, side) {
+  function checkAnchor({ op, doc, at, path, index, cursor, element, move, as, bytes, hex }, side) {
     if (path.some((k) => typeof k === "number")) need.add("list@1")
     if (op === "elements" || element) need.add("elements@1")
     else need.add("cursors@1")
     if (move === "before") need.add("cursor-before@1")
+    if (index === "start") need.add("start-cursors@1")
+    if (bytes || hex) need.add("cursor-bytes@1")
     const held = at ? snapshots.get(at) : containers.get(doc)
     if (op !== "elements" && !element && held.at(path).some((c) => c.kind === "list")) need.add("list-cursors@1")
     if (op === "cursor") cursorSides.set(as, side)
@@ -202,6 +210,9 @@ export function validateScenario(s, { migration = false } = {}) {
     if (block) checkBlock(block)
     for (const v of Object.values(marks ?? {})) checkMark(v)
   }
+  // What the positions in a document's text count, if not scalars, and who ignores a peer's changes.
+  const units = new Map(),
+    readOnly = new Set()
   const cursorSides = new Map(),
     stateSides = new Map(),
     containers = new Map(),
@@ -225,6 +236,17 @@ export function validateScenario(s, { migration = false } = {}) {
       if (docs.has(doc) || actors.has(actor)) throw Error("duplicate document or actor")
       docs.set(doc, side || docs.get(from) || "writer")
       actors.add(actor)
+      units.set(doc, step.unit ?? units.get(from))
+      if (step.unit) need.add(step.unit + "@1")
+    }
+    if (step.author !== undefined) need.add("authors@1")
+    if (step.allowMissing) need.add("missing-changes@1")
+    if (op === "rescue") need.add("rescue@1")
+    if (step.message !== undefined || step.time) need.add("metadata@1")
+    if (step.time) changeTime(step.time)
+    if (step.expect?.metadata) {
+      need.add("metadata@1")
+      if (Object.values(step.expect.metadata).some((m) => m.author !== undefined)) need.add("authors@1")
     }
     if (!docs.has(doc)) throw Error("unknown document " + doc)
     if (from && (from === doc || docs.get(from) !== docs.get(doc)))
@@ -234,6 +256,8 @@ export function validateScenario(s, { migration = false } = {}) {
     if (step.patches && current.get(doc) !== step.patches)
       throw Error(step.patches + " must be a check of " + doc + " as it is before this step")
     if (step.patches && step.at) throw Error("an edit at a checkpoint cannot report patches")
+    // A cluster can hold several elements, so its patches can count positions that its text doesn't show.
+    if ((step.patches || op === "diff") && units.get(doc) === "grapheme") throw Error("patches cannot count graphemes")
     if (step.patches || op === "diff") need.add(op === "edit" ? "edit-patches@1" : "patches@1")
     // Reads leave the current check in place.
     if (op === "check" && !step.at) current.set(doc, step.as)
@@ -242,7 +266,7 @@ export function validateScenario(s, { migration = false } = {}) {
     if (step.at) need.add(op === "edit" ? "edit-at@1" : "history@1")
     if (step.same) requireName(step.same, op)
     if (["cursor", "position", "elements"].includes(op)) checkAnchor(step, docs.get(doc))
-    if (["connect", "send", "receive", "saveSync", "sync"].includes(op)) {
+    if (["connect", "setReadOnly", "send", "receive", "saveSync", "sync"].includes(op)) {
       const { peer, state, data, as } = step
       need.add("sync@1")
       if (op === "saveSync") stateSides.set(as, docs.get(doc))
@@ -251,10 +275,14 @@ export function validateScenario(s, { migration = false } = {}) {
         requireName(state, "saveSync")
         if (stateSides.get(state) !== docs.get(doc)) throw Error("sync state " + state + " belongs to the other side")
       }
+      if (step.readOnly) need.add("read-only-sync@1")
+      if (op === "setReadOnly") need.add("read-only-switch@1")
+      if (step.readOnly || step.value) readOnly.add(doc + " " + peer)
+      else if (["connect", "setReadOnly"].includes(op)) readOnly.delete(doc + " " + peer)
       if (data) requireName(data, "send")
       if (step.smallerThan) requireName(step.smallerThan, "send")
       // A literal message comes from no document, so it is outside the connection's order.
-      if (step.hex) connections.get(doc, peer)
+      if (step.hex || op === "setReadOnly") connections.get(doc, peer)
       else connections[op === "saveSync" ? "save" : op](doc, peer, step)
     }
     if (step.expect?.conflicts) {
@@ -286,23 +314,25 @@ export function validateScenario(s, { migration = false } = {}) {
     if (actor) containers.set(doc, (containers.get(from) ?? held(step))?.copy() ?? new Containers())
     else if (op === "merge") containers.get(doc).add(containers.get(from))
     else if (op === "sync") {
-      containers.get(doc).add(containers.get(step.peer))
-      containers.get(step.peer).add(containers.get(doc))
+      const [mine, theirs] = [containers.get(doc), containers.get(step.peer)]
+      const before = mine.copy()
+      if (!readOnly.has(doc + " " + step.peer)) mine.add(theirs)
+      if (!readOnly.has(step.peer + " " + doc)) theirs.add(before)
     } else if (op === "receive" && step.data) containers.get(doc).mayAdd(snapshots.get(step.data))
     else if (op === "apply" && snapshots.has(step.data)) containers.get(doc).add(snapshots.get(step.data))
     else if (op === "loadIncremental") containers.get(doc).mayAdd(held(step))
     if (["save", "saveIncremental", "changes", "check", "send"].includes(op)) snapshots.set(step.as, containers.get(doc).copy())
-    if (op === "rejectLoad") docs.delete(doc)
-    if (["save", "load", "rejectLoad"].includes(op)) need.add("binary@1")
+    if (op === "rejectLoad" || (op === "rescue" && step.rejects)) docs.delete(doc)
+    if (["save", "load", "rejectLoad", "rescue"].includes(op)) need.add("binary@1")
     if (["changes", "apply"].includes(op)) need.add("changes@1")
-    if (["load", "rejectLoad", "loadIncremental"].includes(op) && step.data) {
+    if (["load", "rejectLoad", "rescue", "loadIncremental"].includes(op) && step.data) {
       const kinds = [step.data].flat().map((name) => names.get(name))
       if (!kinds.every((kind) => ["save", "saveIncremental"].includes(kind))) throw Error("missing saved bytes " + step.data)
       if (op !== "load" || step.drop || kinds.length > 1 || kinds[0] !== "save") need.add("incremental@1")
     }
     if (op === "saveIncremental" || op === "loadIncremental") need.add("incremental@1")
     if (op === "load" && step.file) readUpstreamBinary(step.file, step.sha256)
-    if (op === "rejectLoad" && step.file) readUpstreamBinary(step.file, step.sha256)
+    if (["rejectLoad", "rescue"].includes(op) && step.file) readUpstreamBinary(step.file, step.sha256)
     if (op === "apply" && !step.hex) requireName(step.data, "changes")
     if (step.as) {
       if (names.has(step.as)) throw Error("duplicate binding " + step.as)
@@ -326,9 +356,10 @@ export function validateScenario(s, { migration = false } = {}) {
       if (action === "splice") need.add("text@1")
       if (action === "inc") need.add("counter@1")
       if (["mark", "unmark"].includes(action)) need.add("text@1").add("marks@1")
-      if (["splitBlock", "joinBlock", "updateSpans"].includes(action)) need.add("text@1").add("spans@1")
+      if (["splitBlock", "replaceBlock", "joinBlock", "updateSpans"].includes(action)) need.add("text@1").add("spans@1")
       if (action === "mark") checkMark(mutation[5])
-      if (action === "splitBlock") checkBlock(mutation[3])
+      if (action === "replaceBlock") need.add("replace-block@1")
+      if (["splitBlock", "replaceBlock"].includes(action)) checkBlock(mutation[3])
       if (action === "updateSpans") v.forEach(checkSpan)
       if (path.some((x) => typeof x === "number")) need.add("list@1")
     }

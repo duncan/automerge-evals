@@ -22,7 +22,7 @@ struct Adapter {
                     "core@1", "list@1", "text@1", "list-text@1", "counter@1", "numeric64@1",
                     "binary@1", "changes@1", "queue@1", "history@1", "conflict-values@1",
                     "marks@1", "cursors@1", "list-cursors@1", "sync@1", "patches@1",
-                    "incremental@1",
+                    "incremental@1", "metadata@1",
                 ],
             ] as JSON
         }
@@ -54,7 +54,10 @@ struct Adapter {
         switch op {
         case "edit":
             for mutation in try required(r["do"] as? [[Any]]) { try doc.edit(mutation) }
-            doc.commitWith(timestamp: Date(timeIntervalSince1970: 0))
+            // Dates hold seconds as Double, and commitWith traps on one that rounds up past Int64.max.
+            let time = try (r["time"] as? String).map { try required(Double($0), "Invalid time") } ?? 0
+            _ = try required(Int64(exactly: time), "Date cannot hold this time")
+            doc.commitWith(message: r["message"] as? String, timestamp: Date(timeIntervalSince1970: time))
         case "merge":
             let other = try required(docs[from], "Missing source")
             if r["patches"] != nil { return try packed(doc.mergeWithPatches(other: other)) }

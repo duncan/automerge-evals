@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "grapheme-update-spans-block",
+  "category": "rich-text",
+  "description": "Changing the text after a block marker edits the right characters when positions count graphemes.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa", "unit": "grapheme"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "one two"}]]},
+    {"op": "edit", "doc": "a", "do": [["splitBlock", ["t"], 0, {"type": {"str": "paragraph"}}]]},
+    {"op": "edit", "doc": "a", "do": [["updateSpans", ["t"], [{"block": {"type": {"str": "paragraph"}}}, {"text": "one 💡 three"}], {"default": "none"}]]},
+    {"op": "check", "doc": "a", "as": "made", "expect": {"spans": {"/t": [{"block": {"type": {"str": "paragraph"}}}, {"text": "one 💡 three"}]}}}
+  ]
+}

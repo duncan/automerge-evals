@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "id": "change-message-time",
+  "category": "history",
+  "description": "A change keeps the message and date it was made with, through saving, copying its changes and merging.",
+  "basis": "specified",
+  "source": "Change::message and Change::timestamp, https://github.com/automerge/automerge/blob/5d528e77734afda035495be74805fbf32004ee8f/rust/automerge/src/change.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "message": "First draft", "time": "1700000000", "do": [["put", ["k"], {"int": "1"}]]},
+    {"op": "edit", "doc": "a", "do": [["put", ["k"], {"int": "2"}]]},
+    {"op": "edit", "doc": "a", "message": "Second draft", "do": [["put", ["k"], {"int": "3"}]]},
+    {"op": "edit", "doc": "a", "time": "1700000001", "do": [["put", ["k"], {"int": "4"}]]},
+    {"op": "check", "doc": "a", "as": "made", "expect": {"state": {"k": {"int": "4"}}, "metadata": {"1@aa": {"time": "1700000000", "message": "First draft"}, "2@aa": {"time": "0"}, "3@aa": {"time": "0", "message": "Second draft"}, "4@aa": {"time": "1700000001"}}}},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file"},
+    {"op": "check", "doc": "b", "as": "loaded", "same": "made"},
+    {"op": "changes", "doc": "a", "as": "changes"},
+    {"op": "create", "doc": "c", "actor": "cc"},
+    {"op": "apply", "doc": "c", "data": "changes"},
+    {"op": "check", "doc": "c", "as": "applied", "same": "made"},
+    {"op": "create", "doc": "d", "actor": "dd"},
+    {"op": "merge", "doc": "d", "from": "a"},
+    {"op": "check", "doc": "d", "as": "merged", "same": "made"}
+  ]
+}

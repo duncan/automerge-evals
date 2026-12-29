@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "utf8-patch-block-removed",
+  "category": "patches",
+  "description": "The patches for removing a block marker in a document that counts UTF-8 bytes cover all three bytes of the marker.",
+  "basis": "invariant",
+  "source": "Applying patches leaves a view of the current state, https://github.com/automerge/automerge/issues/802",
+  "xfail": {
+    "rust": {"path": "split/patched/state/t/text", "actual": "��one", "reason": "joinBlock reports a deletion of one byte, though the block marker takes three", "issue": "https://github.com/automerge/automerge/issues/1842"}
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa", "unit": "utf8"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "one"}]]},
+    {"op": "edit", "doc": "a", "do": [["splitBlock", ["t"], 0, {"type": {"str": "paragraph"}}]]},
+    {"op": "check", "doc": "a", "as": "split"},
+    {"op": "edit", "doc": "a", "patches": "split", "do": [["joinBlock", ["t"], 0]]},
+    {"op": "check", "doc": "a", "as": "joined", "expect": {"state": {"t": {"text": "one"}}}}
+  ]
+}

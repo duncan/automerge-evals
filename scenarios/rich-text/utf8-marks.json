@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "utf8-marks",
+  "category": "rich-text",
+  "description": "Marks take and report ranges in UTF-8 bytes.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa", "unit": "utf8"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "é漢💡👩‍💻x"}]]},
+    {"op": "edit", "doc": "a", "do": [["mark", ["t"], 5, 20, "bold", {"bool": true}, "after"], ["mark", ["t"], 2, 9, "link", {"str": "u"}, "none"]]},
+    {"op": "check", "doc": "a", "as": "marked", "expect": {"marks": {"/t": [{"name": "link", "start": 2, "end": 9, "value": {"str": "u"}}, {"name": "bold", "start": 5, "end": 20, "value": {"bool": true}}]}}},
+    {"op": "edit", "doc": "a", "do": [["unmark", ["t"], 9, 20, "bold", "none"]]},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 0, 0, "💡"]]},
+    {"op": "check", "doc": "a", "as": "moved", "expect": {"marks": {"/t": [{"name": "link", "start": 6, "end": 13, "value": {"str": "u"}}, {"name": "bold", "start": 9, "end": 13, "value": {"bool": true}}]}}},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file", "unit": "utf8"},
+    {"op": "check", "doc": "b", "as": "loaded", "same": "moved"}
+  ]
+}

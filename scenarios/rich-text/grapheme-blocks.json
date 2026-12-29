@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "grapheme-blocks",
+  "category": "rich-text",
+  "description": "A block marker is one character, so it takes 1 position when a document counts graphemes.",
+  "basis": "reference",
+  "source": "TextEncoding, https://github.com/automerge/automerge/blob/5d528e77734afda035495be74805fbf32004ee8f/rust/automerge/src/types.rs",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa", "unit": "grapheme"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "💡é"}]]},
+    {"op": "edit", "doc": "a", "do": [["splitBlock", ["t"], 1, {"type": {"str": "paragraph"}}]]},
+    {"op": "check", "doc": "a", "as": "split", "expect": {"state": {"t": {"text": "💡￼é"}}}},
+    {"op": "edit", "doc": "a", "do": [["splice", ["t"], 2, 1, "!"]]},
+    {"op": "check", "doc": "a", "as": "typed", "expect": {"spans": {"/t": [{"text": "💡"}, {"block": {"type": {"str": "paragraph"}}}, {"text": "!"}]}}},
+    {"op": "edit", "doc": "a", "do": [["replaceBlock", ["t"], 1, {"type": {"str": "heading"}}]]},
+    {"op": "check", "doc": "a", "as": "replaced", "expect": {"spans": {"/t": [{"text": "💡"}, {"block": {"type": {"str": "heading"}}}, {"text": "!"}]}}},
+    {"op": "edit", "doc": "a", "do": [["joinBlock", ["t"], 1]]},
+    {"op": "check", "doc": "a", "as": "joined", "expect": {"state": {"t": {"text": "💡!"}}}}
+  ]
+}

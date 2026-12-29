@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "cursor-start-transfer",
+  "category": "interop",
+  "description": "A start cursor made by one implementation is the start in another, after both have typed there.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["t"], {"text": "one"}]]},
+    {"op": "cursor", "doc": "a", "path": ["t"], "index": "start", "as": "start"},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file", "side": "reader"},
+    {"op": "edit", "doc": "b", "do": [["splice", ["t"], 0, 0, "zero "]]},
+    {"op": "position", "doc": "b", "path": ["t"], "cursor": "start", "expect": 0, "as": "there"},
+    {"op": "cursor", "doc": "b", "path": ["t"], "index": "start", "as": "back"},
+    {"op": "save", "doc": "b", "as": "file2"},
+    {"op": "load", "doc": "c", "actor": "cc", "data": "file2"},
+    {"op": "edit", "doc": "c", "do": [["splice", ["t"], 0, 0, "💡"]]},
+    {"op": "position", "doc": "c", "path": ["t"], "cursor": "back", "expect": 0, "as": "here"}
+  ]
+}

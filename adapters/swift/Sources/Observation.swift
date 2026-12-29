@@ -77,16 +77,21 @@ struct Observation {
         let state = try map(.ROOT, "", visible: true)
         var graph: [String: [String]] = [:]
         var actors: [String: String] = [:]
+        var metadata: [String: JSON] = [:]
         for hash in doc.getHistory() {
             let change = try required(doc.change(hash: hash), "Missing change")
             graph[hash.debugDescription] = change.deps.map(\.debugDescription).sorted()
             actors[hash.debugDescription] = change.actorId.description.lowercased()
+            let time = try required(Int64(exactly: change.timestamp.timeIntervalSince1970), "Inexact time")
+            var about: JSON = ["time": String(time)]
+            if let message = change.message { about["message"] = message }
+            metadata[hash.debugDescription] = about
         }
         // getAll returns Set<Value> without scalar operation IDs. Report distinct
         // candidate values via conflictValues while leaving conflicts@1 omitted.
         var out: JSON = [
             "state": state, "objects": objects, "conflicts": JSON(), "marks": marks,
-            "graph": graph, "actors": actors, "heads": doc.heads().map(\.debugDescription).sorted(),
+            "graph": graph, "actors": actors, "metadata": metadata, "heads": doc.heads().map(\.debugDescription).sorted(),
         ]
         if !conflictValues.isEmpty { out["conflictValues"] = conflictValues }
         return out

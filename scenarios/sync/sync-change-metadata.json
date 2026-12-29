@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "sync-change-metadata",
+  "category": "sync",
+  "description": "Syncing carries each change's message, date and author.",
+  "basis": "invariant",
+  "source": "Original automerge-evals scenario, v1",
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa", "author": "a1a1"},
+    {"op": "create", "doc": "b", "actor": "bb", "author": "b2b2"},
+    {"op": "edit", "doc": "a", "message": "from a", "time": "1700000000", "do": [["put", ["a"], {"int": "1"}]]},
+    {"op": "edit", "doc": "b", "message": "from b", "time": "1700000001", "do": [["put", ["b"], {"int": "1"}]]},
+    {"op": "connect", "doc": "a", "peer": "b"},
+    {"op": "connect", "doc": "b", "peer": "a"},
+    {"op": "sync", "doc": "a", "peer": "b"},
+    {"op": "check", "doc": "a", "as": "a_done", "expect": {"state": {"a": {"int": "1"}, "b": {"int": "1"}}, "metadata": {"1@aa": {"time": "1700000000", "message": "from a", "author": "a1a1"}, "1@bb": {"time": "1700000001", "message": "from b", "author": "b2b2"}}}},
+    {"op": "check", "doc": "b", "as": "b_done", "same": "a_done"}
+  ]
+}

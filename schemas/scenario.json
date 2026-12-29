@@ -228,7 +228,7 @@
         {
           "type": "array",
           "items": [
-            {"const": "splitBlock"},
+            {"enum": ["splitBlock", "replaceBlock"]},
             {"$ref": "#/definitions/path"},
             {"$ref": "#/definitions/index"},
             {"$ref": "#/definitions/block"}
@@ -275,6 +275,11 @@
         "graph": {"$ref": "#/definitions/graph"},
         "marks": {"$ref": "#/definitions/marks"},
         "spans": {"$ref": "#/definitions/spans"},
+        "metadata": {
+          "type": "object",
+          "additionalProperties": {"$ref": "#/definitions/about"},
+          "propertyNames": {"$ref": "#/definitions/hash"}
+        },
         "actors": {
           "type": "object",
           "additionalProperties": {"$ref": "#/definitions/actor"},
@@ -295,6 +300,11 @@
         "graph": {"$ref": "#/definitions/graph"},
         "headCount": {"$ref": "#/definitions/index"},
         "changeCount": {"$ref": "#/definitions/index"},
+        "metadata": {
+          "type": "object",
+          "additionalProperties": {"$ref": "#/definitions/about"},
+          "propertyNames": {"$ref": "#/definitions/operationId"}
+        },
         "marks": {"$ref": "#/definitions/marks"},
         "spans": {"$ref": "#/definitions/spans"}
       },
@@ -309,6 +319,8 @@
           "additionalProperties": false,
           "properties": {
             "op": {"const": "create"},
+            "author": {"$ref": "#/definitions/author"},
+            "unit": {"$ref": "#/definitions/unit"},
             "doc": {"$ref": "#/definitions/name"},
             "actor": {"$ref": "#/definitions/actor"},
             "side": {"enum": ["reader", "relay"]}
@@ -320,6 +332,7 @@
           "additionalProperties": false,
           "properties": {
             "op": {"const": "fork"},
+            "author": {"$ref": "#/definitions/author"},
             "doc": {"$ref": "#/definitions/name"},
             "actor": {"$ref": "#/definitions/actor"},
             "from": {"$ref": "#/definitions/name"}
@@ -344,6 +357,8 @@
             "op": {"const": "edit"},
             "doc": {"$ref": "#/definitions/name"},
             "do": {"type": "array", "items": {"$ref": "#/definitions/mutation"}, "minItems": 1},
+            "message": {"type": "string"},
+            "time": {"$ref": "#/definitions/integer"},
             "at": {"$ref": "#/definitions/name"},
             "patches": {"$ref": "#/definitions/name"},
             "rejects": {"const": true}
@@ -355,6 +370,9 @@
           "additionalProperties": false,
           "properties": {
             "op": {"const": "load"},
+            "author": {"$ref": "#/definitions/author"},
+            "unit": {"$ref": "#/definitions/unit"},
+            "allowMissing": {"const": true},
             "doc": {"$ref": "#/definitions/name"},
             "actor": {"$ref": "#/definitions/actor"},
             "data": {"$ref": "#/definitions/pieces"},
@@ -368,6 +386,9 @@
           "additionalProperties": false,
           "properties": {
             "op": {"const": "load"},
+            "author": {"$ref": "#/definitions/author"},
+            "unit": {"$ref": "#/definitions/unit"},
+            "allowMissing": {"const": true},
             "doc": {"$ref": "#/definitions/name"},
             "actor": {"$ref": "#/definitions/actor"},
             "file": {"$ref": "#/definitions/upstreamFile"},
@@ -482,6 +503,10 @@
             "index": {"$ref": "#/definitions/cursorIndex"},
             "move": {"$ref": "#/definitions/cursorMove"},
             "at": {"$ref": "#/definitions/name"},
+            "bytes": {"const": true},
+            "expect": {"$ref": "#/definitions/cursor"},
+            "basis": {"$ref": "#/definitions/basis"},
+            "source": {"$ref": "#/definitions/text"},
             "as": {"$ref": "#/definitions/name"}
           },
           "required": ["op", "doc", "path", "index", "as"]
@@ -556,7 +581,60 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "op": {"const": "position"},
+            "doc": {"$ref": "#/definitions/name"},
+            "path": {"$ref": "#/definitions/path"},
+            "hex": {"$ref": "#/definitions/hex"},
+            "at": {"$ref": "#/definitions/name"},
+            "expect": {"$ref": "#/definitions/index"},
+            "basis": {"$ref": "#/definitions/basis"},
+            "source": {"$ref": "#/definitions/text"},
+            "as": {"$ref": "#/definitions/name"}
+          },
+          "required": ["op", "doc", "path", "hex", "expect", "as"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "rescue"},
+            "doc": {"$ref": "#/definitions/name"},
+            "actor": {"$ref": "#/definitions/actor"},
+            "data": {"$ref": "#/definitions/pieces"},
+            "drop": {"$ref": "#/definitions/index"},
+            "rejects": {"const": true}
+          },
+          "required": ["op", "doc", "actor", "data"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "rescue"},
+            "doc": {"$ref": "#/definitions/name"},
+            "actor": {"$ref": "#/definitions/actor"},
+            "file": {"$ref": "#/definitions/upstreamFile"},
+            "sha256": {"$ref": "#/definitions/sha256"}
+          },
+          "required": ["op", "doc", "actor", "file", "sha256"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "setReadOnly"},
+            "doc": {"$ref": "#/definitions/name"},
+            "peer": {"$ref": "#/definitions/name"},
+            "value": {"type": "boolean"}
+          },
+          "required": ["op", "doc", "peer", "value"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
             "op": {"const": "connect"},
+            "readOnly": {"const": true},
             "doc": {"$ref": "#/definitions/name"},
             "peer": {"$ref": "#/definitions/name"},
             "state": {"$ref": "#/definitions/name"}
@@ -685,6 +763,8 @@
           "additionalProperties": false,
           "properties": {
             "op": {"const": "create"},
+            "author": {"$ref": "#/definitions/author"},
+            "unit": {"$ref": "#/definitions/unit"},
             "doc": {"$ref": "#/definitions/name"},
             "actor": {"$ref": "#/definitions/actor"}
           },
@@ -695,6 +775,7 @@
           "additionalProperties": false,
           "properties": {
             "op": {"const": "fork"},
+            "author": {"$ref": "#/definitions/author"},
             "doc": {"$ref": "#/definitions/name"},
             "actor": {"$ref": "#/definitions/actor"},
             "from": {"$ref": "#/definitions/name"}
@@ -719,6 +800,8 @@
             "op": {"const": "edit"},
             "doc": {"$ref": "#/definitions/name"},
             "do": {"type": "array", "items": {"$ref": "#/definitions/mutation"}, "minItems": 1},
+            "message": {"type": "string"},
+            "time": {"$ref": "#/definitions/integer"},
             "at": {"type": "array", "items": {"$ref": "#/definitions/hash"}},
             "patches": {"const": true}
           },
@@ -735,6 +818,9 @@
           "additionalProperties": false,
           "properties": {
             "op": {"const": "load"},
+            "author": {"$ref": "#/definitions/author"},
+            "unit": {"$ref": "#/definitions/unit"},
+            "allowMissing": {"const": true},
             "doc": {"$ref": "#/definitions/name"},
             "actor": {"$ref": "#/definitions/actor"},
             "data": {"$ref": "#/definitions/hex"}
@@ -787,6 +873,7 @@
             "path": {"$ref": "#/definitions/path"},
             "index": {"$ref": "#/definitions/cursorIndex"},
             "move": {"$ref": "#/definitions/cursorMove"},
+            "bytes": {"const": true},
             "at": {"$ref": "#/definitions/heads"}
           },
           "required": ["op", "doc", "path", "index"]
@@ -830,7 +917,42 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "op": {"const": "position"},
+            "doc": {"$ref": "#/definitions/name"},
+            "path": {"$ref": "#/definitions/path"},
+            "bytes": {"$ref": "#/definitions/hex"},
+            "at": {"$ref": "#/definitions/heads"}
+          },
+          "required": ["op", "doc", "path", "bytes"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "rescue"},
+            "doc": {"$ref": "#/definitions/name"},
+            "actor": {"$ref": "#/definitions/actor"},
+            "data": {"$ref": "#/definitions/hex"}
+          },
+          "required": ["op", "doc", "actor", "data"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "setReadOnly"},
+            "doc": {"$ref": "#/definitions/name"},
+            "peer": {"$ref": "#/definitions/name"},
+            "value": {"type": "boolean"}
+          },
+          "required": ["op", "doc", "peer", "value"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
             "op": {"const": "connect"},
+            "readOnly": {"const": true},
             "doc": {"$ref": "#/definitions/name"},
             "peer": {"$ref": "#/definitions/name"},
             "state": {"$ref": "#/definitions/hex"}
@@ -947,7 +1069,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "unit": {"enum": ["scalar", "utf16"]},
+        "unit": {"enum": ["scalar", "utf8", "utf16"]},
         "patches": {"type": "array", "items": {"$ref": "#/definitions/patch"}, "minItems": 0}
       },
       "required": ["unit", "patches"]
@@ -1038,7 +1160,7 @@
     },
     "operationId": {"type": "string", "pattern": "^[1-9][0-9]*@([0-9a-f]{2})+$"},
     "operationIds": {"type": "array", "items": {"$ref": "#/definitions/operationId"}, "minItems": 0, "uniqueItems": true},
-    "cursorIndex": {"oneOf": [{"$ref": "#/definitions/index"}, {"const": "end"}]},
+    "cursorIndex": {"oneOf": [{"$ref": "#/definitions/index"}, {"enum": ["start", "end"]}]},
     "cursorMove": {"enum": ["before", "after"]},
     "cursor": {"type": "string", "minLength": 1},
     "message": {"oneOf": [{"$ref": "#/definitions/hex"}, {"const": null}]},
@@ -1048,6 +1170,18 @@
     "index": {"type": "integer", "minimum": 0, "maximum": 2147483647},
     "integer": {"type": "string", "pattern": "^(0|-?[1-9][0-9]*)$"},
     "hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "author": {"type": "string", "pattern": "^([0-9a-f]{2})*$"},
+    "unit": {"enum": ["utf8", "utf16", "grapheme"]},
+    "about": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "time": {"$ref": "#/definitions/integer"},
+        "message": {"type": "string"},
+        "author": {"$ref": "#/definitions/author"}
+      },
+      "required": ["time"]
+    },
     "pointer": {"type": "string", "pattern": "^/"},
     "issueUrl": {"type": "string", "pattern": "^https://"},
     "state": {"type": "object", "additionalProperties": {"$ref": "#/definitions/value"}},
