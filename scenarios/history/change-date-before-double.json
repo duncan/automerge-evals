@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "change-date-before-double",
+  "category": "history",
+  "description": "A change keeps a time that a Double can hold, but a count of seconds from 2001 cannot.",
+  "basis": "invariant",
+  "source": "Change times are signed 64-bit integers, https://github.com/automerge/automerge/blob/5d528e77734afda035495be74805fbf32004ee8f/rust/automerge/src/change.rs",
+  "xfail": {
+    "swift": {"step": 2, "reject": "Date cannot hold this time", "reason": "Swift takes the time of a change as a Date, which counts from 2001 in a Double and rounds this time"}
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "time": "-9007199254740991", "do": [["put", ["k"], {"int": "1"}]]},
+    {"op": "check", "doc": "a", "as": "made", "expect": {"metadata": {"1@aa": {"time": "-9007199254740991"}}}},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file"},
+    {"op": "check", "doc": "b", "as": "loaded", "same": "made"}
+  ]
+}
