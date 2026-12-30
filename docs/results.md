@@ -8,6 +8,8 @@ Differences that a scenario expects from a particular build. If one starts to pa
 
 <!-- results:start -->
 * `apply-damaged-change` · Change::from_bytes skips the chunk checksum check, so applying a damaged change succeeds. ([automerge/automerge#1849](https://github.com/automerge/automerge/issues/1849))
+* `change-date-before-double` · Swift takes the time of a change as a Date, which counts from 2001 in a Double and rounds this time
+* `change-date-past-double` · Swift takes the time of a change as a Date, whose Double rounds this time
 * `change-dates-extreme` · Swift 0.7.2 takes the time of a change as a Date, whose Double cannot hold the largest Int64, and stops the process if asked to
 * `change-message-empty` · An empty message stays in the document that made it, and is missing where the same change is applied
 * `concurrent-list` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 as float64 instead of int (splice_from_hydrate) ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))

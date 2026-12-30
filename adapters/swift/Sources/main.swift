@@ -54,10 +54,13 @@ struct Adapter {
         switch op {
         case "edit":
             for mutation in try required(r["do"] as? [[Any]]) { try doc.edit(mutation) }
-            // Dates hold seconds as Double, and commitWith traps on one that rounds up past Int64.max.
-            let time = try (r["time"] as? String).map { try required(Double($0), "Invalid time") } ?? 0
-            _ = try required(Int64(exactly: time), "Date cannot hold this time")
-            doc.commitWith(message: r["message"] as? String, timestamp: Date(timeIntervalSince1970: time))
+            // Date rounds large times, and commitWith traps on one that rounds up past Int64.max.
+            let time = try (r["time"] as? String).map { try required(Int64($0), "Invalid time") } ?? 0
+            let date = Date(timeIntervalSince1970: Double(time))
+            guard Int64(exactly: date.timeIntervalSince1970) == time else {
+                throw Invalid("Date cannot hold this time")
+            }
+            doc.commitWith(message: r["message"] as? String, timestamp: date)
         case "merge":
             let other = try required(docs[from], "Missing source")
             if r["patches"] != nil { return try packed(doc.mergeWithPatches(other: other)) }
