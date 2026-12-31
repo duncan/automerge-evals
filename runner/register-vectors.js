@@ -20,9 +20,9 @@ function tips(history) {
   return history.map(op => op.hash).filter(hash => !parents.has(hash)).sort()
 }
 
-function change(history, actor, [key, value], counter = 1 + Math.max(0, ...history.map(op => op.counter))) {
+function change(history, actor, [key, value],
+  counter = 1 + Math.max(0, ...history.map(op => op.counter)), pred = visible(history, key)) {
   const deps = tips(history)
-  const pred = visible(history, key)
   const seq = 1 + history.filter(op => op.actor === actor).length
   const others = pred.map(op => op.actor).filter(id => id !== actor).sort()
   const links = pred.map(op => [[actor, ...others].indexOf(op.actor), op.counter]) // author occupies slot zero
@@ -59,6 +59,8 @@ function transaction({ actor, seq, counter, key, value, pred, hash, deps }) {
   const edit = value === del ? { action: "del" } : { action: "put", value: tagged(value) }
   return { actor, seq, start: counter, key, ...edit, pred: pred.map(opId), hash, deps }
 }
+
+export { change, del, project, tagged, transaction, visible }
 
 function buildVector(persist, id, base, left, right, resolution, { rightStart, actor = "dd", leftActor = "bb00", rightActor = "bb" } = {}) {
   const b = change([], "aa", base)
