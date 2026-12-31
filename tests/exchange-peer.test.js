@@ -82,7 +82,9 @@ test("bad frames and adapter rejections abort without exposing diagnostic text",
     answer({ ...observation, state: { SECRET: 42 } }),
     `const bytes = Buffer.from(${JSON.stringify(JSON.stringify({ ok: observation }) + "\n")});
      bytes[bytes.indexOf(0xf0)] = 255; out(bytes)`,
-    `${answer(observation)}; out("extra")`,
+    // One small pipe write tests trailing bytes in the reply frame; a separate
+    // write can instead arrive after stdin closes (covered below).
+    `out(${JSON.stringify(JSON.stringify({ ok: observation }) + "\nextra")})`,
     'process.stdout.end("missing LF")', 'out("x".repeat(5 * 1024 * 1024))', "process.exit(0)",
   ]) {
     await assert.rejects(withExchangePeer(stub(script), send(inspect)), (error) => {
@@ -95,6 +97,8 @@ test("bad frames and adapter rejections abort without exposing diagnostic text",
 })
 
 test("require clean shutdown, including after capability-only probe", async () => {
+  await assert.rejects(withExchangePeer(stub(answer(observation), { end: 'out("extra")' }), send(inspect)),
+    { ...failed, op: "shutdown", message: /unexpected stdout/ })
   for (const end of ['out("extra")', "process.exitCode = 3", "process.kill(process.pid, 'SIGKILL')"])
     await assert.rejects(withExchangePeer(stub("", { end }), () => true), { ...failed, op: "shutdown" })
 })
@@ -110,4 +114,14 @@ test("reject overlapping calls and pass callback errors through unchanged", asyn
   await assert.rejects(withExchangePeer(stub(""), ({ call }) => { call(reset) }), /outstanding request/)
   const mismatch = Error("comparison failed")
   await assert.rejects(withExchangePeer(stub(""), () => { throw mismatch }), (error) => error === mismatch)
+})
+
+test("a partial core or read-only adapter cannot enter the exchange", async () => {
+  const { exchange } = await import("../runner/exchange.js")
+  for (const capabilities of [["core@1", "binary@1"], ["changes@1", "binary@1"], ["read-root-bool@1"]]) {
+    const adapter = stub("process.exit(3)", { opening: answer({ ...hello, capabilities }) })
+    const report = await exchange("control", adapter, 42)
+    assert.equal(report.status, "unsupported")
+    assert.deepEqual(report.results, [])
+  }
 })

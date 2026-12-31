@@ -33,6 +33,7 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: '1.91.1'
       - run: npm test
+      - run: ./automerge-eval exchange --adapter rust --seed 42
       - name: Build Swift adapter with SwiftPM
         if: runner.os == 'macOS'
         run: npm run build:swift
