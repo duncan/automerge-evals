@@ -88,3 +88,13 @@ test("require nonempty converged history before continuation, and present delete
   }
   assert.throws(() => modelHistory({ actors, steps: [del(0)] }), /present/)
 })
+
+test("resuming an actor depends on the frontier, not a redundant direct edge to its last change", () => {
+  const { final } = modelHistory({ actors, steps: [
+    put(0, t), take(1, 0), put(1, f), take(0, 1), put(0, t), ...broadcast,
+  ] })
+  const [a, b, resumed] = final.transactions
+  assert.deepEqual(b.deps, [a.hash])
+  assert.deepEqual(resumed.deps, [b.hash])
+  assert.equal(resumed.hash, "97425426198593682e6b4cabcfa7fb74938fc2bf1bb7e7f998f7a4a38ef77df3")
+})

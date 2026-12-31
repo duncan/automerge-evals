@@ -26,7 +26,7 @@ export async function historyRoute(peers, schedule, variant, writer, reader, ses
   const edit = ["put", [key], { bool: final.observation.state[key]?.bool !== true }]
   const plan = modelHistory(schedule, { at: 0, edit })
   result.continuation = edit
-  result.heads = plan.final.observation.heads
+  result.expectedHeads = plan.final.observation.heads
   let stage
   async function open(role, label, visit) {
     const at = step => { stage = `${label}:${role}:${step}` }
@@ -37,12 +37,18 @@ export async function historyRoute(peers, schedule, variant, writer, reader, ses
         at(step)
         return call({ doc: "a", op, ...fields })
       }
-      async function check(cut, before) {
-        checkObservation(cut, await send("inspect"))
-        const batch = await send("changes", { since: [] })
+      async function check(cut, before, phase = "") {
+        const actual = await send("inspect", {}, phase + "inspect")
+        try {
+          checkObservation(cut, actual)
+        } catch (error) {
+          result.inspectedHeads = { expected: cut.observation.heads, actual: actual.heads }
+          throw error
+        }
+        const batch = await send("changes", { since: [] }, phase + "changes")
         checkPutBatch(cut, batch)
         if (before) {
-          const delta = await send("changes", { since: before.observation.heads }, "delta")
+          const delta = await send("changes", { since: before.observation.heads }, phase + "delta")
           checkDelta(before, cut, delta)
         }
         return batch
@@ -92,9 +98,9 @@ export async function historyRoute(peers, schedule, variant, writer, reader, ses
     await connect(0)
     await open(reader, "resume", async peer => {
       compare(null, await peer.send("load", { actor: actors[0], data: result.saves.joined }))
-      await peer.check(final)
+      await peer.check(final, undefined, "loaded:")
       compare(null, await peer.send("edit", { do: [edit] }))
-      await peer.check(plan.final, final)
+      await peer.check(plan.final, final, "edited:")
       await peer.save("continued", plan.final)
     })
     await open(writer, "return", async peer => {
