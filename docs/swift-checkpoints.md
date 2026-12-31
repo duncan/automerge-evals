@@ -17,6 +17,19 @@ The seeded edit includes a key starting with U+FEFF. Foundation's `JSONSerializa
 
 There is a second boundary. Applying the expected change bytes directly to the released adapter bypasses its edit parsing. It exports those bytes unchanged, but inspection still rejects the leading-U+FEFF key. The pinned [generated binding](https://github.com/automerge/automerge-swift/blob/aa45d17ac92cef2b8ded63b47e65a28dc85e3418/AutomergeUniffi/automerge.swift) uses `String(bytes:encoding:)` when lifting UTF-8. That initializer can consume a leading byte-order mark. The fork uses Swift's native UTF-8 decoding. Do not repair an observation with the original input or normalize keys.
 
+A direct macOS check without the evaluator or JSON reproduces the read limitation. With Swift 0.7.2, `keys` returned bytes starting with `122` (`z`), omitting `239, 187, 191` (U+FEFF), both before and after reload. `get` found the value only with the original, unmodified key. This explains why inspection, which enumerates keys before looking up each value, can reject the request even though the change itself survived.
+
+```swift
+import Automerge
+let key = "\u{FEFF}z7a46"
+let original = Document(textEncoding: .unicodeScalar)
+try original.put(obj: .ROOT, key: key, value: .Boolean(true))
+for doc in [original, try Document(original.save())] {
+    print(Array(key.utf8), doc.keys(obj: .ROOT).map { Array($0.utf8) })
+    print(try doc.get(obj: .ROOT, key: key) as Any, try doc.get(obj: .ROOT, key: "z7a46") as Any)
+}
+```
+
 ## Capture, verify and replay
 
 Use the [same clean setup](swift-evidence.md#capture-on-macos) as the parent upgrade. The historical Rust build uses the same exact Cargo.lock and checked build command as the [offline ballot](swift-migration.md). The checkpoint capture rebuilds that adapter and records its own fingerprint. Run after capturing the parent, with a fresh destination:
