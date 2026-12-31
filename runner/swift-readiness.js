@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { parseArgs } from "node:util"
 import { evidenceContext } from "./evidence.js"
 import { isMain } from "./is-main.js"
-import { checkpointSection, checkpointSummary } from "./readiness-checkpoints.js"
+import { checkpointMatrix, checkpointSection, checkpointSummary } from "./readiness-checkpoints.js"
 import { coverageSection, coverageSummary } from "./readiness-coverage.js"
 import { findingsSection } from "./readiness-findings.js"
 import { code, details } from "./readiness-markdown.js"
@@ -110,9 +110,10 @@ function provenance({ index, indexSha256, data }) {
   for (const b of Object.values(index.builds)) {
     lines.push(`| ${code(b.name)} | ${code(b.version)} | ${code(b.revision)} | ${code(b.adapterRevision)} | ${code(b.core.version)} ${code(b.core.source)} |`)
   }
-  if (data.migration) {
-    const r = data.migration.index.relay
-    lines.push(`| ${code(r.name)} | ${code(r.version)} | ${code(r.revision)} | ${code(r.adapterRevision)} | [Relay lock](migration/rust-0.12.0.Cargo.lock) |`)
+  const historical = data.migration ? "migration" : data.checkpoints ? "checkpoints" : null
+  if (historical) {
+    const r = data[historical].index.relay
+    lines.push(`| ${code(r.name)} | ${code(r.version)} | ${code(r.revision)} | ${code(r.adapterRevision)} | [Relay lock](${historical}/rust-0.12.0.Cargo.lock) |`)
   }
   lines.push("", "Pins and recorded fingerprints describe the capture; offline checks do not prove which code was linked. JavaScript’s core is a declaration.", "",
     "Commands and digests: " + ["upgrade", ...Object.keys(data)].map(name =>
@@ -121,6 +122,7 @@ function provenance({ index, indexSha256, data }) {
       ...Object.entries(index.environment).map(([k, v]) => `- ${code(k)}: ${code(v)}`),
       ...Object.entries(index.binaryDigests).map(([k, v]) => `- ${code(k)} SHA-256: ${code(v)}`),
       ...(data.migration ? [`- Relay SHA-256: ${code(data.migration.index.relay.binarySha256)}`] : []),
+      ...(data.checkpoints ? [`- Checkpoint Rust 0.12.0 SHA-256: ${code(data.checkpoints.index.relay.binarySha256)}`] : []),
     ].join("\n")))
   return lines.join("\n")
 }
@@ -154,6 +156,7 @@ export function readiness(dir, { revision, policy } = {}) {
     `| Checkpoints (separate gate) | ${unavailable.checkpoints ?? checkpointSummary(data.checkpoints)} |`,
     `| Offline ballot | ${unavailable.migration ?? data.migration.report.results[0].status} |`,
     `| Native Swift | ${unavailable.native ?? nativeSummary(data.native)} |`, "",
+    ...(data.checkpoints ? [checkpointMatrix(data.checkpoints), ""] : []),
     `Transitions: ${transitionCounts}.`, "",
     `Candidate outcomes: ${candidateOutcomes}.`, "",
     ...(summary["coverage-gained"] ? [`Newly exercised comparisons: ${gained} passed out of ${summary["coverage-gained"]}.`, ""] : []),

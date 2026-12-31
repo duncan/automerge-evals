@@ -32,7 +32,7 @@ Interop, with the build that writes in each row and the one that reads in each c
 
 All three implementations tested use Automerge's Rust core, so similar behavior is expected. Differences can still appear in the code that wraps it, as they do in the current Swift package, which doesn't yet offer everything the core does.
 
-[Binary format rules](docs/binary-format.md) compares the same builds with 33 rules from Automerge's format draft. Nightly runs test Automerge `main` and new random schedules, and publish a [Swift upgrade review](docs/swift-readiness.md#nightly-publication) with downloadable evidence.
+[Binary format rules](docs/binary-format.md) compares the same builds with 33 rules from Automerge's format draft. Nightly runs test Automerge `main` and new random schedules, and publish a [Swift upgrade review](docs/swift-readiness.md#nightly-publication) with downloadable evidence, including a separate [Swift and Rust checkpoint gate](docs/swift-checkpoints.md).
 
 ## What it has found
 

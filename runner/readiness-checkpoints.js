@@ -7,6 +7,17 @@ export function checkpointSummary({ index, reports }) {
     `${count("passed")} passed · ${count("failed")} failed · ${infra} infrastructure error${infra === 1 ? "" : "s"} · ${count("unsupported")} unsupported`
 }
 
+// Also included before the replay line, so the hosted job summary shows
+// each build even without access to the artifact links.
+export function checkpointMatrix({ reports }) {
+  const lines = ["| Checkpoint build | Exchange | Registers | Register documents |", "| --- | --- | --- | --- |"]
+  for (const [name, rows] of Object.entries(Object.groupBy(reports, r => r.adapter))) {
+    const cells = rows.map(r => r.passed === undefined ? r.status : `${r.passed}/${r.scheduled} ${r.status}`)
+    lines.push(`| ${name} ${code(rows[0].version)} | ${cells.join(" | ")} |`)
+  }
+  return lines.join("\n")
+}
+
 export function checkpointSection({ index, reports }) {
   const lines = ["## Checkpoints", "",
     `[Scheduled inputs only, seed ${reports[0].seed}](checkpoints/index.json). This gate is separate from the strict upgrade. ` +
