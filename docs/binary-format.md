@@ -7,6 +7,8 @@ Automerge publishes a [draft of its binary format](https://automerge.org/automer
 * **Read:** the build opens files that follow the rule, keeps their content after a save, and rejects files that break it. [The files](../generators/format-rules.js) are built by [a small reader and writer](../runner/format.js) that does not use Automerge.
 * **Write:** the same reader checks the files that the build saves from a short editing session.
 
+For an independent check of a single exported root null or boolean write, see [Inspecting a fixture write](change-witness.md). That narrower profile is not part of the rules below.
+
 In the table, ✓ means that the build follows the rule in every file tested. Otherwise it says what the build did: `rejects` a file that it should open, `accepts` a file that it should reject, `drops it` when content is lost after a save, `saves a damaged file` when the build cannot open what it saved, or `panics`. The adapters use each package's default way to load a file.
 
 To compare another implementation, add it to a copy of [versions.json](../versions.json) and run `npm run --silent format-rules -- --manifest FILE`. On macOS, `npm run format-rules` rewrites this page, and CI checks that it is current.
