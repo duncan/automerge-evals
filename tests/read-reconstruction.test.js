@@ -126,3 +126,46 @@ test("exact framing and checksum on both routes", () => {
     rejects(() => read(bytes.slice(0, 8) + "00000000" + bytes.slice(16)), /checksum/)
   }
 })
+
+test("empty history is supported but a change with no assignments is not", () => {
+  const emptyBody = changeBody([], { edit: () => [] })
+  const first = changeBody([{ key: "x" }])
+  const second = changeBody([], { actor: "bb", start: 2, deps: [changeHash(first)], edit: () => [] })
+  const solo = document([{ seq: 1, maxOp: 0 }], [], { heads: [changeHash(emptyBody)], edit: () => [] })
+  const two = document([{ seq: 1, maxOp: 1 }, { actor: 1, seq: 1, maxOp: 1, deps: [0] }],
+    [{ key: "x", id: [0, 1] }], { actors: ["aa", "bb"], heads: [changeHash(second)] })
+  for (const [doc, bodies] of [[solo, [emptyBody]], [two, [first, second]]]) {
+    unsupported(() => reconstructDocument(doc), /empty change/)
+    unsupported(() => reconstructBatch(bodies.map(body => hex(chunk(1, body)))), /empty change/)
+  }
+})
+
+test("noncanonical dependencies differ from missing parents and unsorted heads", () => {
+  const a = changeBody([{ key: "a" }]), b = changeBody([{ key: "b" }], { actor: "bb" })
+  const batch = [a, b].map(body => hex(chunk(1, body)))
+  const heads = [changeHash(a), changeHash(b)].sort()
+  const join = deps => change([{ key: "c" }], { actor: "cc", start: 2, deps })
+  for (const deps of [heads.toReversed(), [heads[0], heads[0]]]) {
+    unsupported(() => reconstructBatch([...batch, join(deps)]), /noncanonical change dependencies/)
+    rejects(() => reconstructBatch([join(deps)]), /missing or out-of-order/)
+  }
+  rejects(() => reconstructDocument(document([], [], { heads: heads.toReversed(), index: [] })), /sorted unique heads/)
+})
+
+test("wrong carriers and compressed columns inside a change are invalid", () => {
+  const rows = [{ key: "x" }]
+  rejects(() => reconstructDocument(hex(compressedChange(changeBody(rows)))), /expected chunk type/)
+  const edit = cols => cols.map(([id, data]) => [id === 21 ? id | 8 : id, data])
+  rejects(() => reconstructBatch([change(rows, { edit })]), /compressed change column/)
+})
+
+test("internal faults cannot confirm a negative input control", () => {
+  const original = globalThis.TextDecoder
+  try {
+    globalThis.TextDecoder = undefined
+    for (const read of [() => reconstructDocument(scalar.payload.document), () => reconstructBatch(scalar.payload.changes)])
+      assert.throws(read, error => error instanceof TypeError && !Object.hasOwn(error, "kind"))
+  } finally {
+    globalThis.TextDecoder = original
+  }
+})
