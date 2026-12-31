@@ -173,14 +173,14 @@ export function documentBody(changes, ops, o = {}) {
 }
 
 export class Cursor {
-  constructor(bytes, report) {
-    Object.assign(this, { bytes, report, at: 0 })
+  constructor(bytes, report, failure = Error) {
+    Object.assign(this, { bytes, report, failure, at: 0 })
   }
   get done() {
     return this.at >= this.bytes.length
   }
   take(n) {
-    if (n > this.bytes.length - this.at) throw Error("unexpected end of data")
+    if (n > this.bytes.length - this.at) throw this.failure("unexpected end of data")
     this.at += Number(n)
     return this.bytes.subarray(this.at - Number(n), this.at)
   }
@@ -190,7 +190,7 @@ export class Cursor {
     let byte
     let previous = 0
     do {
-      if (shift > 70n) throw Error("integer does not end")
+      if (shift > 70n) throw this.failure("integer does not end")
       previous = byte ?? 0
       byte = this.take(1)[0]
       value |= BigInt(byte & 127) << shift

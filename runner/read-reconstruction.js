@@ -9,21 +9,16 @@ const MAX_CHANGES = 64
 const MAX_OPS = 512
 const MAX_COUNTER = 65535
 
+const invalidInput = message => Object.assign(Error(message), { kind: "invalid" })
 function invalid(message) {
-  throw Object.assign(Error(message), { kind: "invalid" })
+  throw invalidInput(message)
 }
 function unsupported(message) {
   throw Object.assign(Error(message), { kind: "unsupported" })
 }
-function decode(fn) {
-  try {
-    return fn()
-  } catch (error) {
-    if (error.kind) throw error
-    // Cursor bounds and UTF-8 decoding errors.
-    invalid(error.message)
-  }
-}
+// Only known input errors receive a refusal kind. Internal failures (including
+// a failed canonical witness self-check) must escape and block scoring.
+const cursor = bytes => new Cursor(bytes, invalid, invalidInput)
 function bounded(n, limit, field) {
   if (n > limit) unsupported(`${field} exceeds ${limit}`)
   return Number(n)
@@ -35,17 +30,17 @@ function hexSize(hex) {
 function body(hex, expectedType) {
   if (/[^0-9a-f]/.test(hex)) invalid("expected lowercase hex")
   const bytes = Buffer.from(hex, "hex")
-  const c = new Cursor(bytes, invalid)
+  const c = cursor(bytes)
   if (c.take(4).toString("hex") !== "856f4a83") invalid("chunk-magic")
   const checksum = c.take(4)
   const type = c.take(1)[0]
   const data = c.sized()
   if (!c.done) invalid("expected exactly one chunk")
-  if (type === 2) unsupported("compressed change")
+  if (type === 2 && expectedType === 1) unsupported("compressed change")
   if (type !== expectedType) invalid(`expected chunk type ${expectedType}`)
   const hash = createHash("sha256").update(bytes.subarray(8)).digest()
   if (!checksum.equals(hash.subarray(0, 4))) invalid("chunk-checksum")
-  return new Cursor(data, invalid)
+  return cursor(data)
 }
 function actor(c) {
   const bytes = c.sized()
@@ -57,7 +52,7 @@ function hashes(c, name) {
   const list = []
   for (let n = bounded(c.leb(false), MAX_CHANGES, name); n; n--) {
     const hash = c.take(32).toString("hex")
-    if (list.length && hash <= list.at(-1)) invalid(`expected sorted unique ${name}`)
+    if (name === "heads" && list.length && hash <= list.at(-1)) invalid(`expected sorted unique ${name}`)
     list.push(hash)
   }
   return list
@@ -72,6 +67,7 @@ function metadata(c, allowed) {
   // At most allowed.length distinct specs can pass, even with a huge count.
   for (let n = c.leb(false); n; n--) {
     const spec = bounded(c.leb(false), 0xff, "column spec")
+    if (spec & DEFLATE && allowed === changeSpecs) invalid("compressed change column")
     if (spec & DEFLATE) unsupported("compressed column")
     if (lengths.has(spec)) invalid("column-unique")
     if (spec < previous) invalid("column-order")
@@ -80,7 +76,10 @@ function metadata(c, allowed) {
     lengths.set(spec, c.leb(false))
   }
   if (lengths.size) for (const spec of allowed) {
-    if (spec !== 0x43 && !lengths.has(spec)) invalid(`missing column 0x${spec.toString(16)}`)
+    if (spec === 0x43 || lengths.has(spec)) continue
+    if (allowed !== changeSpecs && (spec === 0x34 || (spec === 0x23 && allowed === historySpecs)))
+      unsupported(`omitted column 0x${spec.toString(16)}`)
+    invalid(`missing column 0x${spec.toString(16)}`)
   }
   return lengths
 }
@@ -106,7 +105,12 @@ function column(c, spec, limit, field) {
     const bytes = c.sized()
     if (!bytes.length) unsupported("empty key")
     bounded(bytes.length, 256, "key length")
-    return utf8.decode(bytes)
+    try {
+      return utf8.decode(bytes)
+    } catch (error) {
+      if (error.code === "ERR_ENCODING_INVALID_ENCODED_DATA") invalid("invalid UTF-8 key")
+      throw error
+    }
   }
   let last = 0n
   while (!c.done) {
@@ -126,7 +130,7 @@ function columns(c, lengths, limit, field) {
   let size
   for (const [spec, length] of lengths) {
     const group = spec === 0x43
-    const values = column(new Cursor(c.take(length), invalid), spec,
+    const values = column(cursor(c.take(length)), spec,
       group ? MAX_CHANGES ** 2 : limit, group ? "dependency count" : field)
     if (!group) {
       size ??= values.length
@@ -161,6 +165,7 @@ function history() {
       for (const ancestor of closure.get(dep)) past.add(ancestor)
       tips.delete(dep)
     }
+    if (deps.some((hash, i) => i && hash <= deps[i - 1])) unsupported("noncanonical change dependencies")
     const prior = previous.get(actor)
     if (seq !== (prior ? Number(trace[prior].seq) : 0) + 1) invalid(`sequence-complete: ${seq}@${actor}`)
     if (prior && !past.has(prior)) invalid(`previous change of actor ${actor} is not an ancestor`)
@@ -193,31 +198,29 @@ function history() {
 }
 
 export function reconstructBatch(hexArray) {
-  return decode(() => {
-    if (!Array.isArray(hexArray)) invalid("expected change array")
-    bounded(hexArray.length, MAX_CHANGES, "change count")
-    let size = 0
-    for (const hex of hexArray) size = bounded(size + hexSize(hex), MAX_BYTES, "batch size")
-    const h = history(), actors = new Set()
-    let remaining = MAX_OPS
-    for (const hex of hexArray) {
-      const c = body(hex, 1)
-      const deps = hashes(c, "dependencies")
-      const id = actor(c)
-      bounded(actors.add(id).size, MAX_ACTORS, "actor count")
-      const seq = bounded(c.leb(false), MAX_CHANGES, "actor sequence")
-      const start = bounded(c.leb(false), MAX_COUNTER, "start counter")
-      if (!seq || !start) invalid("expected positive sequence and start")
-      if (c.leb(true)) unsupported("nonzero time")
-      if (c.sized().length) unsupported("nonempty message")
-      if (c.leb(false)) unsupported("other actors in change")
-      const rows = assignments(columns(c, metadata(c, changeSpecs), remaining, "assignments"), 0x70)
-      if (!c.done) unsupported("nonempty suffix")
-      remaining -= rows.length
-      h.append(rows, { actor: id, seq, start, deps }, hex)
-    }
-    return h.result()
-  })
+  if (!Array.isArray(hexArray)) invalid("expected change array")
+  bounded(hexArray.length, MAX_CHANGES, "change count")
+  let size = 0
+  for (const hex of hexArray) size = bounded(size + hexSize(hex), MAX_BYTES, "batch size")
+  const h = history(), actors = new Set()
+  let remaining = MAX_OPS
+  for (const hex of hexArray) {
+    const c = body(hex, 1)
+    const deps = hashes(c, "dependencies")
+    const id = actor(c)
+    bounded(actors.add(id).size, MAX_ACTORS, "actor count")
+    const seq = bounded(c.leb(false), MAX_CHANGES, "actor sequence")
+    const start = bounded(c.leb(false), MAX_COUNTER, "start counter")
+    if (!seq || !start) invalid("expected positive sequence and start")
+    if (c.leb(true)) unsupported("nonzero time")
+    if (c.sized().length) unsupported("nonempty message")
+    if (c.leb(false)) unsupported("other actors in change")
+    const rows = assignments(columns(c, metadata(c, changeSpecs), remaining, "assignments"), 0x70)
+    if (!c.done) unsupported("nonempty suffix")
+    remaining -= rows.length
+    h.append(rows, { actor: id, seq, start, deps }, hex)
+  }
+  return h.result()
 }
 
 function lookup(items, index, name) {
@@ -231,7 +234,7 @@ function changesFromColumns(get, actors) {
     const actor = lookup(actors, index, "change actor")
     const seq = bounded(get(0x03)[i], MAX_CHANGES, "actor sequence")
     const maxOp = bounded(get(0x13)[i], MAX_COUNTER, "maximum counter")
-    if (seq < 1 || maxOp < 1) invalid("expected positive sequence and maximum")
+    if (seq < 1 || maxOp < 0) invalid("expected positive sequence and nonnegative maximum")
     if (get(0x23)[i]) unsupported("nonzero time")
     if (get(0x56)[i] !== 7n) unsupported("expected empty change suffix")
     const count = bounded(get(0x40)[i], MAX_CHANGES, "dependency count")
@@ -269,7 +272,7 @@ function distribute(changes, get, actors) {
   }
   for (const change of changes) {
     const { rows, maxOp } = change
-    if (!rows.length) invalid(`no operations for ${change.seq}@${change.actor}`)
+    if (!rows.length) unsupported("empty change")
     rows.sort((a, b) => a.counter - b.counter)
     change.start = maxOp - rows.length + 1
     if (rows.some((row, i) => row.counter !== change.start + i)) invalid("expected consecutive counters through maxOp")
@@ -277,41 +280,39 @@ function distribute(changes, get, actors) {
 }
 
 export function reconstructDocument(hex) {
-  return decode(() => {
-    bounded(hexSize(hex), MAX_BYTES, "document size")
-    const c = body(hex, 0)
-    const actors = []
-    for (let n = bounded(c.leb(false), MAX_ACTORS, "actor count"); n; n--) {
-      const id = actor(c)
-      if (actors.length && id <= actors.at(-1)) invalid("actor-order")
-      actors.push(id)
-    }
-    const heads = hashes(c, "heads")
-    const changeLengths = metadata(c, historySpecs)
-    const opLengths = metadata(c, documentSpecs)
-    const changes = changesFromColumns(columns(c, changeLengths, MAX_CHANGES, "changes"), actors)
-    distribute(changes, columns(c, opLengths, MAX_OPS, "assignments"), actors)
+  bounded(hexSize(hex), MAX_BYTES, "document size")
+  const c = body(hex, 0)
+  const actors = []
+  for (let n = bounded(c.leb(false), MAX_ACTORS, "actor count"); n; n--) {
+    const id = actor(c)
+    if (actors.length && id <= actors.at(-1)) invalid("actor-order")
+    actors.push(id)
+  }
+  const heads = hashes(c, "heads")
+  const changeLengths = metadata(c, historySpecs)
+  const opLengths = metadata(c, documentSpecs)
+  const changes = changesFromColumns(columns(c, changeLengths, MAX_CHANGES, "changes"), actors)
+  distribute(changes, columns(c, opLengths, MAX_OPS, "assignments"), actors)
 
-    // Resolve document indices to full hashes before sorting immediate parents.
-    // Neither the supplied heads nor their optional indices participate in this.
-    const h = history()
-    function visit(change) {
-      if (change.hash) return change.hash
-      if (change.visiting) invalid("dependency cycle")
-      change.visiting = true
-      const deps = change.deps.map(index => visit(lookup(changes, index, "dependency"))).sort()
-      const { actor, seq, start, rows } = change
-      change.hash = h.append(rows, { actor, seq, start, deps })
-      return change.hash
-    }
-    changes.forEach(visit)
-    const result = h.result()
-    const tips = result.observation.heads
-    if (heads.length !== tips.length || heads.some((head, i) => head !== tips[i])) invalid("head-hash: expected all reconstructed tips")
-    if (!c.done) for (const head of heads) {
-      if (lookup(changes, c.leb(false), "head").hash !== head) invalid("head index does not match hash")
-    }
-    if (!c.done) invalid("trailing document bytes")
-    return result
-  })
+  // Resolve document indices to full hashes before sorting immediate parents.
+  // Neither the supplied heads nor their optional indices participate in this.
+  const h = history()
+  function visit(change) {
+    if (change.hash) return change.hash
+    if (change.visiting) invalid("dependency cycle")
+    change.visiting = true
+    const deps = change.deps.map(index => visit(lookup(changes, index, "dependency"))).sort()
+    const { actor, seq, start, rows } = change
+    change.hash = h.append(rows, { actor, seq, start, deps })
+    return change.hash
+  }
+  changes.forEach(visit)
+  const result = h.result()
+  const tips = result.observation.heads
+  if (heads.length !== tips.length || heads.some((head, i) => head !== tips[i])) invalid("head-hash: expected all reconstructed tips")
+  if (!c.done) for (const head of heads) {
+    if (lookup(changes, c.leb(false), "head").hash !== head) invalid("head index does not match hash")
+  }
+  if (!c.done) invalid("trailing document bytes")
+  return result
 }
