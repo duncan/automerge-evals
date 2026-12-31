@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { checkpointSection, checkpointSummary } from "../runner/readiness-checkpoints.js"
+import { checkpointMatrix, checkpointSection, checkpointSummary } from "../runner/readiness-checkpoints.js"
 
 function sample() {
   const runs = [], reports = []
@@ -46,4 +46,10 @@ test("checkpoint failures identify the archived stage and preserve partial resul
   assert.match(text, /exchange_rust-0.12.0.json\) \| infrastructure-error \| 1 \/ unknown/)
   assert.match(text, /timeout/)
   assert.doesNotMatch(text, /\[click\]|undefined/)
+})
+
+test("the hosted summary distinguishes passed routes from a failed run", () => {
+  const reports = [{ adapter: "swift", version: "0.7.2", status: "failed", passed: 24, scheduled: 32 },
+    { adapter: "swift", status: "unsupported" }, { adapter: "swift", status: "unsupported" }]
+  assert.match(checkpointMatrix({ reports }), /24\/32 passed; 8 failed \| unsupported \| unsupported/)
 })

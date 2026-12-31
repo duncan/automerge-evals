@@ -12,7 +12,11 @@ export function checkpointSummary({ index, reports }) {
 export function checkpointMatrix({ reports }) {
   const lines = ["| Checkpoint build | Exchange | Registers | Register documents |", "| --- | --- | --- | --- |"]
   for (const [name, rows] of Object.entries(Object.groupBy(reports, r => r.adapter))) {
-    const cells = rows.map(r => r.passed === undefined ? r.status : `${r.passed}/${r.scheduled} ${r.status}`)
+    const cells = rows.map(r => {
+      if (r.passed === undefined) return r.status
+      const failed = r.scheduled - r.passed
+      return `${r.passed}/${r.scheduled} passed` + (failed ? `; ${failed} failed` : "")
+    })
     lines.push(`| ${name} ${code(rows[0].version)} | ${cells.join(" | ")} |`)
   }
   return lines.join("\n")
