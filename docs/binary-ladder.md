@@ -10,7 +10,7 @@ Each `fixtures run` check verifies:
 
 > **Prerequisite for rung 1:** Because `fixtures run` always runs the post-import write check, even `atomic-01-empty` requires supporting a root boolean `put`, `save`, `changes`, `load`, and `apply`.
 
-For readers that cannot write yet, see the [read-only checkpoint proposal](read-checkpoint.md). It is not part of `fixtures run`.
+For readers that cannot write yet, see the [read-only checkpoint](read-checkpoint.md). It is not part of `fixtures run`.
 
 ## Value column layout in Automerge
 

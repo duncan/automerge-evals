@@ -40,6 +40,16 @@ function prepare(seed) {
   return { referenceRevision: reference.revision, version, seed, recipe, vectors }
 }
 
+// One oversized mismatch per exchange must not crowd the rest of the report out
+// of memory. This is a reporting limit, applied only after comparing the full reply.
+function diagnostic(outcome) {
+  const json = JSON.stringify(outcome)
+  const bytes = Buffer.byteLength(json)
+  if (bytes <= 16384) return outcome
+  return { status: outcome.status, error: "oversized diagnostic omitted", diagnosticBytes: bytes,
+    diagnosticSha256: createHash("sha256").update(json).digest("hex") }
+}
+
 function failure(error) {
   return { status: error.status === "failed" ? "failed" : "infrastructure-error", error: error.message }
 }
@@ -80,6 +90,7 @@ export async function readCheckpoint(name, adapter, seed = randomInt(2 ** 31)) {
         } catch (error) {
           outcome = failure(error)
         }
+        outcome = diagnostic(outcome)
         report.results.push({ id, route, mode, ...outcome })
         const counts = totals[route]
         counts[outcome.status] = (counts[outcome.status] ?? 0) + 1
@@ -93,6 +104,6 @@ export async function readCheckpoint(name, adapter, seed = randomInt(2 ** 31)) {
     report.status = Object.values(report.levels).some(level => level.status === "failed") ? "failed" : report.levels.ordinary.status
     return report
   } catch (error) {
-    return { ...report, ...failure(error) }
+    return { ...report, ...diagnostic(failure(error)) }
   }
 }

@@ -26,7 +26,10 @@ const stub = `
     try {
       const ok = (r.op === 'readBatch' ? reconstructBatch : reconstructDocument)(r.data)
       if (!r.trace) delete ok.trace
-      if (mode === 'bad' && !r.trace && r.op === 'readDocument') ok.observation.heads = []
+      if (mode === 'bad' && !r.trace && r.op === 'readDocument') {
+        if (ok.observation.heads.length) ok.observation.heads = []
+        else ok.observation.state['~'.repeat(20000)] = {bool:true}
+      }
       return {ok}
     } catch (e) { return {kind:e.kind, error:e.message} }
   }
@@ -78,7 +81,11 @@ test("a correct trace cannot rescue an incorrect ordinary route", () => {
   const report = JSON.parse(p.stdout)
   assert.equal(report.levels.ordinary.status, "failed")
   assert.equal(report.levels.trace.status, "blocked-by-ordinary")
-  assert(report.results.some(row => row.status === "failed" && row.route === "document" && row.path.includes("heads")))
+  const huge = report.results.find(row => row.diagnosticBytes > 16384)
+  assert.equal(huge.status, "failed")
+  assert.match(huge.diagnosticSha256, /^[a-f0-9]{64}$/)
+  assert(!p.stdout.includes("~".repeat(20000)))
+  assert(report.results.some(row => row.status === "failed" && row.route === "document" && row.path?.includes("heads")))
 })
 
 test("absent capabilities, inconsistent claims, bad pins and invalid options do not earn credit", () => {
