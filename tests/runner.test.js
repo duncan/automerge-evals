@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process"
 import { EventEmitter } from "node:events"
 import { existsSync, mkdtempSync, writeFileSync, readdirSync } from "node:fs"
 import { tmpdir } from "node:os"
+import { changeBody, changeHash, chunk } from "../runner/format.js"
 import { Adapter, describeCrash, eachLine } from "../runner/adapter.js"
 import {
   compare,
@@ -1817,25 +1818,29 @@ test(
     const dir = mkdtempSync(tmpdir() + "/automerge-fixture-oracle-")
     const manifest = dir + "/manifest.json"
     const rust = read(root + "versions.json").adapters.rust
-    // Bogus candidate decodes atomic-01-empty cleanly, tracks post-import state in memory,
-    // and encodes a bogus self-consistent hex payload ("deadbeef") on save/changes.
-    const h = "1".repeat(64)
+    // Valid change exports pass the independent witness. Only the saved document is bogus:
+    // the candidate can read its own invalid bytes, but the external oracle cannot.
+    const encodings = ["eeee", "eeef"].map(actor => {
+      const body = changeBody([{ key: "__post_import" }], { actor })
+      return { actor, hash: changeHash(body), bytes: chunk(1, body).toString("hex") }
+    })
     const bogus = `
       const rl=require("node:readline").createInterface({input:process.stdin})
-      const docs=new Map()
+      const docs=new Map(), encodings=${JSON.stringify(encodings)}
       const empty=()=>({state:{},objects:{},conflicts:{},heads:[],graph:{},actors:{}})
-      const post=()=>({state:{__post_import:{bool:true}},objects:{},conflicts:{},heads:["${h}"],graph:{"${h}":[]},actors:{"${h}":"aa"}})
+      const post=({hash,actor})=>({state:{__post_import:{bool:true}},objects:{},conflicts:{},heads:[hash],graph:{[hash]:[]},actors:{[hash]:actor}})
       rl.on("line",l=>{
         const r=JSON.parse(l)
         if(r.op==="hello") return console.log(JSON.stringify({ok:{version:"1",protocol:2,capabilities:["core@1","binary@1","changes@1"]}}))
         if(r.op==="reset"){ docs.clear(); return console.log(JSON.stringify({ok:null})) }
-        if(r.op==="create"){ docs.set(r.doc,empty()); return console.log(JSON.stringify({ok:null})) }
-        if(r.op==="load"){ docs.set(r.doc,r.data==="deadbeef"?post():empty()); return console.log(JSON.stringify({ok:null})) }
-        if(r.op==="edit"){ docs.set(r.doc,post()); return console.log(JSON.stringify({ok:null})) }
-        if(r.op==="save"){ return console.log(JSON.stringify({ok:"deadbeef"})) }
-        if(r.op==="changes"){ const d=docs.get(r.doc); return console.log(JSON.stringify({ok:d.heads.length?["deadbeef"]:[]})) }
-        if(r.op==="apply"){ if(r.data.includes("deadbeef")) docs.set(r.doc,post()); return console.log(JSON.stringify({ok:null})) }
-        if(r.op==="inspect"){ return console.log(JSON.stringify({ok:docs.get(r.doc)})) }
+        if(r.op==="create") docs.delete(r.doc)
+        if(r.op==="load") docs.set(r.doc,encodings.find((_,i)=>r.data==="deadbeef0"+i))
+        if(r.op==="edit") docs.set(r.doc,encodings[Number(r.doc==="changes")])
+        if(r.op==="apply") docs.set(r.doc,encodings.find(e=>e.bytes===r.data[0]))
+        const change=docs.get(r.doc)
+        if(r.op==="save") return console.log(JSON.stringify({ok:"deadbeef0"+encodings.indexOf(change)}))
+        if(r.op==="changes") return console.log(JSON.stringify({ok:change?[change.bytes]:[]}))
+        if(r.op==="inspect") return console.log(JSON.stringify({ok:change?post(change):empty()}))
         console.log(JSON.stringify({ok:null}))
       })`
     writeFileSync(
@@ -1865,6 +1870,7 @@ test(
     )
     assert.equal(withOracle.status, 1)
     assert.equal(JSON.parse(withOracle.stdout).results[0].status, "failed")
+    assert.equal(JSON.parse(withOracle.stdout).results[0].operation.op, "oracle-verify-post-import-document")
   },
 )
 
