@@ -756,6 +756,83 @@
         }
       ]
     },
+    "readRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "op": {"enum": ["readDocument", "readBatch"]},
+        "data": {},
+        "trace": {"type": "boolean"}
+      },
+      "required": ["op", "data", "trace"],
+      "if": {"properties": {"op": {"const": "readBatch"}}},
+      "then": {"properties": {"data": {"type": "array", "items": {"$ref": "#/definitions/hex"}}}},
+      "else": {"properties": {"data": {"$ref": "#/definitions/hex"}}}
+    },
+    "readReply": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "error": {"$ref": "#/definitions/text"},
+            "kind": {"enum": ["invalid", "unsupported"]}
+          },
+          "required": ["error", "kind"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ok": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "observation": {"$ref": "#/definitions/observation"},
+                "trace": {"$ref": "#/definitions/readTrace"}
+              },
+              "required": ["observation"]
+            }
+          },
+          "required": ["ok"]
+        }
+      ]
+    },
+    "readTrace": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/definitions/hash"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "actor": {"$ref": "#/definitions/actor"},
+          "seq": {"$ref": "#/definitions/readCounter"},
+          "deps": {"$ref": "#/definitions/heads"},
+          "start": {"$ref": "#/definitions/readCounter"},
+          "maxOp": {"$ref": "#/definitions/readCounter"},
+          "time": {"$ref": "#/definitions/integer"},
+          "message": {"$ref": "#/definitions/readMetadataBytes"},
+          "suffix": {"$ref": "#/definitions/readMetadataBytes"},
+          "ops": {"type": "array", "minItems": 1, "items": {"$ref": "#/definitions/readAssignment"}},
+          "bytes": {"$ref": "#/definitions/hex"}
+        },
+        "required": ["actor", "seq", "deps", "start", "maxOp", "time", "message", "suffix", "ops", "bytes"]
+      }
+    },
+    "readCounter": {"type": "string", "pattern": "^[1-9][0-9]*$"},
+    "readMetadataBytes": {"anyOf": [{"const": ""}, {"$ref": "#/definitions/hex"}]},
+    "readAssignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/definitions/operationId"},
+        "object": {"const": "_root"},
+        "key": {"$ref": "#/definitions/text"},
+        "value": {"enum": [{"null": null}, {"bool": false}, {"bool": true}]},
+        "pred": {"const": []}
+      },
+      "required": ["id", "object", "key", "value", "pred"]
+    },
     "request": {
       "oneOf": [
         {

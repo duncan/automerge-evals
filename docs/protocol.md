@@ -47,6 +47,30 @@ Version is the implementation release string checked against the manifest. Reset
 
 A handle must have a unique actor for new writes. Actor IDs are nonempty lowercase hex byte strings. Hashes are 64 lowercase hex characters. An operation or non-root object ID is a positive decimal counter followed by `@` and the actor. Byte strings use lowercase hex throughout.
 
+## Proposed stateless reads
+
+The [read-only checkpoint](read-checkpoint.md) is not a runnable command. Its wire definitions are separate fragments of the same schema: `#/definitions/readRequest`, `#/definitions/readReply` and `#/definitions/readTrace`. They do not extend `request`, `reply` or scenario steps. No existing adapter needs to accept them.
+
+Opt in through v2 `hello`: `read-root-bool@1` covers both routes with `trace:false`. Advertise `trace-root-bool@1` **in addition** to support `trace:true`. Neither requires `core@1` or implies any writes. Both requests require exactly `op`, `data` and a boolean `trace`, with **no `doc`**. `readDocument` takes one saved document chunk as nonempty lowercase hex. `readBatch` takes an array of individual nonempty lowercase hex change chunks in dependency order, possibly empty. Read each input independently, in the order supplied.
+
+```jsonl
+{"op":"readBatch","data":[],"trace":true}
+{"ok":{"observation":{"state":{},"objects":{},"conflicts":{},"heads":[],"graph":{},"actors":{}},"trace":{}}}
+{"op":"readDocument","data":"00","trace":false}
+{"error":"incomplete chunk","kind":"invalid"}
+```
+
+On success, `ok.observation` is the full raw [observation](#observation), without filtering or renaming. Include `ok.trace` exactly when requested, even for empty history. On rejection, return only a nonempty diagnostic `error` and `kind`, either `invalid` for malformed input or `unsupported` for valid input outside the profile. Only the kind matters for scoring; rejection is never a successful read.
+
+The trace maps each full change hash to a record with all of these fields:
+
+* `actor`, `seq`, `deps`: actor ID, sequence number and sorted unique immediate dependency hashes.
+* `start`, `maxOp`, `time`: first and last operation counters and raw signed seconds. All integers, including `seq`, are canonical decimal strings. Counters and sequence numbers are positive.
+* `message`, `suffix`, `bytes`: lowercase hex for the raw message, suffix and complete reproduced uncompressed change chunk. Use `""` for empty metadata, never for the chunk.
+* `ops`: nonempty assignments in operation order, e.g. `[{"id":"1@aa","object":"_root","key":"n","value":{"null":null},"pred":[]}]`. Use operation IDs, exact nonempty keys, tagged null or boolean values and empty predecessor arrays.
+
+[`validateReadExchange`](../runner/read-wire.js) checks wire shapes and trace presence only. It does not negotiate capabilities, check profile limits, validate the history or compare bytes with independent expectations.
+
 ## Values and edits
 
 A value is a single-key object. The root state is the contents of a map. Indices are ordinary JSON integers from 0 to 2147483647. Scalar numeric payloads are **strings**.
