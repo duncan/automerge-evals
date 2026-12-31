@@ -6,9 +6,11 @@ const hex = (bytes) => bytes.toString("hex")
 const assignment = ([key, value]) => ({ key, meta: value === null ? 0 : value ? 2 : 1 })
 
 // Parents are indices in the input schedule. Within each change, sets stay in op order.
-export function history(transactions) {
+export function history(transactions, { reverseActors = false } = {}) {
   const hashes = [], batch = [], changes = [], rows = []
   const table = [...new Set(transactions.map((t) => t.actor))].sort()
+  // Choose the order before assigning either change or operation actor indices.
+  if (reverseActors) table.reverse()
   const actors = {}, graph = {}, trace = {}, tips = new Set(), entries = []
   for (const { actor, seq = 1, start = 1, parents = [], sets } of transactions) {
     const deps = parents.map((i) => hashes[i]).sort()
@@ -38,16 +40,18 @@ export function history(transactions) {
   }
   const heads = [...tips].sort()
   const observation = { state: Object.fromEntries(entries), objects: {}, conflicts: {}, graph, actors, heads }
-  function document({ omitIndex, staleHead, extraRow } = {}) {
+  function document({ index, staleHead, extraRow, overlongCount } = {}) {
     const sorted = extraRow ? [...rows, extraRow] : [...rows]
     sorted.sort((a, b) => Buffer.compare(Buffer.from(a.key), Buffer.from(b.key)))
-    const body = documentBody(changes, sorted, {
+    let body = documentBody(changes, sorted, {
       actors: table,
       heads: staleHead ? [staleHead] : heads,
-      index: omitIndex ? [] : heads.map((h) => hashes.indexOf(h)),
+      index: index ?? heads.map((h) => hashes.indexOf(h)),
       // With no rows even the default zero-length columns must be absent.
       ...(changes.length ? {} : { editChanges: () => [], edit: () => [] }),
     })
+    // The profile actor count always fits in one byte.
+    if (overlongCount) body = Buffer.concat([Buffer.from([body[0] | 0x80, 0]), body.subarray(1)])
     return hex(chunk(0, body))
   }
   return { batch, document, observation, trace }
@@ -77,6 +81,12 @@ export function readVectors() {
   const resume = { actor: "bb", seq: 2, start: 6, parents: [1], sets: [["a", null]] }
   pair("chain", [base, next, resume]) // previous bb reachable only through 00
   const adjacent = pair("adjacent", [base, next])
+  vectors.push(
+    { id: "actor-order", route: "document", expected: "invalid",
+      data: history([base, next], { reverseActors: true }).document() },
+    { id: "wrong-head-index", route: "document", expected: "invalid", data: adjacent.document({ index: [0] }) },
+  )
+  pair("high-counter", [base, { ...next, start: 65534 }])
   pair("gap", [base, { ...next, start: 8 }])
   pair("wrong-start", [base, { ...next, start: 3 }], "invalid")
   vectors.push({ id: "missing-dependency", route: "batch", data: adjacent.batch.slice(1), expected: "invalid" })
@@ -84,7 +94,7 @@ export function readVectors() {
   const left = { actor: "aa", start: 4, parents: [0], sets: [["left", true]] }
   const fork = pair("fork-left", [base, left, next])
   pair("fork-right", [base, next, left])
-  vectors.push({ id: "omitted-index", route: "document", data: fork.document({ omitIndex: true }),
+  vectors.push({ id: "omitted-index", route: "document", data: fork.document({ index: [] }),
     expected: "valid", observation: fork.observation, trace: fork.trace })
 
   // Keep sequence, counters and the dependency on 00. Only the edge back to bb is lost.
@@ -104,15 +114,19 @@ export function readVectors() {
       data: original.document({ extraRow: { key: "ghost", id: [0, 2], meta: 0 } }) },
   )
 
-  function unsupported(id, tx, options) {
+  function batchControl(id, tx, options, expected = "unsupported") {
     const body = changeBody(tx.sets.map(assignment), { actor: tx.actor, ...options })
-    vectors.push({ id, route: "batch", data: [hex(chunk(1, body))], expected: "unsupported" })
+    vectors.push({ id, route: "batch", data: [hex(chunk(1, body))], expected })
   }
-  unsupported("time", single, { time: 1 })
-  unsupported("suffix", single, { trailing: Buffer.from([1]) })
+  vectors.push({ id: "overlong-count", route: "document", expected: "invalid",
+    data: original.document({ overlongCount: true }) })
+  batchControl("overlong-seq", single, { seqBytes: Buffer.from([0x81, 0]) }, "invalid")
+  batchControl("overlong-time", single, { timeBytes: Buffer.from([0x80, 0]) }, "invalid")
+  batchControl("time", single, { time: 1 })
+  batchControl("suffix", single, { trailing: Buffer.from([1]) })
   const repeat = { actor: "aa", sets: [["x", true], ["y", true]] }
   pair("repeat", [repeat])
-  unsupported("noncanonical", repeat, {
+  batchControl("noncanonical", repeat, {
     // Encode the two true tags literally instead of one maximal repeat.
     edit: (columns) => columns.map(([spec, data]) => [spec, spec === 0x56 ? Buffer.from([...sleb(-2), 2, 2]) : data]),
   })

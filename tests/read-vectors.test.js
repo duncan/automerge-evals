@@ -97,7 +97,13 @@ test("each refusal has a positive neighbor; no incidental draft violations", () 
   const neighbors = {
     "bad-checksum": "original", unowned: "original", "stale-head": "retag",
     "missing-dependency": "adjacent", "wrong-start": "adjacent", disconnected: "connected",
+    "overlong-count": "original", "overlong-seq": "original", "overlong-time": "original",
+    "actor-order": "adjacent", "wrong-head-index": "adjacent",
     time: "original", suffix: "original", noncanonical: "repeat",
+  }
+  const faults = {
+    unowned: "operation-has-change", "bad-checksum": "chunk-checksum", "actor-order": "actor-order",
+    "overlong-count": "leb-shortest", "overlong-seq": "leb-shortest", "overlong-time": "leb-shortest",
   }
   for (const { id, route, expected, data } of vectors) {
     if (expected !== "valid") {
@@ -106,9 +112,41 @@ test("each refusal has a positive neighbor; no incidental draft violations", () 
       assert.notDeepEqual(data, neighbor.data)
       assert.equal(expected, ["time", "suffix", "noncanonical"].includes(id) ? "unsupported" : "invalid")
     }
-    const rules = id === "unowned" ? ["operation-has-change"] : id === "bad-checksum" ? ["chunk-checksum"] : []
+    const rules = faults[id] ? [faults[id]] : []
     for (const hex of [data].flat()) assert.deepEqual([...inspectFile(bytes(hex)).broken], rules, id)
   }
+})
+
+test("each overlong integer adds only a redundant zero group to the original body", () => {
+  // These chunks have a one-byte body length. In the change, seq follows
+  // the empty dependency list and sized actor; time follows seq and start.
+  for (const [id, offset, value] of [["overlong-count", 10, 1], ["overlong-seq", 13, 1], ["overlong-time", 15, 0]]) {
+    const payload = id === "overlong-count" ? document : name => batch(name)[0]
+    const good = bytes(payload("original")), bad = bytes(payload(id))
+    assert.equal(good[offset], value)
+    assert.equal(bad[8], good[8])
+    assert.equal(bad[9], good[9] + 1)
+    assert.deepEqual(bad.subarray(10), Buffer.concat([
+      good.subarray(10, offset), Buffer.from([value | 0x80, 0]), good.subarray(offset + 1),
+    ]))
+    assert.equal(bad.subarray(4, 8).toString("hex"), identity(payload(id)).slice(0, 8))
+  }
+})
+
+test("wrong head index points to the parent, with the child's full hash unchanged", () => {
+  const good = bytes(document("adjacent")), bad = bytes(document("wrong-head-index"))
+  const hashes = batch("adjacent").map(identity)
+  assert.deepEqual(parse(document("wrong-head-index")).heads, [hashes[1]])
+  assert.deepEqual([good.at(-1), bad.at(-1)], [1, 0])
+  assert.deepEqual(bad.subarray(8, -1), good.subarray(8, -1))
+})
+
+test("the legal gap reaches the inclusive counter limit in reverse key order", () => {
+  const [base, child] = batch("high-counter")
+  assert.equal(base, batch("adjacent")[0])
+  const witness = changeWitness(child)
+  assert.deepEqual(witness.deps, [identity(base)])
+  assert.deepEqual(witness.ops.map(op => [op.key, op.id]), [["c", "65534@00"], ["b", "65535@00"]])
 })
 
 test("control pairs isolate causality, counters, retagging and encoding", () => {
@@ -141,10 +179,12 @@ test("control pairs isolate causality, counters, retagging and encoding", () => 
 
 // Admission can fail before the decoder checks the supplied heads. Match the document
 // columns to individual batch witnesses even for histories that cannot be admitted.
-test("causal controls preserve all change identities and head indices; only the ghost row is unowned", () => {
-  for (const id of ["wrong-start", "disconnected", "unowned"]) {
+test("document rows and head indices match batch witnesses even after actor remapping", () => {
+  const companion = { unowned: "original", "actor-order": "adjacent" }
+  for (const id of ["wrong-start", "disconnected", "unowned", "actor-order", "high-counter"]) {
     const { actors, changes, columns, heads } = parse(document(id))
-    const expected = batch(id === "unowned" ? "original" : id).map(changeWitness)
+    if (id === "actor-order") assert.deepEqual(actors, ["bb", "00"])
+    const expected = batch(companion[id] ?? id).map(changeWitness)
     const hashes = expected.map(c => c.hash)
     const parents = expected.flatMap(c => c.deps)
     assert.deepEqual(heads, hashes.filter(h => !parents.includes(h)).sort())
