@@ -5,7 +5,7 @@ import { root, validate } from "./schema.js"
 // Allow a full MiB in hex plus the observation and trace, but don't run the
 // schema's repeated byte patterns on arbitrarily large strings, even nested.
 const MiB = 1024 * 1024
-function boundFields(value, depth = 0) {
+export function boundFields(value, depth = 0) {
   if (typeof value === "string" && value.length > 2 * MiB) throw Error("oversized wire string")
   if (!value || typeof value !== "object") return
   if (depth > 32) throw Error("excessive wire nesting")
@@ -18,7 +18,7 @@ function boundFields(value, depth = 0) {
 // JSON.parse validates syntax but silently keeps the last duplicate member. Walk
 // only the object boundaries and quoted tokens of that same, already valid JSON.
 // Decode names before comparing, without Unicode normalization.
-function parseReply(line) {
+export function parseReply(line) {
   const reply = JSON.parse(line)
   const scopes = []
   for (let i = 0; i < line.length; i++) {
