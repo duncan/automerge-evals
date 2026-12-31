@@ -39,6 +39,8 @@ jobs:
       - name: Build Swift adapter with SwiftPM
         if: runner.os == 'macOS'
         run: npm run build:swift
+      - run: node adapters/swift/request-test.mjs
+        if: runner.os == 'macOS'
       - run: npm run migration
       - run: npm run migration -- swift rust-0.12.0 rust
         if: runner.os == 'macOS'

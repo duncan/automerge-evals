@@ -138,8 +138,7 @@ while let line = readLine() {
     autoreleasepool {
         let response: JSON
         do {
-            let message = try JSONSerialization.jsonObject(with: Data(line.utf8))
-            response = ["ok": try adapter.request(required(message as? JSON))]
+            response = ["ok": try adapter.request(decodeRequest(line))]
         } catch {
             response = ["error": String(describing: error)]
         }
