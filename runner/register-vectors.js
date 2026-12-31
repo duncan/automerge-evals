@@ -1,4 +1,4 @@
-// One root operation per change, one change per actor. Derive predecessor
+// One root operation per change; the resolver may resume a branch actor. Derive predecessor
 // sets and observations from causal cuts, without reading the encoded chunks.
 import { createHash } from "node:crypto"
 import { changeBody, changeHash, chunk } from "./format.js"
@@ -23,13 +23,14 @@ function tips(history) {
 function change(history, actor, [key, value], counter = 1 + Math.max(0, ...history.map(op => op.counter))) {
   const deps = tips(history)
   const pred = visible(history, key)
-  const others = pred.map(op => op.actor).sort()
-  const links = pred.map(op => [1 + others.indexOf(op.actor), op.counter]) // author occupies slot zero
+  const seq = 1 + history.filter(op => op.actor === actor).length
+  const others = pred.map(op => op.actor).filter(id => id !== actor).sort()
+  const links = pred.map(op => [[actor, ...others].indexOf(op.actor), op.counter]) // author occupies slot zero
   const action = value === del ? 3 : 1
   const meta = value === true ? 2 : value === false ? 1 : 0
-  const body = changeBody([{ key, action, meta, links }], { actor, others, start: counter, deps })
+  const body = changeBody([{ key, action, meta, links }], { actor, seq, others, start: counter, deps })
   return {
-    key, value, actor, counter, pred, deps,
+    key, value, actor, seq, counter, pred, deps,
     hash: changeHash(body), bytes: chunk(1, body).toString("hex"),
   }
 }
@@ -54,15 +55,15 @@ function project(history) {
   }
 }
 
-function transaction({ actor, counter, key, value, pred, hash, deps }) {
+function transaction({ actor, seq, counter, key, value, pred, hash, deps }) {
   const edit = value === del ? { action: "del" } : { action: "put", value: tagged(value) }
-  return { actor, seq: 1, start: counter, key, ...edit, pred: pred.map(opId), hash, deps }
+  return { actor, seq, start: counter, key, ...edit, pred: pred.map(opId), hash, deps }
 }
 
-function vector(id, base, left, right, resolution, { rightStart, actor = "dd" } = {}) {
+function vector(id, base, left, right, resolution, { rightStart, actor = "dd", leftActor = "bb00", rightActor = "bb" } = {}) {
   const b = change([], "aa", base)
-  const l = change([b], "bb00", left)
-  const r = change([b], "bb", right, rightStart)
+  const l = change([b], leftActor, left)
+  const r = change([b], rightActor, right, rightStart)
   const joined = [b, l, r]
   const final = change(joined, actor, resolution)
   const { key, value } = final
@@ -87,6 +88,10 @@ export function registerVectors(seed) {
     vector("both-delete", ["x", false], ["x", del], ["x", del], ["x", true]),
     // Numeric order opposes both actor order and decimal string order.
     vector("counter-gap", ["base", null], ["x", null], ["x", false], ["x", true], { rightStart: 10 }),
+    // The shorter actor wins, then resumes. Its own ID is slot zero but
+    // comes second in predecessor order, so table order cannot break a tie.
+    vector("resume-winner", ["x", null], ["x", true], ["x", false], ["x", null],
+      { leftActor: "0100", rightActor: "02", actor: "02" }),
     vector(`seeded-${seed}`, ["b" + labels.slice(8, 16), null], [key, true], [key, null], [key, false],
       { actor: "10" + labels.slice(16, 24) }),
   ]

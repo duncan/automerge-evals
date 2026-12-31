@@ -8,7 +8,7 @@ Can peers agree on which assignments are still present, even when they show the 
 ./automerge-eval registers --adapter NAME --manifest FILE --json > registers.json
 ```
 
-Use the locked JavaScript install and built Rust adapter from [versions.json](../versions.json). Only the candidate comes from the optional manifest. Each reference also runs as the candidate in the first two controls. The reference products share Rust core lineage; neither supplies the expected answers. For a new build, freeze it before the last command. Retain the output, evaluator revision and executable identities. Replay with `--seed N` at that revision. `evidenceSha256` covers the scheduled expectations, **not** the verdict, actual replies or binaries. A seed varies one recipe, not the seven fixed controls. Only the scheduled cases count. No unsupported or failed route earns a pass. Exit 0 requires all routes, 1 means failed or unsupported, 2 indicates infrastructure error. A route failure is not automatic attribution to either peer.
+Use the locked JavaScript install and built Rust adapter from [versions.json](../versions.json). Only the candidate comes from the optional manifest. Each reference also runs as the candidate in the first two controls. The reference products share Rust core lineage; neither supplies the expected answers. For a new build, freeze it before the last command. Retain the output, evaluator revision and executable identities. Replay with `--seed N` at that revision. `evidenceSha256` covers the scheduled expectations, **not** the verdict, actual replies or binaries. A seed varies one recipe, not the eight fixed controls. Only the scheduled cases count. No unsupported or failed route earns a pass. Exit 0 requires all routes, 1 means failed or unsupported, 2 indicates infrastructure error. A route failure is not automatic attribution to either peer.
 
 ## Admission and wire contract
 
@@ -35,6 +35,7 @@ Before the delete, `state.x` is `{"bool":true}` and `conflicts["/x"]` must inclu
 | `delete-put` | Deleting a common ancestor does not delete a concurrent put |
 | `both-delete` | An absent register can be written again without assignment predecessors |
 | `counter-gap` | Counter 10 beats 2 despite actor and decimal string order |
+| `resume-winner` | `02` beats `0100` and resumes at sequence 2; actor index zero is the second predecessor |
 | `seeded-N` | Vary root keys and resolution actor deterministically |
 
 For each vector use two sibling orders × two references × two choices of writer. In each route the writer imports B, then one sibling, then the other. The resolution depends on both tips and starts at one above the highest observed counter. The reader receives the opposite sibling order in a fresh process, then **only the actual resolution change exported by the writer**, never the generated substitute. Each product is tested as writer and reader. No handle is shared between alternatives.

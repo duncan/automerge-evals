@@ -8,7 +8,7 @@ const byId = Object.fromEntries(vectors.map(v => [v.id, v]))
 const t = { bool: true }, f = { bool: false }, n = { null: null }
 
 test("seed 42 register tips pin the entire dependency histories", () => {
-  assert.equal(vectors.length, 8)
+  assert.equal(vectors.length, 9)
   assert.deepEqual(Object.fromEntries(vectors.map(v => [v.id, v.resolved.observation.heads[0]])), {
     "distinct-keys": "6429b88cad280b9eec2bcc2bb19684472d53dbf3e90e591ecb35068880637549",
     "different-values": "f643491be568be819048464f949088f66216814f26a52ffcc0ae77e5ac336574",
@@ -17,6 +17,7 @@ test("seed 42 register tips pin the entire dependency histories", () => {
     "delete-put": "665232b629b370206e65408bd3a2ff82e70898ad28f5f5be4b565b5b58fc8593",
     "both-delete": "ae386109c2687ac7950edce370e3d6c4a5247b784226f74d9742b7b007e3f28d",
     "counter-gap": "78391d4408481cc7f6d220263eb7b5e43ae555d2eb9bb6cc6b32dda7cd290879",
+    "resume-winner": "10816c1baa8efa5a97f546e61fa63c461f880a8770b0fc2ca923edb3c0991046",
     "seeded-42": "5c855e3ddacdab44f93ed54fc423f07c74fa80e6070f88ede5c44d206891e479",
   })
 })
@@ -57,13 +58,13 @@ test("individual type 1 chunks encode the reported operations and predecessor co
       assert.deepEqual(broken, new Set())
       const { columns, ...header } = chunks[0]
       assert.equal(chunks.length, 1)
-      assert.deepEqual(header, { kind: "change", actor: op.actor, seq: 1, deps: op.deps, hash: op.hash, trailing: 0 })
+      assert.deepEqual(header, { kind: "change", actor: op.actor, seq: v.id === "resume-winner" && i === 3 ? 2 : 1, deps: op.deps, hash: op.hash, trailing: 0 })
       assert.deepEqual(columns.get(21), [Buffer.from(op.key).toString("hex")])
       assert.deepEqual(columns.get(66), [op.action === "del" ? 3 : 1])
       assert.deepEqual(columns.get(86), [op.value?.bool === undefined ? 0 : op.value.bool ? 2 : 1])
       assert.deepEqual(columns.get(112), [op.pred.length])
-      const others = op.pred.map(id => id.split("@")[1]).sort()
-      assert.deepEqual(columns.get(113).map((slot, j) => `${columns.get(115)[j]}@${others[slot - 1]}`), op.pred)
+      const others = op.pred.map(id => id.split("@")[1]).filter(actor => actor !== op.actor).sort()
+      assert.deepEqual(columns.get(113).map((slot, j) => `${columns.get(115)[j]}@${[op.actor, ...others][slot]}`), op.pred)
     })
   }
 })
@@ -120,4 +121,17 @@ test("seeded keys and resolving actor vary reproducibly within the 31-bit seed d
   assert.notEqual(other.transactions[1].key, vectors.at(-1).transactions[1].key)
   assert.equal(registerVectors(0x7fffffff).at(-1).id, "seeded-2147483647")
   for (const seed of [-1, 0x80000000, 0.1, "42", undefined]) assert.throws(() => registerVectors(seed), RangeError)
+})
+
+test("actor byte order differs from length and author-first table order", () => {
+  const v = byId["resume-winner"]
+  assert.deepEqual(v.joined.observation.state, { x: f })
+  assert.deepEqual(v.joined.observation.conflicts, { "/x": { "2@0100": t, "2@02": f } })
+  const resolution = v.transactions[3]
+  assert.equal(resolution.actor, "02")
+  assert.equal(resolution.seq, 2)
+  assert.deepEqual(resolution.pred, ["2@0100", "2@02"])
+  const [{ columns }] = inspectFile(Buffer.from(v.resolved.batch[3], "hex")).chunks
+  assert.deepEqual(columns.get(113), [1, 0])
+  assert.deepEqual(v.resolved.observation.state, { x: n })
 })
