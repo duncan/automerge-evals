@@ -47,9 +47,9 @@ Version is the implementation release string checked against the manifest. Reset
 
 A handle must have a unique actor for new writes. Actor IDs are nonempty lowercase hex byte strings. Hashes are 64 lowercase hex characters. An operation or non-root object ID is a positive decimal counter followed by `@` and the actor. Byte strings use lowercase hex throughout.
 
-## Proposed stateless reads
+## Stateless reads
 
-The [read-only checkpoint](read-checkpoint.md) is not a runnable command. Its wire definitions are separate fragments of the same schema: `#/definitions/readRequest`, `#/definitions/readReply` and `#/definitions/readTrace`. They do not extend `request`, `reply` or scenario steps. No existing adapter needs to accept them.
+The [read-only checkpoint](read-checkpoint.md) runs separately from scenario and fixture evaluation. Its wire definitions are separate fragments of the same schema: `#/definitions/readRequest`, `#/definitions/readReply` and `#/definitions/readTrace`. They do not extend `request`, `reply` or scenario steps. No existing adapter needs to accept them.
 
 Opt in through v2 `hello`: `read-root-bool@1` covers both routes with `trace:false`. Advertise `trace-root-bool@1` **in addition** to support `trace:true`. Neither requires `core@1` or implies any writes. Both requests require exactly `op`, `data` and a boolean `trace`, with **no `doc`**. `readDocument` takes one saved document chunk as nonempty lowercase hex. `readBatch` takes an array of individual nonempty lowercase hex change chunks in dependency order, possibly empty. Read each input independently, in the order supplied.
 

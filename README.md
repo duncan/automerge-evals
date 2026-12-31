@@ -102,7 +102,7 @@ Each [scenario](scenarios) is a JSON file with steps and expected results, and s
 
 Portable scenarios check behavior and interoperability through the APIs each adapter uses. Direct API tests check paths the adapter may never take. For example, Rust’s `AutoCommit` can report a complete diff even if a direct `PatchLog` misses changes. The [portable scenario](scenarios/patches/patch-load-into-empty.json) and the [direct Rust test](adapters/rust/tests/incremental_patch_log.rs) both replay patches, but neither replaces the other.
 
-A new implementation can use the evals from its first day, starting with [14 small files](docs/binary-ladder.md) that each add one feature. When it's ready, [one command](docs/implementing-an-adapter.md) judges it with every check. They don't replace Automerge's own tests, and they don't measure speed.
+Before an implementation can write changes, the separate [read-only checkpoint](docs/read-checkpoint.md) checks a narrow import profile. For writers, [14 small files](docs/binary-ladder.md) each add one feature. The [adapter judge](docs/implementing-an-adapter.md) runs the broader behavioral checks. They don't replace Automerge's own tests, and they don't measure speed.
 
 ## If you work on Automerge
 

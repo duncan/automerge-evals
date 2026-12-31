@@ -20,7 +20,7 @@ const path = (id) => root + "fixtures/" + id + ".json"
 const REFERENCE = root + "fixtures/reference.json"
 const pin = ({ package: name, version, tag, revision, source }) => ({ package: name, version, tag, revision, source })
 // Rewording a scenario does not change the fixture. Changing what it does or saves would.
-const stepsHash = (s) => digest(JSON.stringify([s.fixture, s.steps]))
+export const stepsHash = (s) => digest(JSON.stringify([s.fixture, s.steps]))
 
 export function writeReference(adapter) {
   writeFileSync(REFERENCE, JSON.stringify(pin(adapter), null, 2) + "\n")
