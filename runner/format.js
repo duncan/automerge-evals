@@ -1,6 +1,6 @@
 // A small reader and writer for Automerge's binary format, written from the published draft and
 // independent of Automerge. The writer makes files that follow or break one rule. The reader lists
-// the rules that a file breaks. It does not interpret operations.
+// the rules that a file breaks. Only changeWitness interprets operations, for a narrow fixture profile.
 // https://automerge.org/automerge-binary-format-spec/
 import { createHash } from "node:crypto"
 import { deflateRawSync, inflateRawSync } from "node:zlib"
@@ -209,7 +209,7 @@ class Cursor {
     return Number(this.leb(false))
   }
   sized() {
-    return this.take(this.uleb())
+    return this.take(this.leb(false))
   }
 }
 
@@ -217,14 +217,15 @@ const repeat = (n, value) => {
   if (n > 1e6) throw Error("run is too long")
   return Array(n).fill(value)
 }
-function decodeRle(bytes, report, read) {
+function decodeRle(bytes, report, read, limit = Infinity) {
   const c = new Cursor(bytes, report)
   const out = []
   while (!c.done) {
-    const n = Number(c.leb(true))
-    if (n > 0) out.push(...repeat(n, read(c)))
-    else if (n < 0) for (let i = 0; i < -n; i++) out.push(read(c))
-    else out.push(...repeat(c.uleb(), null))
+    const n = c.leb(true)
+    const count = n === 0n ? c.leb(false) : n < 0n ? -n : n
+    if (count > limit - out.length) throw Error("too many assignments")
+    if (n < 0n) for (let i = 0; i < count; i++) out.push(read(c))
+    else out.push(...repeat(Number(count), n === 0n ? null : read(c)))
   }
   return out
 }
@@ -390,4 +391,82 @@ export function inspectFile(file) {
     broken.error = e.message
   }
   return { broken, chunks }
+}
+
+// A strict witness for one exported fixture write, separate from inspectFile's rule diagnostics.
+// Compare the entire uncompressed body to the canonical encoding, not the compressor's output.
+const witnessBytes = 1024 * 1024
+function reject(rule) {
+  throw Error(`change witness: ${rule}`)
+}
+function witnessBody(input) {
+  if (typeof input === "string") {
+    if (input.length > 2 * witnessBytes || input.length % 2 || /[^0-9a-f]/.test(input)) reject("invalid hex or size")
+    input = Buffer.from(input, "hex")
+  }
+  if (!Buffer.isBuffer(input) || input.length > witnessBytes) reject("expected one small change")
+  const c = new Cursor(input, reject)
+  if (!c.take(4).equals(MAGIC)) reject("chunk-magic")
+  const checksum = c.take(4)
+  const type = c.take(1)[0]
+  let body = c.sized()
+  if (!c.done) reject("expected exactly one chunk")
+  if (type === 2) {
+    const { buffer, engine } = inflateRawSync(body, { info: true, maxOutputLength: witnessBytes })
+    if (engine.bytesWritten !== body.length) reject("trailing compressed data")
+    body = buffer
+  } else if (type !== 1) reject("expected a change chunk")
+  const hash = changeHash(body)
+  if (checksum.toString("hex") !== hash.slice(0, 8)) reject("chunk-checksum")
+  return { body, hash }
+}
+
+export function changeWitness(input) {
+  const { body, hash } = witnessBody(input)
+  const c = new Cursor(body, reject)
+  const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
+  const deps = []
+  for (let n = c.leb(false); n > 0n; n--) {
+    const dep = c.take(32).toString("hex")
+    if (deps.length && dep <= deps.at(-1)) reject("expected sorted unique dependencies")
+    deps.push(dep)
+  }
+  const actor = c.sized().toString("hex")
+  const seq = c.leb(false)
+  const start = c.leb(false)
+  const time = c.leb(true)
+  const message = utf8.decode(c.sized())
+  if (!actor || !seq || !start) reject("expected actor and positive seq/start")
+  if (c.leb(false)) reject("unsupported extra actors")
+
+  // Only key, insert, action, value metadata and predecessor count, in that order.
+  const specs = [21, 52, 66, 86, 112]
+  if (c.leb(false) !== BigInt(specs.length)) reject("unsupported columns")
+  const lengths = specs.map((spec) => {
+    if (c.leb(false) !== BigInt(spec)) reject("unsupported columns")
+    return c.leb(false)
+  })
+  const [keys, insert, action, meta, pred] = lengths.map((n) => c.take(n))
+  const trailing = body.subarray(c.at)
+  const names = decodeRle(keys, reject, (r) => utf8.decode(r.sized()), 4096)
+  if (!names.length || names.some((k) => !k) || new Set(names).size !== names.length) reject("expected distinct root keys")
+  if (start + BigInt(names.length - 1) >= (1n << 64n)) reject("operation ID overflow")
+  const tags = decodeRle(meta, reject, (r) => r.leb(false), names.length)
+  if (tags.length !== names.length || tags.some((t) => ![0n, 1n, 2n].includes(t))) reject("expected null or boolean")
+  const rows = names.map((key, i) => ({ key, meta: Number(tags[i]) }))
+  if (!insert.equals(uleb(rows.length))) reject("expected non-inserting operations")
+  if (!action.equals(rle(rows.map(() => 1), uleb))) reject("expected set operations")
+  if (!pred.equals(rle(rows.map(() => 0), uleb))) reject("expected no predecessors")
+  const canonical = changeBody(rows, { deps, actor, seq, start, time, message, trailing })
+  if (!canonical.equals(body)) reject("noncanonical change")
+  const ops = rows.map(({ key, meta }, i) => ({
+    id: `${start + BigInt(i)}@${actor}`,
+    key,
+    value: meta === 0 ? { null: null } : { bool: meta === 2 },
+    pred: [],
+  }))
+  return {
+    hash, actor, deps, seq: String(seq), start: String(start), time: String(time),
+    message, suffix: trailing.toString("hex"), ops,
+  }
 }
