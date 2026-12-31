@@ -60,22 +60,41 @@ function transaction({ actor, seq, counter, key, value, pred, hash, deps }) {
   return { actor, seq, start: counter, key, ...edit, pred: pred.map(opId), hash, deps }
 }
 
-function vector(id, base, left, right, resolution, { rightStart, actor = "dd", leftActor = "bb00", rightActor = "bb" } = {}) {
+function buildVector(persist, id, base, left, right, resolution, { rightStart, actor = "dd", leftActor = "bb00", rightActor = "bb" } = {}) {
   const b = change([], "aa", base)
   const l = change([b], leftActor, left)
   const r = change([b], rightActor, right, rightStart)
   const joined = [b, l, r]
   const final = change(joined, actor, resolution)
   const { key, value } = final
-  return {
-    id, transactions: [...joined, final].map(transaction),
+  const history = [...joined, final]
+  const result = {
+    id, transactions: history.map(transaction),
     base: project([b]), left: project([b, l]), right: project([b, r]),
-    joined: project(joined), resolved: project([...joined, final]),
+    joined: project(joined), resolved: project(history),
     resolve: [value === del ? ["del", [key]] : ["put", [key], tagged(value)]], actor,
   }
+  if (!persist) return result
+
+  // A delete remains a dependency, but it is not a visible predecessor.
+  const next = change(history, "ee", [key, value !== true])
+  result.transactions.push(transaction(next))
+  result.continued = project([...history, next])
+  result.continueEdit = [["put", [key], tagged(next.value)]]
+  result.continueActor = next.actor
+  return result
 }
 
 export function registerVectors(seed) {
+  return vectors(seed, false)
+}
+
+export function persistenceVectors(seed) {
+  return vectors(seed, true)
+}
+
+function vectors(seed, persist) {
+  const vector = (...args) => buildVector(persist, ...args)
   if (!Number.isInteger(seed) || seed < 0 || seed > 0x7fffffff) throw RangeError("expected a 31-bit nonnegative integer seed")
   const labels = createHash("sha256").update(`register-v1:${seed}`).digest("hex")
   const key = "k" + labels.slice(0, 8)
