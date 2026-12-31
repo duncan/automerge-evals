@@ -6,6 +6,11 @@ import { validateReadExchange } from "../runner/read-wire.js"
 
 // Check the intended fault, not just a coincidental refusal of malformed bytes.
 const causes = {
+  "overlong-count": /leb-shortest/,
+  "overlong-seq": /leb-shortest/,
+  "overlong-time": /leb-shortest/,
+  "actor-order": /actor-order/,
+  "wrong-head-index": /head index does not match hash/,
   "wrong-start": /start 3 must exceed ancestor maximum 3/,
   "missing-dependency": /missing or out-of-order dependency/,
   disconnected: /previous change of actor bb is not an ancestor/,
