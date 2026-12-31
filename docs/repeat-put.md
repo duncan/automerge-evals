@@ -1,11 +1,13 @@
 # Repeating a put: intent versus stored operations
 
-A put can leave the visible value unchanged but affect the next merge. This optional checkpoint asks **which operation ID survives**, not just what the key reads. It uses [the register document capabilities](register-documents.md) and the same v2 operations, transport, manifest, seed and exit conventions. It adds no general conformance claim.
+A put can leave the visible value unchanged but affect the next merge. This optional checkpoint asks **which operation ID survives**, not just what the key reads. It uses the [register document](register-documents.md) v2 operations, transport, manifest, seed and exit conventions. It adds no general conformance claim.
 
 ```sh
 ./automerge-eval repeat-put --adapter rust --seed 42
 ./automerge-eval repeat-put --adapter NAME --manifest adapters.local.json --seed 42 --json
 ```
+
+Require all three of `register-root-bool@1`, `register-document-root-bool@1`, `register-repeat-put@1`, or all of `core@1`, `binary@1`, `changes@1`, `conflicts@1`. The new narrow capability covers just this schedule: ordered batches of up to four changes, up to three concurrent siblings before selection, one or two distinct top-level puts in one edit, and zero or one resulting change. A single edit can produce a delete of only the losers. Neither earlier register capability promised this behavior.
 
 ## Expected edit behavior
 
@@ -17,7 +19,7 @@ The following are **pinned observations**, not universal requirements of the fil
 | Same as the winner in a conflict | One delete naming every other visible ID. Keep the winner's original ID, even if all values agree. |
 | Different from the winner, including a losing value | One new put replacing all visible assignments. |
 
-In the second row the delete depends on **all** current tips, even though its predecessor list excludes the winner. A subsequent overwrite must name the surviving assignment, not that delete. A concurrent sibling outside the author's dependency closure is never a target. A valid explicitly encoded put is not a redundant request to discard on import.
+In the second row the delete depends on **all** current tips, even though its predecessor list excludes the winner. A subsequent overwrite must name the surviving assignment, not that delete. A concurrent sibling outside the author's dependency closure is never a target. The schedules do not test importing an explicitly recorded assignment equal to its sole predecessor.
 
 See `resolve_action` at [Rust 0.13.0](https://github.com/automerge/automerge/blob/5d528e77734afda035495be74805fbf32004ee8f/rust/automerge/src/op_set2/op_set.rs#L1613-L1639) and [Rust 0.12.0](https://github.com/automerge/automerge/blob/1755d0dbd9a467cb849cf08a5c86e207835f5533/rust/automerge/src/op_set2/op_set.rs#L1467-L1493). The schedules are synthetic. Reference agreement alone is not the oracle: the runner derives expected causal cuts and canonical changes from the requested edits.
 

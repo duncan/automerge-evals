@@ -160,6 +160,8 @@ test("repeat-put checks both carriers, empty and selective deltas and the delaye
   const r = puts()
   check(r, 0)
   r.capabilities = ["register-root-bool@1", "register-document-root-bool@1"]
+  assert.throws(() => check(r, 0), /ineligible/)
+  r.capabilities.push("register-repeat-put@1")
   check(r, 0)
   const winner = r.evidence.vectors[2]
   tamper(r, 0, [x => x.results.splice(8, 8), x => x.results[0].carrier = "document", x => x.results[1].reader = "rust",

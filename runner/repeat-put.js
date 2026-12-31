@@ -5,6 +5,12 @@ import { documentProfile } from "./register-documents.js"
 import { verifyRegisterDocument } from "./register-document-witness.js"
 import { putVectors } from "./put-vectors.js"
 
+function putProfile(caps) {
+  const profile = documentProfile(caps)
+  if (profile === "core") return profile
+  if (profile === "register-documents" && caps.includes("register-repeat-put@1")) return "repeat-put"
+}
+
 // Permit any topological order, but require the exact original bytes once
 // each. In particular the delayed sibling can precede the resolution.
 export function checkPutBatch(cut, batch) {
@@ -28,7 +34,7 @@ export async function putRoute(peers, v, carrier, writer, reader, session = with
     const at = step => { stage = `${role}:${label}:${step}` }
     at("hello")
     return session(peers[role], async ({ capabilities, call }) => {
-      compare(role === "candidate" ? peers.profile : "core", documentProfile(capabilities), "$/profile")
+      compare(role === "candidate" ? peers.profile : "core", putProfile(capabilities), "$/profile")
       const send = (op, fields) => call({ op, doc: "a", ...fields })
       async function mutate(op, fields) {
         at(op)
@@ -111,6 +117,6 @@ export async function putRoute(peers, v, carrier, writer, reader, session = with
 }
 
 export function repeatPut(name, adapter, seed) {
-  return registerSuite({ suite: "repeat-put", vectors: putVectors, route: putRoute, profile: documentProfile,
+  return registerSuite({ suite: "repeat-put", vectors: putVectors, route: putRoute, profile: putProfile,
     variants: ["changes", "document"] }, name, adapter, seed)
 }

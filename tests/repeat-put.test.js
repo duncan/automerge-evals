@@ -2,13 +2,13 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { document } from "./put-document.js"
 import { putVectors } from "../runner/put-vectors.js"
-import { checkPutBatch, putRoute } from "../runner/repeat-put.js"
+import { checkPutBatch, putRoute, repeatPut } from "../runner/repeat-put.js"
 
 const vectors = putVectors(42)
 const v = vectors.find(v => v.id === "equal-winner")
-const narrow = ["register-root-bool@1", "register-document-root-bool@1"]
+const narrow = ["register-root-bool@1", "register-document-root-bool@1", "register-repeat-put@1"]
 const core = ["core@1", "binary@1", "changes@1", "conflicts@1"]
-const peers = { candidate: "candidate", rust: "rust", profile: "register-documents" }
+const peers = { candidate: "candidate", rust: "rust", profile: "repeat-put" }
 
 test("exact batch allows the delayed sibling anywhere after its parent and before its consumer", () => {
   const [base, left, right, resolution, late, next] = v.continued.batch
@@ -87,4 +87,14 @@ for (const [name, fault, step] of [
   const result = await putRoute(peers, v, "document", "candidate", "rust", simulate(v, fault).session)
   assert.equal(result.status, "failed")
   assert.ok(result.stage.endsWith(step), result.stage)
+})
+
+test("document-only register adapters never promised the repeat-put schedule", async () => {
+  for (const capabilities of [narrow.slice(0, 2), narrow.slice(1), [narrow[0], narrow[2]], core.slice(0, 3)]) {
+    const hello = JSON.stringify({ ok: { protocol: 2, version: "1", capabilities } })
+    const command = [process.execPath, "-e", `process.stdin.once('data',()=>console.log(${JSON.stringify(hello)}));process.stdin.resume()`]
+    const report = await repeatPut("control", { version: "1", command }, 42)
+    assert.equal(report.status, "unsupported")
+    assert.deepEqual(report.results, [])
+  }
 })

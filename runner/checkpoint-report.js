@@ -16,7 +16,7 @@ const suites = {
   exchange: [exchangeVectors, ["exchange-root-bool@1"], ["core@1", "binary@1", "changes@1"]],
   registers: [registerVectors, ["register-root-bool@1"], ["core@1", "changes@1", "conflicts@1"]],
   "register-documents": [persistenceVectors, ...documentCaps],
-  "repeat-put": [putVectors, ...documentCaps],
+  "repeat-put": [putVectors, [...documentCaps[0], "register-repeat-put@1"], documentCaps[1]],
 }
 const digest = value => createHash("sha256").update(JSON.stringify(value)).digest("hex")
 const nonempty = value => typeof value === "string" && value.trim().length > 0
