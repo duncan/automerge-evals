@@ -222,6 +222,8 @@ All participants must declare all requirements of a case. The runner derives the
 
 The separate [bounded exchange](exchange.md) can opt into a subset of these same requests with `exchange-root-bool@1` instead of the full core, binary and change capabilities. It does not authorize regular scenarios or imply the stateless reader capabilities.
 
+[Concurrent registers](registers.md) uses `register-root-bool@1` for a separate scheduled subset of `create`, `apply`, `edit`, `inspect` and `changes` with exact conflict IDs. This does not imply core, general conflict support or document exchange.
+
 ## Scenario-only notation
 
 `format: 1` plus id, category, description, source, basis and steps are mandatory. Optional requires, issue, seed, skip, xfail and fixture are described in [writing evaluations](writing-evals.md). Named documents persist across steps. Fork inherits the source role. Create and load default to the writer, with optional `"side":"reader"` in interop scenarios. Local merge cannot cross roles.
