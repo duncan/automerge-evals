@@ -20,6 +20,8 @@ adapters/swift/.build/debug/automerge-eval-swift --probe
 
 With the [Rust and JS adapters built](../../docs/running.md#all-implementations), run `npm run --silent report:swift` to print the coverage report. This reruns all three adapters with 100 seeds each for shared keys with operation IDs (`rich`), shared keys with distinct candidates (`values`), historical reads of those candidates (`pastvalues`) and disjoint keys (`rich --disjoint`). The `values` and `pastvalues` rows each count five ordered pairs per seed: Swift with itself and both directions with Rust and JavaScript. Neither replaces the unsupported operation-ID checks. To render an existing macOS CI artifact instead, run `node adapters/swift/report.js PATH_TO_EXTRACTED_ARTIFACT` at the matching project revision. The Evaluate workflow uses 100 seeds each for `values` and `pastvalues` and ten each for shared and disjoint `rich`.
 
+With the pinned Rust adapter built, `node adapters/swift/request-test.mjs` checks exact U+FEFF writes via a second reader. See [checkpoint results and the independent read limitation](../../docs/swift-checkpoints.md).
+
 ## What the public API permits
 
 * The adapter uses Swift Document for creation, editing, explicit commits, merging, full serialization and applying changes. It requests scalar indexing on creation. This release's loader takes no text encoding argument. A direct probe observed Unicode scalar indexing after reload.

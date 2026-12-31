@@ -18,7 +18,7 @@ run() {
 run upgrade node runner/evidence.js capture "$parent"
 # A blocked or infrastructure-error upgrade can still be a valid parent.
 if node runner/evidence.js verify "$parent" --evals-revision "$GITHUB_SHA"; then
-  for part in migration native attribution coverage; do
+  for part in migration native attribution coverage checkpoints; do
     run "$part" node "runner/swift-$part.js" capture "$parent" "$review/$part"
   done
   # Migration capture verifies integrity, not the original migration exit.

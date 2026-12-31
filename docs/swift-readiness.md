@@ -17,12 +17,13 @@ The command writes Markdown to stdout. Keep the report beside these **directorie
 | `upgrade/` (required) | [Strict Swift upgrade](swift-evidence.md), selected catalog, versions, manifest, locks, commands and digests |
 | `attribution/` | [Pinned Rust and JavaScript upgrades](swift-attribution.md) with the same selection and fixed peers |
 | `coverage/` | [Full catalog and bounded generated sample](swift-coverage.md), even for a filtered upgrade |
+| `checkpoints/` | [Swift and Rust checkpoint gate](swift-checkpoints.md), fixed seed, independent of catalog selection |
 | `migration/` | [Offline ballot](swift-migration.md) through Rust 0.12.0, including the return journey |
 | `native/` | [Direct public API evidence](swift-native.md), independent of adapter behavior |
 
 Use `--evals-revision SHA` to require an exact capture commit. Missing companions are labeled, not counted as passes. Each supplied companion must verify against this exact upgrade index. Invalid companions are excluded with a diagnostic in the report and exit **2**. An invalid upgrade, wrong requested revision or invalid policy stops rendering with exit **2**. Exit **0** means the supplied evidence verified and rendered, **even when the strict upgrade is blocked, nothing ran or a probe failed**. Read the separate verdicts. Treat displayed commands as archived data, not trusted shell input.
 
-For an optional policy comparison, append `--accepted-regressions FILE` using the [existing format](running.md#check-an-upgrade). This evaluates the explicit external file against the verified strict rows, not a second run. Keep that file for reproduction. Its digest, scope and accepted, resolved and stale entries are separate from the strict verdict. A case stops at its first failing assertion. No policy covers migration or native checks.
+For an optional policy comparison, append `--accepted-regressions FILE` using the [existing format](running.md#check-an-upgrade). This evaluates the explicit external file against the verified strict rows, not a second run. Keep that file for reproduction. Its digest, scope and accepted, resolved and stale entries are separate from the strict verdict. A case stops at its first failing assertion. No policy covers checkpoints, migration or native checks.
 
 ## Capture a new review on macOS
 
@@ -33,7 +34,7 @@ set -e
 review=generated/review
 mkdir "$review"
 node runner/evidence.js capture "$review/upgrade" || node runner/evidence.js verify "$review/upgrade"
-for section in attribution coverage migration native; do
+for section in attribution coverage migration native checkpoints; do
   node "runner/swift-$section.js" capture "$review/upgrade" "$review/$section" ||
     node "runner/swift-$section.js" verify "$review/upgrade" "$review/$section"
 done
@@ -85,6 +86,6 @@ node runner/swift-readiness.js generated/download --evals-revision "$(git rev-pa
 cmp generated/download/README.md generated/review.md
 ```
 
-A failed job can still have useful evidence. The job preserves a nonzero strict upgrade exit, attempts all companions when the parent verifies, and uploads partial output even on failure. `exits.txt` records command exits, not assertion counts. A capture or render error fails the step. The ballot must still pass independently of migration capture. Reference upgrade exits, coverage rows and native assertions are evidence, not additional release gates. Read the report even on a green run.
+A failed job can still have useful evidence. The job preserves a nonzero strict upgrade exit, attempts all companions when the parent verifies, and uploads partial output even on failure. `exits.txt` records command exits, not assertion counts. A capture or render error fails the step. The ballot and [checkpoint regression gate](swift-checkpoints.md) must both hold, independently of the strict verdict. Reference upgrade exits, coverage rows and native assertions are evidence, not additional release gates. Read the report even on a green run.
 
 The original **swift-fork** artifact retains the comparison, ballot JSON and rotating random schedules. If the companion cannot be produced, the standalone ballot runs separately; it does not fill a gap in the verified report. The **head** artifact covers upstream Rust and JavaScript, including the direct PatchLog test, not the Swift fork.

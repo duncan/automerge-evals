@@ -6,17 +6,19 @@ import { join } from "node:path"
 import { parseArgs } from "node:util"
 import { evidenceContext } from "./evidence.js"
 import { isMain } from "./is-main.js"
+import { checkpointMatrix, checkpointSection, checkpointSummary } from "./readiness-checkpoints.js"
 import { coverageSection, coverageSummary } from "./readiness-coverage.js"
 import { findingsSection } from "./readiness-findings.js"
 import { code, details } from "./readiness-markdown.js"
 import { verify as attribution } from "./swift-attribution.js"
+import { verify as checkpoints } from "./swift-checkpoints.js"
 import { verify as coverage } from "./swift-coverage.js"
 import { verify as migration } from "./swift-migration.js"
 import { verify as native } from "./swift-native.js"
 import { releasePolicy } from "./upgrade.js"
 
 const digest = bytes => createHash("sha256").update(bytes).digest("hex")
-const companions = { attribution, coverage, migration, native }
+const companions = { attribution, coverage, checkpoints, migration, native }
 
 function load(dir, revision) {
   const bundle = join(dir, "upgrade")
@@ -54,7 +56,7 @@ function policySection(file, report) {
   const bytes = readFileSync(file)
   const policy = releasePolicy(JSON.parse(bytes))(report)
   const lines = [`## Release policy: ${policy.verdict} (exit ${policy.exitCode})`,
-    `\nRecomputed separately from the supplied policy (SHA-256 ${code(digest(bytes))}). The strict verdict does not change. Only the first failing assertion is observed; policy does not cover migration or native checks.`,
+    `\nRecomputed separately from the supplied policy (SHA-256 ${code(digest(bytes))}). The strict verdict does not change. Only the first failing assertion is observed; policy does not cover checkpoints, migration or native checks.`,
     `Policy scope: ${code(policy.baseline)} → ${code(policy.candidate)}.\n`]
   for (const state of ["accepted", "resolved", "stale"]) {
     lines.push(`- ${state}: ${policy[state].length}`)
@@ -108,9 +110,10 @@ function provenance({ index, indexSha256, data }) {
   for (const b of Object.values(index.builds)) {
     lines.push(`| ${code(b.name)} | ${code(b.version)} | ${code(b.revision)} | ${code(b.adapterRevision)} | ${code(b.core.version)} ${code(b.core.source)} |`)
   }
-  if (data.migration) {
-    const r = data.migration.index.relay
-    lines.push(`| ${code(r.name)} | ${code(r.version)} | ${code(r.revision)} | ${code(r.adapterRevision)} | [Relay lock](migration/rust-0.12.0.Cargo.lock) |`)
+  const historical = data.migration ? "migration" : data.checkpoints ? "checkpoints" : null
+  if (historical) {
+    const r = data[historical].index.relay
+    lines.push(`| ${code(r.name)} | ${code(r.version)} | ${code(r.revision)} | ${code(r.adapterRevision)} | [Relay lock](${historical}/rust-0.12.0.Cargo.lock) |`)
   }
   lines.push("", "Pins and recorded fingerprints describe the capture; offline checks do not prove which code was linked. JavaScript’s core is a declaration.", "",
     "Commands and digests: " + ["upgrade", ...Object.keys(data)].map(name =>
@@ -119,6 +122,7 @@ function provenance({ index, indexSha256, data }) {
       ...Object.entries(index.environment).map(([k, v]) => `- ${code(k)}: ${code(v)}`),
       ...Object.entries(index.binaryDigests).map(([k, v]) => `- ${code(k)} SHA-256: ${code(v)}`),
       ...(data.migration ? [`- Relay SHA-256: ${code(data.migration.index.relay.binarySha256)}`] : []),
+      ...(data.checkpoints ? [`- Checkpoint Rust 0.12.0 SHA-256: ${code(data.checkpoints.index.relay.binarySha256)}`] : []),
     ].join("\n")))
   return lines.join("\n")
 }
@@ -149,14 +153,17 @@ export function readiness(dir, { revision, policy } = {}) {
     `| Release policy | ${policy ? "Evaluated separately below" : "Not supplied"} |`,
     `| Attribution | ${unavailable.attribution ?? findings} |`,
     `| Coverage (all builds and pairs) | ${unavailable.coverage ?? coverageSummary(data.coverage)} |`,
+    `| Checkpoints (separate gate) | ${unavailable.checkpoints ?? checkpointSummary(data.checkpoints)} |`,
     `| Offline ballot | ${unavailable.migration ?? data.migration.report.results[0].status} |`,
     `| Native Swift | ${unavailable.native ?? nativeSummary(data.native)} |`, "",
+    ...(data.checkpoints ? [checkpointMatrix(data.checkpoints), ""] : []),
     `Transitions: ${transitionCounts}.`, "",
     `Candidate outcomes: ${candidateOutcomes}.`, "",
     ...(summary["coverage-gained"] ? [`Newly exercised comparisons: ${gained} passed out of ${summary["coverage-gained"]}.`, ""] : []),
     `Replay from the recorded checkout: ${code(index.upgrade.command.join(" "))}`)
   const sections = [lines.join("\n"), policySection(policy, report), findingsSection(report, data.attribution ?? null),
-    data.coverage && coverageSection(data.coverage), data.migration && migrationSection(data.migration),
+    data.coverage && coverageSection(data.coverage), data.checkpoints && checkpointSection(data.checkpoints),
+    data.migration && migrationSection(data.migration),
     data.native && nativeSection(data.native), provenance(evidence)]
   return { markdown: sections.filter(Boolean).join("\n\n") + "\n", exitCode: errors.length ? 2 : 0 }
 }

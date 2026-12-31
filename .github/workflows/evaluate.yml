@@ -36,9 +36,17 @@ jobs:
       - run: ./automerge-eval exchange --adapter rust --seed 42
       - run: ./automerge-eval registers --adapter rust --seed 42
       - run: ./automerge-eval register-documents --adapter rust --seed 42
+      - name: Guard historical Rust checkpoint coverage
+        if: runner.os == 'Linux'
+        run: |
+          ./automerge-eval exchange --adapter rust-0.12.0 --seed 42
+          ./automerge-eval registers --adapter rust-0.12.0 --seed 42
+          ./automerge-eval register-documents --adapter rust-0.12.0 --seed 42
       - name: Build Swift adapter with SwiftPM
         if: runner.os == 'macOS'
         run: npm run build:swift
+      - run: node adapters/swift/request-test.mjs
+        if: runner.os == 'macOS'
       - run: npm run migration
       - run: npm run migration -- swift rust-0.12.0 rust
         if: runner.os == 'macOS'

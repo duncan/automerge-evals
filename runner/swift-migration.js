@@ -1,50 +1,24 @@
 // A single three-build journey. Neither upgrade nor pair results can replace it.
 import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
-import { createHash } from "node:crypto"
-import { lstatSync, readFileSync, writeFileSync } from "node:fs"
+import { writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { checkHistory, compare, compareObservations, Difference } from "./evaluate.js"
-import { buildRustAdapter, createCompanionDirectory, evidenceContext, rustBuildCommand } from "./evidence.js"
+import { buildRustAdapter, createCompanionDirectory } from "./evidence.js"
 import { isMain } from "./is-main.js"
 import { checkBallotHistory } from "./migration.js"
 import { root, validate, validateScenario } from "./schema.js"
+import { buildCommand, checkLock, context, executable, parse, read, relay, relayBuild, rust, sha256 } from "./readiness-relay.js"
 
-const relay = "rust-0.12.0", adapters = ["swift", relay, "swift-fork"]
-const revision = "1755d0dbd9a467cb849cf08a5c86e207835f5533"
-const rust = "adapters/rust/versions/0.12.0"
-const executable = rust + "/target/debug/automerge-eval-rust"
-const buildCommand = rustBuildCommand(rust)
+const adapters = ["swift", relay, "swift-fork"]
 const manifest = "generated/head/automerge-swift/Evals/.build/versions.json"
 const command = ["node", "runner/migration.js", "--manifest", manifest, ...adapters]
 const scenarioPath = "migrations/offline-votes.json"
-const sha256 = bytes => createHash("sha256").update(bytes).digest("hex")
-const parse = bytes => JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes))
-
 // Freeze the exact scenario and complete dependency lock for offline v1 readers.
 function inputs(lock, ballot) {
-  assert.equal(sha256(lock), "4b1183485da9ec023378ded7ea6ca33efdd8c665763153b7b1db68c8705af785", "wrong relay lock")
+  checkLock(lock)
   assert.equal(sha256(ballot), "ede45baf1fc829e9544f2502374973bce5cce785dd322898614d890b83a61fbb", "wrong ballot")
   return validateScenario(parse(ballot), { migration: true })
-}
-
-function read(dir, name) {
-  const path = join(dir, name)
-  assert(lstatSync(path).isFile(), `not a regular file: ${name}`)
-  return readFileSync(path)
-}
-
-function context(bundle, live = false) {
-  const parent = evidenceContext(bundle, { live })
-  for (const file of ["versions.json", "fork-manifest.json"]) {
-    const bytes = read(bundle, file)
-    assert.equal(sha256(bytes), parent.index.sha256[file])
-    assert.deepEqual(parse(bytes).builds[relay], {
-      family: "rust", command: [executable], package: "automerge", version: "0.12.0", tag: "rust/automerge-0.12.0",
-      revision, source: "https://crates.io/crates/automerge/0.12.0",
-    }, `wrong relay in ${file}`)
-  }
-  return parent
 }
 
 // Replay the checks for which the report carries observations, up to and
@@ -103,7 +77,6 @@ function outcome(s, row) {
 
 function derive({ index: parent, indexSha256 }, lock, ballot, raw, binarySha256) {
   const s = inputs(lock, ballot)
-  assert.match(binarySha256, /^[a-f0-9]{64}$/, "invalid relay executable digest")
   const report = parse(raw), [row] = report.results
   const versions = [parent.builds.swift.version, "0.12.0", parent.builds["swift-fork"].version]
   const reproduce = ["npm", "run", "migration", "--", ...command.slice(2)].join(" ")
@@ -111,8 +84,7 @@ function derive({ index: parent, indexSha256 }, lock, ballot, raw, binarySha256)
   assert.deepEqual(report, { format: 1, summary: { [result.status]: 1 }, results: [result] }, "inconsistent migration report")
   const index = { format: "swift-migration/v1", indexSha256, evalsRevision: parent.evalsRevision,
     scenario: { path: scenarioPath, source: s.source, sha256: sha256(ballot) },
-    relay: { name: relay, version: "0.12.0", revision, adapterRevision: parent.evalsRevision,
-      buildCommand, executable, binarySha256, lockSha256: sha256(lock) },
+    relay: relayBuild(parent.evalsRevision, lock, binarySha256),
     command, exitCode: result.status === "passed" ? 0 : 1, sha256: sha256(raw) }
   return { index, report }
 }
