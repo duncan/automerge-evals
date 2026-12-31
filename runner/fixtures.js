@@ -192,7 +192,7 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
       )
       compareObservations(edited, oracleFromChanges, "oracle/" + doc + "/post-edit/changes")
     }
-    // All imported changes precede this single new tip in a dependencies-first export.
+    // The protocol places the single new tip last. Only the oracle checks every prefix.
     result.operation = { op: "post-import-witness", doc }
     checkPostImport(doc, actor, key, start, observation, edited, exportedChanges.at(-1))
   }
