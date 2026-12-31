@@ -5,7 +5,7 @@ When building an independent Automerge binary encoder and decoder in any languag
 Each `fixtures run` check verifies:
 1. Decoding `payload.document` (`load`) produces exact state, object IDs, heads, change graph and, for the last two rungs, marks or spans.
 2. Decoding `payload.changes` (`apply`) produces the exact same observation.
-3. Authoring a post-import boolean write (`__post_import: true`), saving (`save`), exporting changes (`changes`), and reloading both preserves all imported change hashes and dependencies.
+3. Authoring a post-import boolean write (`__post_import: true`), saving (`save`), exporting changes (`changes`), and reloading both preserves all imported change hashes and dependencies. The runner also [decodes the last exported change](change-witness.md) and checks its identity, actor, counters, metadata and assignment against the requested edit.
 4. When run with `--oracle rust`, **Rust independently decodes** both the candidate's post-import `save` and `changes` outputs AND a from-scratch candidate encoding of the rung's scenario (both `save` and `changes`), preventing a mutually-consistent encode/decode bug from passing.
 
 > **Prerequisite for rung 1:** Because `fixtures run` always runs the post-import write check, even `atomic-01-empty` requires supporting a root boolean `put`, `save`, `changes`, `load`, and `apply`.
