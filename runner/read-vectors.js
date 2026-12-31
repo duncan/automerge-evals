@@ -6,7 +6,7 @@ const hex = (bytes) => bytes.toString("hex")
 const assignment = ([key, value]) => ({ key, meta: value === null ? 0 : value ? 2 : 1 })
 
 // Parents are indices in the input schedule. Within each change, sets stay in op order.
-function history(transactions) {
+export function history(transactions) {
   const hashes = [], batch = [], changes = [], rows = []
   const table = [...new Set(transactions.map((t) => t.actor))].sort()
   const actors = {}, graph = {}, trace = {}, tips = new Set(), entries = []
