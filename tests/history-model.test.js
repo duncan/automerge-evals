@@ -98,3 +98,16 @@ test("resuming an actor depends on the frontier, not a redundant direct edge to 
   assert.deepEqual(resumed.deps, [b.hash])
   assert.equal(resumed.hash, "97425426198593682e6b4cabcfa7fb74938fc2bf1bb7e7f998f7a4a38ef77df3")
 })
+
+test("targeted seeds exercise three-way selection, replacement and persistence", async () => {
+  const { historySchedule } = await import("../runner/history-schedule.js")
+  for (const [seed, action, count] of [[5796, "del", 2], [16587, "put", 3]]) {
+    const { before, after } = modelHistory(historySchedule(seed)).steps[23]
+    const tx = after.transactions.at(-1)
+    const pointer = "/" + tx.key.replaceAll("~", "~0").replaceAll("/", "~1")
+    assert.equal(Object.keys(before.observation.conflicts[pointer]).length, 3)
+    assert.equal(tx.action, action)
+    assert.equal(tx.pred.length, count)
+  }
+  assert.equal(Object.keys(modelHistory(historySchedule(142)).final.observation.conflicts["/flag"]).length, 3)
+})

@@ -24,9 +24,9 @@ test("generated histories exercise selection, resumption and productive joins", 
   for (const seed of [...Array(64).keys(), 0x7fffffff]) {
     const { actors, steps } = historySchedule(seed)
     assert.deepEqual(actors, ["bb", "bb00", "bc"])
-    assert.ok(steps.length <= 32)
+    assert.ok(steps.length <= 29)
     const edits = steps.filter(step => step.edit)
-    assert.ok(edits.length >= 12 && edits.length <= 18)
+    assert.ok(edits.length >= 14 && edits.length <= 18)
     actions.add(edits.map(step => step.edit[0]).join())
     routes.add(steps.filter(step => !step.edit).map(({ at, from }) => `${from}>${at}`).join())
     keys.add(edits[0].edit[1][0])
