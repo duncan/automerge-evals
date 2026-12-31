@@ -50,7 +50,7 @@ function modes(hello) {
 }
 
 export async function readCheckpoint(name, adapter, seed = randomInt(2 ** 31)) {
-  const report = { format: 1, suite: "read-checkpoint", adapter: name, version: adapter.version, seed, levels: {}, results: [] }
+  const report = { format: 1, suite: "read-checkpoint", scope: "scheduled-inputs-only", adapter: name, version: adapter.version, seed, levels: {}, results: [] }
   try {
     const { hello } = await readProcess(adapter)
     const capabilities = report.capabilities = modes(hello)

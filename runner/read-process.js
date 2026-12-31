@@ -15,6 +15,32 @@ function boundFields(value, depth = 0) {
   }
 }
 
+// JSON.parse validates syntax but silently keeps the last duplicate member. Walk
+// only the object boundaries and quoted tokens of that same, already valid JSON.
+// Decode names before comparing, without Unicode normalization.
+function parseReply(line) {
+  const reply = JSON.parse(line)
+  const scopes = []
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === "{") {
+      if (scopes.length >= 32) throw Error("excessive wire nesting")
+      scopes.push(new Set())
+    } else if (line[i] === "}") scopes.pop()
+    else if (line[i] === '"') {
+      const start = i
+      while (line[++i] !== '"') if (line[i] === "\\") i++
+      let next = i + 1
+      while (next < line.length && " \t\r\n".includes(line[next])) next++
+      if (line[next] !== ":") continue
+      const name = JSON.parse(line.slice(start, i + 1))
+      const keys = scopes.at(-1)
+      if (keys.has(name)) throw Error("duplicate JSON member")
+      keys.add(name)
+    }
+  }
+  return reply
+}
+
 // One isolated probe or scheduled read. Don't commit even a well-formed
 // rejection until stdout reaches EOF and the process exits successfully.
 export async function readProcess(adapter, request = null, { timeout = 15 } = {}) {
@@ -74,6 +100,13 @@ export async function readProcess(adapter, request = null, { timeout = 15 } = {}
           if (!hello.capabilities.includes(capability)) throw Error("missing capability " + capability)
         return send({ op: "reset" })
       }
+      // Bound uniqueness checks before schema validation. No legal reply in
+      // this profile has more heads or direct parents than changes.
+      if (reply?.ok?.observation?.heads?.length > 64) throw Error("too many heads")
+      for (const deps of Object.values(reply?.ok?.observation?.graph ?? {}))
+        if (deps?.length > 64) throw Error("too many dependencies")
+      for (const change of Object.values(reply?.ok?.trace ?? {}))
+        if (change?.deps?.length > 64) throw Error("too many trace dependencies")
       validateReadExchange(request, reply)
       result.reply = reply
       send(null)
@@ -97,7 +130,7 @@ export async function readProcess(adapter, request = null, { timeout = 15 } = {}
         const bytes = Buffer.concat(chunks, size)
         chunks.length = size = 0
         const line = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes)
-        receive(JSON.parse(line))
+        receive(parseReply(line))
       } catch (error) {
         fail(error)
       }

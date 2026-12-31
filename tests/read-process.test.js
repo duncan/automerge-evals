@@ -116,3 +116,15 @@ test("bound both stalled replies and shutdown", async () => {
   for (const adapter of [stub(batch, hang), stub(batch, answer(traced), { end: hang })])
     await assert.rejects(readProcess(adapter, batch, { timeout: 0.4 }), { ...failed, message: /timed out/ })
 })
+
+test("duplicate member names cannot hide conflicting success fields or refusals", async () => {
+  const raw = line => `out(${JSON.stringify(line + "\n")})`
+  for (const line of [
+    JSON.stringify(plain).replace('"state":', '"state":{"wrong":{"bool":true}},"st\\u0061te" :'),
+    '{"error":"bad", "kind":"unsupported", "kind":"invalid"}',
+    '{"error":"bad", "kind":"unsupported", "k\\u0069nd" : "invalid"}',
+  ]) await assert.rejects(readProcess(stub(document, raw(line)), document), { ...failed, message: /duplicate JSON member/ })
+  const state = { '"}:"{': { bool: false }, "é": { bool: true }, "e\u0301": { null: null } }
+  const reply = { ok: { observation: { ...observation, state } } }
+  assert.deepEqual((await readProcess(stub(document, answer(reply)), document)).reply, reply)
+})
