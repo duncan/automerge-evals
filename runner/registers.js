@@ -10,7 +10,7 @@ function profile(caps) {
   if (["core@1", "changes@1", "conflicts@1"].every(c => caps.includes(c))) return "core"
 }
 
-function checkObservation(prefix, actual) {
+export function checkObservation(prefix, actual) {
   // Optional value-only evidence cannot stand in for either equal-valued ID.
   if (Object.hasOwn(actual, "conflictValues")) {
     compare(extractConflictValues(prefix.observation), actual.conflictValues, "$/conflictValues")
@@ -89,12 +89,16 @@ export async function registerRoute(peers, vector, first, writer, reader, sessio
   }
 }
 
-export async function registers(name, adapter, seed = randomInt(2 ** 31)) {
-  const report = { format: 1, suite: "registers", scope: "scheduled-inputs-only", adapter: name,
+export function registers(name, adapter, seed) {
+  return registerSuite({ suite: "registers", vectors: registerVectors, route: registerRoute, profile }, name, adapter, seed)
+}
+
+export async function registerSuite({ suite, vectors, route, profile }, name, adapter, seed = randomInt(2 ** 31)) {
+  const report = { format: 1, suite, scope: "scheduled-inputs-only", adapter: name,
     version: adapter.version, seed, results: [] }
   try {
     const { rust, javascript } = readManifest().refs
-    const evidence = report.evidence = { rust: rust.revision, javascript: javascript.revision, vectors: registerVectors(seed) }
+    const evidence = report.evidence = { rust: rust.revision, javascript: javascript.revision, vectors: vectors(seed) }
     report.evidenceSha256 = createHash("sha256").update(JSON.stringify(evidence)).digest("hex")
     report.capabilities = await withExchangePeer(adapter, peer => peer.capabilities)
     const peers = { rust, javascript, candidate: adapter, profile: profile(report.capabilities) }
@@ -103,7 +107,7 @@ export async function registers(name, adapter, seed = randomInt(2 ** 31)) {
     for (const role of references) {
       try {
         const caps = await withExchangePeer(peers[role], peer => peer.capabilities)
-        if (profile(caps) !== "core") throw Error("expected core, changes and conflicts")
+        if (profile(caps) !== "core") throw Error("reference lacks required capabilities for " + suite)
       } catch (e) {
         return { ...report, status: "infrastructure-error", error: role + " reference unavailable: " + e.message }
       }
@@ -111,7 +115,7 @@ export async function registers(name, adapter, seed = randomInt(2 ** 31)) {
     report.scheduled = evidence.vectors.length * 8
     for (const vector of evidence.vectors) for (const first of ["left", "right"]) {
       for (const role of references) for (const [writer, reader] of [["candidate", role], [role, "candidate"]]) {
-        const result = await registerRoute(peers, vector, first, writer, reader)
+        const result = await route(peers, vector, first, writer, reader)
         report.results.push(result)
         if (result.status === "infrastructure-error") return { ...report, status: result.status }
       }

@@ -224,6 +224,8 @@ The separate [bounded exchange](exchange.md) can opt into a subset of these same
 
 [Concurrent registers](registers.md) uses `register-root-bool@1` for a separate scheduled subset of `create`, `apply`, `edit`, `inspect` and `changes` with exact conflict IDs. This does not imply core, general conflict support or document exchange.
 
+[Register documents](register-documents.md) additionally requires `register-document-root-bool@1` for `load` and `save` of the scheduled concurrent histories, or the full capability set documented there.
+
 ## Scenario-only notation
 
 `format: 1` plus id, category, description, source, basis and steps are mandatory. Optional requires, issue, seed, skip, xfail and fixture are described in [writing evaluations](writing-evals.md). Named documents persist across steps. Fork inherits the source role. Create and load default to the writer, with optional `"side":"reader"` in interop scenarios. Local merge cannot cross roles.
