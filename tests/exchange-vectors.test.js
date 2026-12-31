@@ -54,6 +54,7 @@ test("seeded exchange replays a two-put S in operation order, advancing J and R 
   }
   const [first, second] = lastChange(prefixes[1]).ops
   assert.ok(first.key > second.key)
+  assert.equal(first.key.codePointAt(0), 0xfeff) // key data, not a transport BOM
   assert.deepEqual(prefixes.map(p => lastChange(p).start), ["1", "4", "6", "7"])
   for (const bad of [-1, 0x80000000, 1.5, "42", NaN]) assert.throws(() => exchangeVectors(bad), RangeError)
 })

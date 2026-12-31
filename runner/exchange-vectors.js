@@ -36,7 +36,7 @@ function seeded(seed) {
   // are in reverse document key order but belong to one uncompressed change.
   return chain({
     s: "10" + label(0), j: "90" + label(2), r: "50" + label(4),
-    puts: [["z" + label(6), true], ["a" + label(8), false]],
+    puts: [["\ufeffz" + label(6), true], ["a" + label(8), false]],
     jKey: "c" + label(10), rKey: "r" + label(12),
   })
 }
