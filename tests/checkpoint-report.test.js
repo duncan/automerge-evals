@@ -6,6 +6,8 @@ import { exchangeRoute } from "../runner/exchange.js"
 import { exchangeVectors } from "../runner/exchange-vectors.js"
 import { chunk, documentBody } from "../runner/format.js"
 import { registerVectors, persistenceVectors } from "../runner/register-vectors.js"
+import { putVectors } from "../runner/put-vectors.js"
+import { document } from "./put-document.js"
 
 // Synthetic schedules only; no installed adapters or recorded output needed.
 const refs = { rust: "a".repeat(40), javascript: "b".repeat(40) }
@@ -137,4 +139,65 @@ test("register documents retain the failed witness, verify prior saves, stop at 
   tamper(r, 2, [x => x.results[0].saves.continued = saves.resolved, x => x.results[0].saves.extra = saves.joined,
     x => x.results[1].saves.joined = "00", x => x.results[1].saves.resolved = saves.resolved,
     x => x.results[2].saves.joined = saves.joined, x => delete x.scheduled, x => x.passed = 1])
+})
+
+function puts() {
+  const vectors = putVectors(42)
+  const r = report("repeat-put", vectors, ["core@1", "binary@1", "changes@1", "conflicts@1"], "passed")
+  for (const v of vectors) for (const carrier of ["changes", "document"]) {
+    const saves = carrier === "changes" ? {} : {
+      before: document(v.before), after: document(v.after), continued: document(v.continued),
+    }
+    for (const role of ["rust", "javascript"]) for (const [writer, reader] of [["candidate", role], [role, "candidate"]]) {
+      r.results.push({ id: v.id, carrier, writer, reader, status: "passed", saves: { ...saves },
+        after: v.after.batch.slice(v.before.batch.length), continued: v.continued.batch.slice(-1) })
+    }
+  }
+  return { ...r, passed: 88, scheduled: 88 }
+}
+
+test("repeat-put checks both carriers, empty and selective deltas and the delayed sibling in continued saves", () => {
+  const r = puts()
+  check(r, 0)
+  r.capabilities = ["register-root-bool@1", "register-document-root-bool@1"]
+  assert.throws(() => check(r, 0), /ineligible/)
+  r.capabilities.push("register-repeat-put@1")
+  check(r, 0)
+  const winner = r.evidence.vectors[2]
+  tamper(r, 0, [x => x.results.splice(8, 8), x => x.results[0].carrier = "document", x => x.results[1].reader = "rust",
+    x => x.results[0].after = [winner.late], x => x.results[16].after = [], x => x.results[20].continued = [winner.late],
+    x => x.results[16].saves = x.results[20].saves, x => x.results[20].saves.after = document(winner.before),
+    x => x.results[20].saves.continued = document(winner.joined), x => delete x.results[20].saves.before,
+    x => { x.evidence.vectors[2].late = "00"; x.evidenceSha256 = digest(x.evidence) }])
+})
+
+test("repeat-put validates failed deltas and retained witnesses at the exact stage", () => {
+  const r = puts()
+  const v = r.evidence.vectors[2]
+  function fail(i, stage, error, fields) {
+    delete r.results[i].continued
+    Object.assign(r.results[i], { status: "failed", stage, error }, fields)
+    r.passed--
+  }
+  r.status = "failed"
+  fail(16, "candidate:select:after:delta", "difference at $/delta/length", { after: [] })
+  fail(17, "candidate:join:continued:delta", "difference at $/delta/0", { continued: [v.late] })
+  fail(18, "javascript:join:joined:inspect", "inspect: request rejected")
+  fail(19, "javascript:select:after:delta", "changes: request rejected")
+  delete r.results[19].after
+  fail(20, "candidate:select:after:witness", "stale save", { saves: { before: document(v.before), after: document(v.before) } })
+  check(r, 1)
+  r.results[16].after = null // over-budget mismatch
+  check(r, 1)
+  tamper(r, 1, [x => delete x.results[16].after, x => x.results[16].after = r.results[17].after,
+    x => x.results[17].continued = v.continued.batch.slice(-1), x => x.results[17].continued = ["zz"],
+    x => x.results[17].continued = [v.late, v.late], x => x.results[18].stage = "javascript:join:after:inspect",
+    x => x.results[18].after = [], x => x.results[19].stage = "javascript:prepare:hello",
+    x => x.results[20].stage = "candidate:select:after:save", x => x.results[20].saves.after = document(v.after)])
+  r.status = "infrastructure-error"
+  delete r.passed
+  r.results.length = 22
+  Object.assign(r.results[21], { status: r.status, stage: "rust:return:hello", error: "hello: version mismatch" })
+  check(r, 2)
+  tamper(r, 2, [x => delete x.scheduled, x => delete x.results[21].continued, x => x.results[21].stage = "rust:return:apply"])
 })

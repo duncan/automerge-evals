@@ -4,7 +4,7 @@ import { checkObservation, checkRegisterBatch, registerSuite } from "./registers
 import { persistenceVectors } from "./register-vectors.js"
 import { verifyRegisterDocument } from "./register-document-witness.js"
 
-function profile(caps) {
+export function documentProfile(caps) {
   if (["core@1", "binary@1", "changes@1", "conflicts@1"].every(c => caps.includes(c))) return "core"
   if (["register-root-bool@1", "register-document-root-bool@1"].every(c => caps.includes(c))) return "register-documents"
 }
@@ -18,7 +18,7 @@ export async function documentRoute(peers, v, first, writer, reader, session = w
     const at = step => { stage = `${role}:${label}:${step}` }
     at("hello")
     return session(peers[role], async ({ capabilities, call }) => {
-      compare(role === "candidate" ? peers.profile : "core", profile(capabilities), "$/profile")
+      compare(role === "candidate" ? peers.profile : "core", documentProfile(capabilities), "$/profile")
       const send = (op, fields = {}) => call({ op, doc: "a", ...fields })
       const mutate = async (op, fields) => {
         at(op)
@@ -87,6 +87,6 @@ export async function documentRoute(peers, v, first, writer, reader, session = w
 }
 
 export function registerDocuments(name, adapter, seed) {
-  return registerSuite({ suite: "register-documents", vectors: persistenceVectors, route: documentRoute, profile },
+  return registerSuite({ suite: "register-documents", vectors: persistenceVectors, route: documentRoute, profile: documentProfile },
     name, adapter, seed)
 }

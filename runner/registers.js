@@ -93,7 +93,7 @@ export function registers(name, adapter, seed) {
   return registerSuite({ suite: "registers", vectors: registerVectors, route: registerRoute, profile }, name, adapter, seed)
 }
 
-export async function registerSuite({ suite, vectors, route, profile }, name, adapter, seed = randomInt(2 ** 31)) {
+export async function registerSuite({ suite, vectors, route, profile, variants = ["left", "right"] }, name, adapter, seed = randomInt(2 ** 31)) {
   const report = { format: 1, suite, scope: "scheduled-inputs-only", adapter: name,
     version: adapter.version, seed, results: [] }
   try {
@@ -112,8 +112,8 @@ export async function registerSuite({ suite, vectors, route, profile }, name, ad
         return { ...report, status: "infrastructure-error", error: role + " reference unavailable: " + e.message }
       }
     }
-    report.scheduled = evidence.vectors.length * 8
-    for (const vector of evidence.vectors) for (const first of ["left", "right"]) {
+    report.scheduled = evidence.vectors.length * variants.length * references.length * 2
+    for (const vector of evidence.vectors) for (const first of variants) {
       for (const role of references) for (const [writer, reader] of [["candidate", role], [role, "candidate"]]) {
         const result = await route(peers, vector, first, writer, reader)
         report.results.push(result)

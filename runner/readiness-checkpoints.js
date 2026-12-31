@@ -3,14 +3,17 @@ import { code, details } from "./readiness-markdown.js"
 export function checkpointSummary({ index, reports }) {
   const count = status => reports.filter(r => r.status === status).length
   const infra = count("infrastructure-error")
-  return `**${index.exitCode === 0 ? "NO REGRESSIONS" : "BLOCKED"} (exit ${index.exitCode})** · seed ${reports[0].seed} · ${reports.length} runs: ` +
+  const label = index.format === "swift-checkpoints/v1" ? "Historical v1 (no repeat-put): " : ""
+  return `${label}**${index.exitCode === 0 ? "NO REGRESSIONS" : "BLOCKED"} (exit ${index.exitCode})** · seed ${reports[0].seed} · ${reports.length} runs: ` +
     `${count("passed")} passed · ${count("failed")} failed · ${infra} infrastructure error${infra === 1 ? "" : "s"} · ${count("unsupported")} unsupported`
 }
 
 // Also included before the replay line, so the hosted job summary shows
 // each build even without access to the artifact links.
 export function checkpointMatrix({ reports }) {
-  const lines = ["| Checkpoint build | Exchange | Registers | Register documents |", "| --- | --- | --- | --- |"]
+  const columns = ["Checkpoint build", "Exchange", "Registers", "Register documents"]
+  if (reports.some(r => r.suite === "repeat-put")) columns.push("Repeat put")
+  const lines = [`| ${columns.join(" | ")} |`, "|" + " --- |".repeat(columns.length)]
   for (const [name, rows] of Object.entries(Object.groupBy(reports, r => r.adapter))) {
     const cells = rows.map(r => {
       if (r.passed === undefined) return r.status
@@ -23,9 +26,10 @@ export function checkpointMatrix({ reports }) {
 }
 
 export function checkpointSection({ index, reports }) {
+  const registerSuites = index.format === "swift-checkpoints/v2" ? "registers, register documents and repeat-put" : "both register suites"
   const lines = ["## Checkpoints", "",
     `[Scheduled inputs only, seed ${reports[0].seed}](checkpoints/index.json). This gate is separate from the strict upgrade. ` +
-    "The fork and both Rust builds must pass every route. The pinned Swift 0.7.2 baseline may reject inspection on the eight seeded U+FEFF exchange routes and lacks operation IDs for the two register suites. Failed and unsupported runs remain non-passes.", "",
+    `The fork and both Rust builds must pass every route. The pinned Swift 0.7.2 baseline may reject inspection on the eight seeded U+FEFF exchange routes and lacks conflict operation IDs for ${registerSuites}. Failed and unsupported runs remain non-passes.`, "",
     "| Adapter | Suite | Outcome | Routes passed / scheduled |", "| --- | --- | --- | --- |"]
   const failures = []
   // The verifier fixes adapter names, suite names and filenames to the plan.
