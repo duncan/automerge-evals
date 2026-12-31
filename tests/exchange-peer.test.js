@@ -125,3 +125,15 @@ test("a partial core or read-only adapter cannot enter the exchange", async () =
     assert.deepEqual(report.results, [])
   }
 })
+
+test("missing or incompatible pinned peers are infrastructure errors before scoring", async () => {
+  const { probeReferences } = await import("../runner/exchange.js")
+  const core = stub("", { opening: answer({ ...hello, capabilities: ["core@1", "changes@1", "binary@1"] }) })
+  await probeReferences({ rust: core, javascript: core })
+  for (const role of ["rust", "javascript"]) {
+    for (const broken of [stub(""), stub("", { opening: "process.exit(1)" })]) {
+      await assert.rejects(probeReferences({ rust: core, javascript: core, [role]: broken }),
+        { ...infrastructure, message: new RegExp(`^${role} reference unavailable`) })
+    }
+  }
+})

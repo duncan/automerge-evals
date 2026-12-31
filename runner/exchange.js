@@ -16,6 +16,19 @@ function profile(caps) {
   if (["core@1", "binary@1", "changes@1"].every(c => caps.includes(c))) return "core"
 }
 
+// Candidate capability absence is not a broken installation. Once eligible,
+// require both pinned peers to identify themselves before scoring any route.
+export async function probeReferences({ rust, javascript }) {
+  for (const [role, adapter] of Object.entries({ rust, javascript })) {
+    try {
+      const caps = await withExchangePeer(adapter, peer => peer.capabilities)
+      if (profile(caps) !== "core") throw Error("expected core, binary and changes")
+    } catch (error) {
+      throw Object.assign(Error(`${role} reference unavailable: ${error.message}`), { status: "infrastructure-error" })
+    }
+  }
+}
+
 // This gate compares absolute identities, never normalized actor-local names.
 export function verifyObservation(expected, actual) {
   const fields = { ...expected }
@@ -42,12 +55,17 @@ export async function exchangeRoute(peers, vector, route, session = withExchange
   const { transactions, prefixes } = vector
   const [h, s, j, r] = prefixes
   const saves = {}, steps = []
-  let stage = "open"
-  function at(label) { stage = label; steps.push(label) }
+  const callbacks = []
+  let stage = "open", stopped = false
+  function at(label) {
+    if (stopped) throw failure("route aborted")
+    stage = label
+    steps.push(label)
+  }
   async function open(role, actor, carrier, input, prefix, work, source) {
     const label = source ? `${role}:reopen:${source}` : role
     at(label + ":open")
-    return session(peers[role], async ({ call, capabilities }) => {
+    async function visit({ call, capabilities }) {
       const required = role === "candidate" ? peers.profile : "core"
       if (!profile(capabilities) || (required && profile(capabilities) !== required)) throw failure("capability changed")
       const send = (op, extra = {}) => call({ op, doc: "a", ...extra })
@@ -86,6 +104,14 @@ export async function exchangeRoute(peers, vector, route, session = withExchange
       compare(prefix.batch, await send("changes", { since: [] }))
       await work({ edit, capture, apply: data => mutate("apply", { data }) })
       at(label + ":exit")
+    }
+    return session(peers[role], peer => {
+      const pending = visit(peer)
+      callbacks.push(pending)
+      return pending
+    }).catch(error => {
+      if (error.op && !error.session) error.session = label
+      throw error
     })
   }
   try {
@@ -117,7 +143,12 @@ export async function exchangeRoute(peers, vector, route, session = withExchange
     return { status: "passed", steps, saves }
   } catch (e) {
     const status = e instanceof Difference ? "failed" : e.status === "failed" ? "failed" : "infrastructure-error"
-    return { status, stage, steps, saves, error: e.message.slice(0, 512) }
+    // A parent process can die while its callback awaits a different peer.
+    // Stop scheduling and drain outstanding work before starting another route.
+    stopped = true
+    const outcome = { status, stage, session: e.session, steps: [...steps], saves: { ...saves }, error: e.message.slice(0, 512) }
+    await Promise.allSettled(callbacks)
+    return outcome
   }
 }
 
@@ -133,6 +164,7 @@ export async function exchange(name, adapter, seed = randomInt(2 ** 31)) {
     report.capabilities = await withExchangePeer(adapter, async peer => peer.capabilities)
     peers.profile = profile(report.capabilities)
     if (!peers.profile) return { ...report, status: "unsupported" }
+    await probeReferences(peers)
     for (const vector of evidence.vectors) for (const route of routes) {
       const outcome = await exchangeRoute(peers, vector, route)
       report.results.push({ id: vector.id, route, ...outcome })

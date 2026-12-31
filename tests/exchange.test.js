@@ -99,3 +99,21 @@ for (const [label, modify] of [
 test("refuse malformed documents even if the batch is correct", () => {
   assert.throws(() => verifySave(chain.prefixes[0], "00"), /invalid/)
 })
+
+test("idle parent death is attributed to that session and nested work drains before return", async () => {
+  const { session } = simulation(chain)
+  let die, drained = false
+  const died = new Promise((_, reject) => { die = reject })
+  async function interrupted(role, callback) {
+    if (role === "candidate") return Promise.race([died, session(role, callback)])
+    die(Object.assign(Error("idle: unexpected EOF"), { status: "failed", op: "idle" }))
+    await new Promise(resolve => setImmediate(resolve))
+    try { return await session(role, callback) } finally { drained = true }
+  }
+  const result = await exchangeRoute(peers, chain, ["batch", "document", "batch"], interrupted)
+  assert.equal(result.status, "failed")
+  assert.equal(result.session, "candidate")
+  assert.equal(result.stage, "javascript:open")
+  assert.equal(drained, true)
+  assert.deepEqual(Object.keys(result.saves), ["candidate:edit"])
+})
