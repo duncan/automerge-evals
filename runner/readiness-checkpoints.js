@@ -3,14 +3,14 @@ import { code, details } from "./readiness-markdown.js"
 export function checkpointSummary({ index, reports }) {
   const count = status => reports.filter(r => r.status === status).length
   const infra = count("infrastructure-error")
-  return `**${index.exitCode === 0 ? "PASSED" : "BLOCKED"} (exit ${index.exitCode})** · seed ${reports[0].seed} · ${reports.length} runs: ` +
+  return `**${index.exitCode === 0 ? "NO REGRESSIONS" : "BLOCKED"} (exit ${index.exitCode})** · seed ${reports[0].seed} · ${reports.length} runs: ` +
     `${count("passed")} passed · ${count("failed")} failed · ${infra} infrastructure error${infra === 1 ? "" : "s"} · ${count("unsupported")} unsupported`
 }
 
 export function checkpointSection({ index, reports }) {
   const lines = ["## Checkpoints", "",
     `[Scheduled inputs only, seed ${reports[0].seed}](checkpoints/index.json). This gate is separate from the strict upgrade. ` +
-    "All runs must pass except that Swift 0.7.2 may lack support for registers and register-documents. Unsupported is not a pass.", "",
+    "The fork and both Rust builds must pass every route. The pinned Swift 0.7.2 baseline may reject inspection on the eight seeded U+FEFF exchange routes and lacks operation IDs for the two register suites. Failed and unsupported runs remain non-passes.", "",
     "| Adapter | Suite | Outcome | Routes passed / scheduled |", "| --- | --- | --- | --- |"]
   const failures = []
   // The verifier fixes adapter names, suite names and filenames to the plan.

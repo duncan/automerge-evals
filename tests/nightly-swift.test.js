@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import test from "node:test"
 
-// Stand in for the five capture CLIs. Run the real shell coordinator and ballot exit check.
+// Stand in for the six capture CLIs. Run the real shell coordinator and ballot exit check.
 function nightly(t, exits = {}) {
   const cwd = mkdtempSync(join(tmpdir(), "nightly-"))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
@@ -32,7 +32,7 @@ function nightly(t, exits = {}) {
       process.exitCode = ${exits.verify ?? 0}
     }
   `)
-  for (const name of ["migration", "native", "attribution", "coverage"]) {
+  for (const name of ["migration", "native", "attribution", "coverage", "checkpoints"]) {
     const dir = `${review}/${name}`
     stub(`swift-${name}.js`, name, ["capture", parent, dir], name === "migration" ? `
       const fs = require("node:fs")
@@ -59,7 +59,7 @@ test("nightly preserves raw review, summarizes without local links and retains t
 })
 
 test("nightly continues after blocked upgrades and individual failures without clearing their exits", t => {
-  for (const [part, code] of [["upgrade", 1], ["upgrade", 2], ["native", 2], ["render", 2]]) {
+  for (const [part, code] of [["upgrade", 1], ["upgrade", 2], ["native", 2], ["checkpoints", 1], ["checkpoints", 2], ["render", 2]]) {
     const run = nightly(t, { [part]: code })
     assert.equal(run.status, 1)
     assert(run.summary.includes(`${part}: ${code}`))

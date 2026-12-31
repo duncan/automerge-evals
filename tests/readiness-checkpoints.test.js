@@ -18,7 +18,7 @@ function sample() {
 
 test("checkpoint gate counts runs, not routes or allowed capability gaps as passes", () => {
   const data = sample()
-  assert.equal(checkpointSummary(data), "**PASSED (exit 0)** · seed 42 · 12 runs: 10 passed · 0 failed · 0 infrastructure errors · 2 unsupported")
+  assert.equal(checkpointSummary(data), "**NO REGRESSIONS (exit 0)** · seed 42 · 12 runs: 10 passed · 0 failed · 0 infrastructure errors · 2 unsupported")
   const text = checkpointSection(data)
   assert.match(text, /seed 42.*checkpoints\/index.json.*separate from the strict upgrade/)
   assert.match(text, /swift <code>0.7.2<\/code> .*registers_swift.json\) \| unsupported \| —/)
