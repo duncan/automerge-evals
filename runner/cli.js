@@ -20,6 +20,7 @@ import { generate, PROFILES } from "../generators/random.js"
 const str = { type: "string" },
   bool = { type: "boolean" }
 const help = `automerge-eval list | validate | run | interop | replay FILE
+               exchange --adapter NAME [--manifest FILE] [--seed N] [--json]
                read-checkpoint --adapter NAME [--manifest FILE] [--seed N] [--json]
                judge --adapter NAME [--manifest FILE] [--without CAPABILITY,...] [--seed N] [--count N]
                generate --seed 42 --count 10 [--profile ${PROFILES.join("|")}] [--out DIR] [--disjoint]
@@ -110,16 +111,16 @@ async function main() {
     },
   })
   if (!cmd || o.help) return console.log(help)
-  if (cmd === "read-checkpoint") {
-    if (arg !== undefined || !o.adapter) throw Error("read-checkpoint requires --adapter NAME and no positional arguments")
+  if (cmd === "read-checkpoint" || cmd === "exchange") {
+    if (arg !== undefined || !o.adapter) throw Error(cmd + " requires --adapter NAME and no positional arguments")
     for (const key of Object.keys(o))
-      if (!["adapter", "manifest", "seed", "json"].includes(key)) throw Error("read-checkpoint does not take --" + key)
+      if (!["adapter", "manifest", "seed", "json"].includes(key)) throw Error(cmd + " does not take --" + key)
     if (o.seed !== undefined && !/^(0|[1-9][0-9]*)$/.test(o.seed)) throw Error("expected nonnegative 31-bit seed")
     const { seed } = seeds(o, { count: 1 })
     const { refs } = readManifest(o.manifest)
     if (!Object.hasOwn(refs, o.adapter)) throw Error("unknown adapter " + o.adapter)
-    const { readCheckpoint } = await import("./read-checkpoint.js")
-    const report = await readCheckpoint(o.adapter, refs[o.adapter], seed)
+    const run = cmd === "exchange" ? (await import("./exchange.js")).exchange : (await import("./read-checkpoint.js")).readCheckpoint
+    const report = await run(o.adapter, refs[o.adapter], seed)
     const { evidence, results, ...summary } = report
     console.log(JSON.stringify(o.json ? report : summary, null, 2))
     process.exitCode = report.status === "infrastructure-error" ? 2 : report.status === "passed" ? 0 : 1

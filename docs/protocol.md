@@ -220,6 +220,8 @@ All participants must declare all requirements of a case. The runner derives the
 
 `patches@1` and `incremental@1` cover the two sections above. `changes@1` is separate: it covers exporting and applying individual changes.
 
+The separate [bounded exchange](exchange.md) can opt into a subset of these same requests with `exchange-root-bool@1` instead of the full core, binary and change capabilities. It does not authorize regular scenarios or imply the stateless reader capabilities.
+
 ## Scenario-only notation
 
 `format: 1` plus id, category, description, source, basis and steps are mandatory. Optional requires, issue, seed, skip, xfail and fixture are described in [writing evaluations](writing-evals.md). Named documents persist across steps. Fork inherits the source role. Create and load default to the writer, with optional `"side":"reader"` in interop scenarios. Local merge cannot cross roles.
