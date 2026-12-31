@@ -8,12 +8,15 @@ import { exchangeVectors } from "./exchange-vectors.js"
 import { verifySave } from "./exchange.js"
 import { registerVectors, persistenceVectors } from "./register-vectors.js"
 import { verifyRegisterDocument } from "./register-document-witness.js"
+import { putVectors } from "./put-vectors.js"
 
+const documentCaps = [["register-root-bool@1", "register-document-root-bool@1"],
+  ["core@1", "binary@1", "changes@1", "conflicts@1"]]
 const suites = {
   exchange: [exchangeVectors, ["exchange-root-bool@1"], ["core@1", "binary@1", "changes@1"]],
   registers: [registerVectors, ["register-root-bool@1"], ["core@1", "changes@1", "conflicts@1"]],
-  "register-documents": [persistenceVectors, ["register-root-bool@1", "register-document-root-bool@1"],
-    ["core@1", "binary@1", "changes@1", "conflicts@1"]],
+  "register-documents": [persistenceVectors, ...documentCaps],
+  "repeat-put": [putVectors, ...documentCaps],
 }
 const digest = value => createHash("sha256").update(JSON.stringify(value)).digest("hex")
 const nonempty = value => typeof value === "string" && value.trim().length > 0
@@ -29,9 +32,11 @@ function schedule(suite, vectors) {
         routes.push({ vector, identity: { id, route } })
       }
     } else {
-      for (const first of ["left", "right"]) for (const role of ["rust", "javascript"]) {
+      const variants = suite === "repeat-put"
+        ? [{ carrier: "changes" }, { carrier: "document" }] : [{ first: "left" }, { first: "right" }]
+      for (const variant of variants) for (const role of ["rust", "javascript"]) {
         for (const [writer, reader] of [["candidate", role], [role, "candidate"]]) {
-          routes.push({ vector, identity: { id, first, writer, reader } })
+          routes.push({ vector, identity: { id, ...variant, writer, reader } })
         }
       }
     }
@@ -85,13 +90,14 @@ function registerPayload(result, { writer, reader, first }, vector, passed) {
   return {}
 }
 
+const inspect = key => stages(key, "inspect", "changes")
+const apply = key => ["apply", ...inspect(key)]
+const save = key => stages(key, "save", "witness")
+const edit = key => ["edit", ...inspect(key), key + ":delta", ...save(key)]
+const open = (role, label, ...work) => stages(`${role}:${label}`, "hello", "reset", ...work, "exit")
+const load = (role, label, key, ...work) => open(role, label, "load", ...inspect(key), ...work)
+
 function documentPayload(result, { writer, reader, first }, vector, passed) {
-  const inspect = key => stages(key, "inspect", "changes")
-  const apply = key => ["apply", ...inspect(key)]
-  const save = key => stages(key, "save", "witness")
-  const edit = key => ["edit", ...inspect(key), key + ":delta", ...save(key)]
-  const open = (role, label, ...work) => stages(`${role}:${label}`, "hello", "reset", ...work, "exit")
-  const load = (role, label, key, ...work) => open(role, label, "load", ...inspect(key), ...work)
   const steps = [
     ...open(writer, "initial", "create", ...apply("base"), ...apply(first), ...apply("joined"), ...save("joined")),
     ...load(reader, "resolve", "joined", ...edit("resolved")), ...load(writer, "continue", "resolved", ...edit("continued")),
@@ -100,21 +106,78 @@ function documentPayload(result, { writer, reader, first }, vector, passed) {
   ]
   const stop = passed ? steps.length : steps.indexOf(result.stage)
   assert(stop >= 0, "unexpected document stage")
+  return { saves: checkedSaves(result, steps, stop, ["joined", "resolved", "continued"],
+    key => vector.transactions.slice(0, vector[key].batch.length)) }
+}
+
+function checkedSaves(result, steps, stop, keys, transactions) {
   const saves = {}
-  for (const key of ["joined", "resolved", "continued"]) {
+  for (const key of keys) {
     const witness = steps.findIndex(step => step.endsWith(`:${key}:witness`))
     if (witness > stop) break
     const hex = result.saves[key]
     assert(typeof hex === "string" && hex.length <= 8192, "invalid document length")
     validate("hex", hex)
-    const check = () => verifyRegisterDocument(hex, vector.transactions.slice(0, vector[key].batch.length))
+    const check = () => verifyRegisterDocument(hex, transactions(key))
     // Unlike exchange, the failing witness itself is retained for diagnosis.
     if (witness === stop) assert.throws(check, error =>
       result.status === (["invalid", "unsupported"].includes(error.kind) ? "failed" : "infrastructure-error"))
     else check()
     saves[key] = hex
   }
-  return { saves }
+  return saves
+}
+
+function putPayload(result, { writer, reader, carrier }, vector, passed) {
+  const documents = carrier === "document"
+  const after = vector.after.batch.slice(vector.before.batch.length)
+  const continued = vector.continued.batch.slice(vector.joined.batch.length)
+  const start = ["create", ...apply("before")]
+  const put = key => ["edit", key + ":delta", ...inspect(key), ...(documents ? save(key) : [])]
+  const selection = after.length ? ["apply"] : []
+  const steps = documents ? [
+    ...open(reader, "prepare", ...start, ...save("before")),
+    ...load(writer, "select", "before", ...put("after")),
+    ...load(reader, "join", "after", ...apply("joined"), ...put("continued")),
+    ...load(writer, "return", "continued"),
+  ] : [
+    ...open(writer, "select", ...start, ...put("after")),
+    // The reader gets the delayed sibling first; the writer gets it second.
+    ...open(reader, "join", ...start, "apply", ...selection, ...inspect("joined"), ...put("continued")),
+    ...open(writer, "return", ...start, ...selection, ...inspect("after"), ...apply("joined"), ...apply("continued")),
+  ]
+  const stop = passed ? steps.length : steps.indexOf(result.stage)
+  assert(stop >= 0, "unexpected repeat-put stage")
+  const mismatch = !passed && result.error.startsWith("difference at $/delta")
+  if (mismatch) assert(result.stage.endsWith(":delta"), "unexpected delta failure stage")
+  const keys = documents ? ["before", "after", "continued"] : []
+  const payload = { saves: checkedSaves(result, steps, stop, keys, key => vector[key].transactions) }
+  for (const [key, expected] of Object.entries({ after, continued })) {
+    const at = steps.findIndex(step => step.endsWith(`:${key}:delta`))
+    if (at < stop) payload[key] = expected
+    // A rejected call leaves no delta; a mismatch retains the actual reply
+    // (null if over budget). A matching reply cannot fail comparison.
+    if (at !== stop) continue
+    if (!Object.hasOwn(result, key)) {
+      assert(!mismatch, "missing mismatched delta")
+      continue
+    }
+    const actual = result[key]
+    assert(result.status === "failed" && !isDeepStrictEqual(actual, expected), "inconsistent failed delta")
+    if (actual === null) {
+      // Multi-change or oversized reply: only the comparison path survives.
+      assert(result.error === "difference at $/delta/length" || (expected.length && result.error === "difference at $/delta/0"))
+    } else {
+      assert(Array.isArray(actual) && actual.length <= 1, "invalid delta")
+      for (const hex of actual) {
+        assert(typeof hex === "string" && hex.length <= 8192, "invalid delta length")
+        validate("hex", hex)
+      }
+      assert.equal(result.error, expected.length === actual.length ? "difference at $/delta/0" : "difference at $/delta/length")
+    }
+    payload[key] = actual
+  }
+  return payload
 }
 
 function checkRoute(suite, result, { identity, vector }) {
@@ -126,7 +189,8 @@ function checkRoute(suite, result, { identity, vector }) {
     assert(nonempty(stage) && nonempty(error) && error.length <= 512, "missing or invalid route diagnostic")
     Object.assign(expected, { stage, error })
   }
-  const payload = suite === "exchange" ? exchangePayload : suite === "registers" ? registerPayload : documentPayload
+  const payload = { exchange: exchangePayload, registers: registerPayload, "register-documents": documentPayload,
+    "repeat-put": putPayload }[suite]
   Object.assign(expected, payload(result, identity, vector, passed))
   assert(isDeepStrictEqual(result, expected), `unexpected ${suite} route or payload: ${JSON.stringify(identity)}`)
 }

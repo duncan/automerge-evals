@@ -12,9 +12,12 @@ import { root } from "./schema.js"
 
 const manifest = "generated/head/automerge-swift/Evals/.build/versions.json"
 const lockfile = "rust-0.12.0.Cargo.lock"
-const suites = ["exchange", "registers", "register-documents"]
+const current = "swift-checkpoints/v2"
+const legacySuites = ["exchange", "registers", "register-documents"]
 
-export function checkpointPlan(builds) {
+export function checkpointPlan(builds, format = current) {
+  assert(["swift-checkpoints/v1", current].includes(format), "unknown checkpoint format")
+  const suites = format === current ? [...legacySuites, "repeat-put"] : legacySuites
   return ["swift", "swift-fork", "rust", relay].flatMap(adapter => suites.map(suite => {
     const version = adapter === relay ? "0.12.0" : builds[adapter].version
     const command = ["./automerge-eval", suite, "--adapter", adapter, "--manifest", manifest, "--seed", "42", "--json"]
@@ -48,7 +51,7 @@ export function verify(bundle, dir) {
   const saved = parse(read(dir, "index.json"))
   const { builds, evalsRevision } = parent
   const historical = relayBuild(evalsRevision, read(dir, lockfile), saved.relay.binarySha256)
-  const plan = checkpointPlan(builds)
+  const plan = checkpointPlan(builds, saved.format)
   const reports = []
   const runs = plan.map((item, i) => {
     const raw = read(dir, item.file)
@@ -58,7 +61,7 @@ export function verify(bundle, dir) {
     reports.push(report)
     return { ...item, sha256: sha256(raw), exitCode }
   })
-  const index = { format: "swift-checkpoints/v1", indexSha256, evalsRevision, relay: historical,
+  const index = { format: saved.format, indexSha256, evalsRevision, relay: historical,
     exitCode: checkpointExit(reports, builds.swift.revision), runs }
   assert.deepEqual(saved, index, "inconsistent checkpoint index")
   return { index, reports }
@@ -95,7 +98,7 @@ function capture(bundle, dir) {
     runs.push({ ...item, exitCode: status, sha256: sha256(stdout) })
   }
   assert.equal(live(), digest, "historical Rust adapter changed")
-  const index = { format: "swift-checkpoints/v1", indexSha256, evalsRevision,
+  const index = { format: current, indexSha256, evalsRevision,
     relay: relayBuild(evalsRevision, lock, digest), exitCode: checkpointExit(reports, builds.swift.revision), runs }
   write("index.json", JSON.stringify(index, null, 2) + "\n")
 }
@@ -107,6 +110,7 @@ if (isMain(import.meta)) {
       throw Error("usage: node runner/swift-checkpoints.js capture BUNDLE NEW_DIR | verify BUNDLE DIR | gate BUNDLE DIR")
     if (mode === "capture") capture(resolve(bundle), resolve(dir))
     const { index, reports } = verify(bundle, dir)
+    if (mode !== "verify") assert.equal(index.format, current, "current gate requires v2 repeat-put coverage")
     console.log(JSON.stringify({ integrity: "verified", checkpointExitCode: index.exitCode,
       results: reports.map(({ suite, adapter, status, passed, scheduled }) => ({ suite, adapter, status, passed, scheduled })) }))
     if (mode !== "verify") process.exitCode = index.exitCode
