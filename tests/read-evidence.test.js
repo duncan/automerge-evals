@@ -4,6 +4,19 @@ import { reconstructBatch, reconstructDocument } from "../runner/read-reconstruc
 import { readVectors } from "../runner/read-vectors.js"
 import { validateReadExchange } from "../runner/read-wire.js"
 
+// Check the intended fault, not just a coincidental refusal of malformed bytes.
+const causes = {
+  "wrong-start": /start 3 must exceed ancestor maximum 3/,
+  "missing-dependency": /missing or out-of-order dependency/,
+  disconnected: /previous change of actor bb is not an ancestor/,
+  "stale-head": /head-hash/,
+  "bad-checksum": /chunk-checksum/,
+  unowned: /unowned 2@aa/,
+  time: /nonzero time/,
+  suffix: /nonempty suffix/,
+  noncanonical: /noncanonical change encoding/,
+}
+
 // Neither decoder receives the transaction recipe, its expected results or the other carrier.
 // Check that independently constructed evidence can travel over both wire modes unchanged.
 for (const { id, route, data, expected, observation, trace } of readVectors()) {
@@ -14,6 +27,7 @@ for (const { id, route, data, expected, observation, trace } of readVectors()) {
     if (expected !== "valid") {
       assert.throws(() => reconstruct(data), error => {
         assert.equal(error.kind, expected)
+        assert.match(error.message, causes[id])
         for (const mode of [false, true]) {
           validateReadExchange({ op, data, trace: mode }, { error: error.message, kind: error.kind })
         }
