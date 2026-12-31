@@ -1,0 +1,32 @@
+import { code, details } from "./readiness-markdown.js"
+
+export function checkpointSummary({ index, reports }) {
+  const count = status => reports.filter(r => r.status === status).length
+  const infra = count("infrastructure-error")
+  return `**${index.exitCode === 0 ? "PASSED" : "BLOCKED"} (exit ${index.exitCode})** · seed ${reports[0].seed} · ${reports.length} runs: ` +
+    `${count("passed")} passed · ${count("failed")} failed · ${infra} infrastructure error${infra === 1 ? "" : "s"} · ${count("unsupported")} unsupported`
+}
+
+export function checkpointSection({ index, reports }) {
+  const lines = ["## Checkpoints", "",
+    `[Scheduled inputs only, seed ${reports[0].seed}](checkpoints/index.json). This gate is separate from the strict upgrade. ` +
+    "All runs must pass except that Swift 0.7.2 may lack support for registers and register-documents. Unsupported is not a pass.", "",
+    "| Adapter | Suite | Outcome | Routes passed / scheduled |", "| --- | --- | --- | --- |"]
+  const failures = []
+  // The verifier fixes adapter names, suite names and filenames to the plan.
+  for (const [i, { adapter, version, suite, file }] of index.runs.entries()) {
+    const { status, results, scheduled, error } = reports[i]
+    const passed = results.filter(row => row.status === "passed").length
+    const routes = scheduled == null && !results.length ? "—" : `${passed} / ${scheduled ?? "unknown"}`
+    const raw = `checkpoints/${file}`
+    lines.push(`| ${adapter} ${code(version)} | [${suite}](${raw}) | ${status} | ${routes} |`)
+    const label = `[${adapter} · ${suite}](${raw})`
+    if (error) failures.push(`- ${label} · ${status} · ${code(error)}`)
+    for (const [j, row] of results.entries()) {
+      if (row.status === "passed") continue
+      failures.push(`- ${label} /results/${j} · ${row.status} · ${code(row.id)} · stage ${code(row.stage ?? "not recorded")} · ${code(row.error)}`)
+    }
+  }
+  if (failures.length) lines.push("", details("Checkpoint failures and infrastructure errors", failures.join("\n")))
+  return lines.join("\n")
+}

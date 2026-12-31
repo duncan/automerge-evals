@@ -50,7 +50,9 @@ test("linked CLI reads a partial selection without adapters, preserves raw bytes
     "1 passed, 1 failed, 5 observation-only", "-905182979877 → -905182979876 ms", "vary between runs",
     "native/swift-api.json", "historical-conflict", index.builds.swift.revision, index.binaryDigests.rust])
     assert(stdout.includes(text), text)
-  assert.equal(stdout.match(/Missing — not supplied/g).length, 3)
+  assert.match(stdout, /Checkpoints .*Missing — not supplied/)
+  assert.doesNotMatch(stdout, /## Checkpoints|checkpoints\//)
+  assert.equal(stdout.match(/Missing — not supplied/g).length, 4)
   assert.deepEqual(contents(), before)
   assert.equal(run("b".repeat(40)).status, 2)
   writeFileSync(join(dir, "upgrade", "upgrade.json"), "{}")
@@ -64,17 +66,18 @@ test("inconsistent companions are excluded; a verified probe error stays visible
   const data = review(t)
   addNative(data, 3)
   const { dir } = data
-  for (const name of ["coverage", "migration", "attribution"]) mkdirSync(join(dir, name))
+  for (const name of ["coverage", "migration", "attribution", "checkpoints"]) mkdirSync(join(dir, name))
   const result = readiness(dir)
   assert.equal(result.exitCode, 2)
-  assert.equal(result.markdown.match(/Invalid — excluded/g).length, 3)
+  assert.equal(result.markdown.match(/Invalid — excluded/g).length, 4)
+  assert.match(result.markdown, /Checkpoints .*Invalid — excluded/)
   assert.match(result.markdown, /probe error; checks not run/)
-  assert.doesNotMatch(result.markdown, /## Coverage|## Offline ballot migration|rawDate/)
+  assert.doesNotMatch(result.markdown, /## Coverage|## Checkpoints|\]\(checkpoints\/|## Offline ballot migration|rawDate/)
   // Valid data from a different run still cannot be joined.
   data.index.environment.arch = "other"
   data.save()
   const invalid = readiness(dir)
-  assert.equal(invalid.markdown.match(/Invalid — excluded/g).length, 4)
+  assert.equal(invalid.markdown.match(/Invalid — excluded/g).length, 5)
   assert.doesNotMatch(invalid.markdown, /probe error|## Direct Swift API/)
 })
 
