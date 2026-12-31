@@ -1,6 +1,6 @@
 # Proposal: a read-only checkpoint
 
-**Design only.** The proposed checkpoint has no command, schema or results today. The question is whether a reader can recover the same typed assignments and history from either encoding, before it can author a change.
+**Proposal with wire validation only.** The [opt-in schema and exchange checks](protocol.md#proposed-stateless-reads) are available for tests. There is no runnable checkpoint, adapter transport for these requests or scoring yet. The question is whether a reader can recover the same typed assignments and history from either encoding, before it can author a change.
 
 [Protocol v2](protocol.md) allows a partial `hello`, but [scenario eligibility](../runner/schema.js) always starts with `core@1`, including edits. Fixtures add `binary@1` (save/load) and `changes@1` (export/apply). The [fixture runner](../runner/fixtures.js) checks both imports, **each followed by** a write, save/reload and export/reapply. Even the [empty rung](binary-ladder.md) needs a writer. Neither `inspect` nor the stored observations give a full assignment trace.
 
