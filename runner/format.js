@@ -454,9 +454,9 @@ export function changeWitness(input) {
   const tags = decodeRle(meta, reject, (r) => r.leb(false), names.length)
   if (tags.length !== names.length || tags.some((t) => ![0n, 1n, 2n].includes(t))) reject("expected null or boolean")
   const rows = names.map((key, i) => ({ key, meta: Number(tags[i]) }))
-  if (!insert.equals(uleb(rows.length))) reject("expected non-inserting operations")
-  if (!action.equals(rle(rows.map(() => 1), uleb))) reject("expected set operations")
-  if (!pred.equals(rle(rows.map(() => 0), uleb))) reject("expected no predecessors")
+  if (!insert.equals(uleb(rows.length))) reject("unsupported or noncanonical insert column")
+  if (!action.equals(rle(rows.map(() => 1), uleb))) reject("unsupported or noncanonical action column")
+  if (!pred.equals(rle(rows.map(() => 0), uleb))) reject("unsupported or noncanonical pred column")
   const canonical = changeBody(rows, { deps, actor, seq, start, time, message, trailing })
   if (!canonical.equals(body)) reject("noncanonical change")
   const ops = rows.map(({ key, meta }, i) => ({

@@ -23,7 +23,7 @@ test("Rust fixture witnesses preserve operation order and immediate (not transit
     hash, actor: "cc", deps: joined.observation.graph[hash], seq: "1", start: "3", time: "0", message: "", suffix: "",
     ops: [{ id: "3@cc", key: "joined", value: { bool: true }, pred: [] }],
   })
-  assert.throws(() => changeWitness(joined.payload.changes[0]), /unsupported/)
+  assert.throws(() => changeWitness(joined.payload.changes[0]), /unsupported columns/)
 })
 
 test("either post-import writer can return raw or compressed changes", () => {
@@ -51,27 +51,51 @@ test("wide encoded fields, actor bytes, UTF-8 and arbitrary suffix bytes are los
     hash: changeHash(body), actor, seq, start, time, message, suffix: "00ff", deps: [],
     ops: rows.map(({ key }, i) => ({ id: `${9007199254740993n + BigInt(i)}@0000ff`, key, value: { bool: true }, pred: [] })),
   })
-  assert.throws(() => changeWitness(make({ start: seq }, rows)), /overflow/)
+  assert.throws(() => changeWitness(make({ start: seq }, rows)), /operation ID overflow/)
   for (const options of [{ seq: 1n << 64n }, { start: 1n << 64n }, { time: 1n << 63n }])
     assert.throws(() => changeWitness(make(options)), /leb-64-bit/)
 })
 
+const changeColumn = (spec, bytes) => (list) => list.map((col) => col[0] === spec ? [spec, Buffer.from(bytes)] : col)
+
+test("split runs of the same values fail canonical encoding, not operation semantics", () => {
+  const rows = [{ key: "a" }, { key: "b" }]
+  assert.equal(changeWitness(make({}, rows)).ops.length, 2)
+  for (const [spec, bytes, reason] of [
+    [66, [1, 1, 1, 1], /unsupported or noncanonical action column/],
+    [112, [1, 0, 1, 0], /unsupported or noncanonical pred column/],
+    [52, [1, 0, 1], /unsupported or noncanonical insert column/],
+  ]) assert.throws(() => changeWitness(make({ edit: changeColumn(spec, bytes) }, rows)), reason)
+})
+
 test("a correct checksum is not sufficient for a canonical root assignment", () => {
-  for (const fields of [
-    { obj: [0, 1] }, { elem: [0, 1] }, { insert: true }, { action: 0 }, { action: 3 }, { links: [[0, 1]] },
-    { meta: 3 }, { meta: 18, value: "00" }, { key: "" }, { key: null },
-  ]) assert.throws(() => changeWitness(make({}, [{ key, ...fields }])), /unsupported|expected/)
-  const changeColumn = (spec, data) => (list) => list.map((col) => col[0] === spec ? [spec, data] : col)
-  for (const options of [
-    { actor: "" }, { seq: 0 }, { start: 0 }, { others: ["bb"] }, { extra: [[145, Buffer.from([127, 1])]] },
-    { deps: [...deps, ...deps] }, { deps: ["ff".repeat(32), ...deps] }, { seqBytes: Buffer.from([129, 0]) },
-    { edit: changeColumn(86, Buffer.from([1, 2])) }, // positive run for a singleton instead of a literal
-    { edit: changeColumn(21, Buffer.from([127, 1, 255])) }, // invalid UTF-8
-    { edit: changeColumn(112, Buffer.from([127, 1])) }, // nonzero pred count without IDs
-    { edit: changeColumn(86, Buffer.concat([Buffer.from([127]), uleb(2n ** 63n + 2n)])) },
-  ]) assert.throws(() => changeWitness(make(options)))
-  assert.throws(() => changeWitness(make({}, [])))
-  assert.throws(() => changeWitness(make({}, write.concat(write))))
+  for (const [fields, reason] of [
+    [{ obj: [0, 1] }, /unsupported columns/],
+    [{ elem: [0, 1] }, /unsupported columns/],
+    [{ insert: true }, /unsupported or noncanonical insert column/],
+    [{ action: 0 }, /unsupported or noncanonical action column/],
+    [{ action: 3 }, /unsupported or noncanonical action column/],
+    [{ links: [[0, 1]] }, /unsupported columns/],
+    [{ meta: 3 }, /expected null or boolean/],
+    [{ meta: 18, value: "00" }, /unsupported columns/],
+    [{ key: "" }, /expected distinct root keys/],
+    [{ key: null }, /unsupported columns/],
+  ]) assert.throws(() => changeWitness(make({}, [{ key, ...fields }])), reason)
+  for (const options of [{ actor: "" }, { seq: 0 }, { start: 0 }])
+    assert.throws(() => changeWitness(make(options)), /expected actor and positive seq\/start/)
+  for (const [options, reason] of [
+    [{ others: ["bb"] }, /unsupported extra actors/],
+    [{ extra: [[145, Buffer.from([127, 1])]] }, /unsupported columns/],
+    [{ deps: [...deps, ...deps] }, /expected sorted unique dependencies/],
+    [{ deps: ["ff".repeat(32), ...deps] }, /expected sorted unique dependencies/],
+    [{ seqBytes: Buffer.from([129, 0]) }, /leb-shortest/],
+    [{ edit: changeColumn(86, [1, 2]) }, /noncanonical change/], // positive singleton run
+    [{ edit: changeColumn(21, [127, 1, 255]) }, { code: "ERR_ENCODING_INVALID_ENCODED_DATA" }],
+    [{ edit: changeColumn(112, [127, 1]) }, /unsupported or noncanonical pred column/],
+    [{ edit: changeColumn(86, [127, ...uleb(2n ** 63n + 2n)]) }, /expected null or boolean/],
+  ]) assert.throws(() => changeWitness(make(options)), reason)
+  assert.throws(() => changeWitness(make({}, [])), /unsupported columns/)
+  assert.throws(() => changeWitness(make({}, write.concat(write))), /expected distinct root keys/)
 })
 
 test("strict framing, checksum, and full consumption of the deflate stream", () => {
@@ -80,13 +104,15 @@ test("strict framing, checksum, and full consumption of the deflate stream", () 
   for (const bytes of [raw, compressed]) {
     const corrupt = Buffer.from(bytes)
     corrupt[4] ^= 1
-    assert.throws(() => changeWitness(corrupt), /checksum/)
-    assert.throws(() => changeWitness(bytes.subarray(0, -1)))
-    assert.throws(() => changeWitness(Buffer.concat([bytes, raw])), /exactly one/)
+    assert.throws(() => changeWitness(corrupt), /chunk-checksum/)
+    assert.throws(() => changeWitness(bytes.subarray(0, -1)), /unexpected end of data/)
+    assert.throws(() => changeWitness(Buffer.concat([bytes, raw])), /expected exactly one chunk/)
   }
   const extra = Buffer.concat([compressed, Buffer.of(0)])
   extra[9]++ // one-byte length includes the junk
   assert.throws(() => changeWitness(extra), /trailing compressed data/)
-  for (const bad of [scalar.payload.document, "", "0", raw.toString("hex") + "zz", raw.toString("hex").toUpperCase()])
-    assert.throws(() => changeWitness(bad))
+  assert.throws(() => changeWitness(scalar.payload.document), /expected a change chunk/)
+  assert.throws(() => changeWitness(""), /unexpected end of data/)
+  for (const bad of ["0", raw.toString("hex") + "zz", raw.toString("hex").toUpperCase()])
+    assert.throws(() => changeWitness(bad), /invalid hex or size/)
 })
