@@ -2,7 +2,9 @@ import { createHash } from "node:crypto"
 import { existsSync, readdirSync, writeFileSync } from "node:fs"
 import { join, relative, sep } from "node:path"
 import { root, read, readUpstreamBinary, validate } from "./schema.js"
+import { changeWitness, inspectFile } from "./format.js"
 import {
+  Difference,
   checkHistory,
   compare,
   compareContents,
@@ -85,12 +87,43 @@ async function applyOrderedChanges(s, adapter, doc, actor, changes, pathPrefix) 
   return obs
 }
 
+// The pinned document, not the candidate's edit or the number of visible values,
+// determines the first operation counter. Document change column 0x13 is maxOp.
+function postImportStart({ document }) {
+  const { broken, chunks } = inspectFile(Buffer.from(document, "hex"))
+  if (broken.size || chunks.length !== 1 || chunks[0].kind !== "document")
+    throw Error("expected one valid pinned fixture document")
+  const counters = chunks[0].changes.get(0x13)
+  const next = counters.reduce((max, n) => Math.max(max, n), 0) + 1
+  if (!Number.isSafeInteger(next)) throw Error("unsupported fixture operation range")
+  return String(next)
+}
+
+function checkPostImport(doc, actor, key, start, original, edited, bytes) {
+  const path = doc + "/post-edit/change"
+  let change
+  try {
+    change = changeWitness(bytes)
+  } catch (error) {
+    throw new Difference(path, "one root boolean assignment", error.message)
+  }
+  const hash = edited.heads[0]
+  compare({
+    actor, seq: "1", start, time: "0", message: "", suffix: "", deps: original.heads,
+    ops: [{ id: `${start}@${actor}`, key, value: { bool: true }, pred: [] }], hash,
+  }, change, path)
+  compare({ ...original.actors, [hash]: actor }, edited.actors, doc + "/post-edit/actors")
+}
+
 export async function evaluateFixture(s, writer, reader, result, oracle) {
   const { payload, observation } = readFixture(s.id)
+  const start = postImportStart(payload)
   for (const [index, doc] of ["document", "changes"].entries()) {
     delete result.step
     result.operation = { op: "import", doc }
     const actor = index === 0 ? "eeee" : "eeef"
+    if (Object.values(observation.actors).includes(actor) || Object.hasOwn(observation.state, "__post_import"))
+      throw Error("fixture already uses the post-import actor or key")
     if (doc === "document") await reader.send({ op: "load", doc, actor, data: payload.document })
     else {
       await reader.send({ op: "create", doc, actor })
@@ -159,6 +192,9 @@ export async function evaluateFixture(s, writer, reader, result, oracle) {
       )
       compareObservations(edited, oracleFromChanges, "oracle/" + doc + "/post-edit/changes")
     }
+    // All imported changes precede this single new tip in a dependencies-first export.
+    result.operation = { op: "post-import-witness", doc }
+    checkPostImport(doc, actor, key, start, observation, edited, exportedChanges.at(-1))
   }
 
   // With an oracle, also author the fixture scenario from scratch on the candidate and verify
