@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
-import { inspectFile } from "../runner/format.js"
+import { changeWitness, inspectFile } from "../runner/format.js"
 import { readVectors } from "../runner/read-vectors.js"
 
 const vectors = readVectors()
@@ -137,4 +137,31 @@ test("control pairs isolate causality, counters, retagging and encoding", () => 
   assert.equal(parse(batch("suffix")[0]).trailing, 1)
   assert.notEqual(identity(batch("noncanonical")[0]), identity(batch("repeat")[0]))
   assert.deepEqual(parse(batch("noncanonical")[0]).columns.get(0x56), [2, 2])
+})
+
+// Admission can fail before the decoder checks the supplied heads. Match the document
+// columns to individual batch witnesses even for histories that cannot be admitted.
+test("causal controls preserve all change identities and head indices; only the ghost row is unowned", () => {
+  for (const id of ["wrong-start", "disconnected", "unowned"]) {
+    const { actors, changes, columns, heads } = parse(document(id))
+    const expected = batch(id === "unowned" ? "original" : id).map(changeWitness)
+    const hashes = expected.map(c => c.hash)
+    const parents = expected.flatMap(c => c.deps)
+    assert.deepEqual(heads, hashes.filter(h => !parents.includes(h)).sort())
+    // These small examples use a one-byte index per head.
+    assert.deepEqual([...bytes(document(id)).subarray(-heads.length)], heads.map(h => hashes.indexOf(h)))
+    assert.deepEqual(changes.get(1).map(index => actors[index]), expected.map(c => c.actor))
+    assert.deepEqual(changes.get(3), expected.map(c => Number(c.seq)))
+    assert.deepEqual(changes.get(19), expected.map(c => Number(c.start) + c.ops.length - 1))
+    assert.deepEqual(changes.get(64), expected.map(c => c.deps.length))
+    assert.deepEqual(changes.get(67).map(index => hashes[index]), parents)
+    const rows = expected.flatMap(c => c.ops.map(({ id, key, value }) => ({ id, key, value })))
+    if (id === "unowned") rows.push({ id: "2@aa", key: "ghost", value: { null: null } })
+    rows.sort((a, b) => Buffer.compare(Buffer.from(a.key), Buffer.from(b.key)))
+    assert.deepEqual(columns.get(21).map((key, i) => ({
+      id: `${columns.get(35)[i]}@${actors[columns.get(33)[i]]}`,
+      key: bytes(key).toString(),
+      value: [{ null: null }, { bool: false }, { bool: true }][columns.get(86)[i]],
+    })), rows)
+  }
 })
