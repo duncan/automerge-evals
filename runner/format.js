@@ -172,7 +172,7 @@ export function documentBody(changes, ops, o = {}) {
   )
 }
 
-class Cursor {
+export class Cursor {
   constructor(bytes, report) {
     Object.assign(this, { bytes, report, at: 0 })
   }
