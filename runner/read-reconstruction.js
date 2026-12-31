@@ -10,7 +10,7 @@ const MAX_OPS = 512
 const MAX_COUNTER = 65535
 
 const invalidInput = message => Object.assign(Error(message), { kind: "invalid" })
-function invalid(message) {
+export function invalid(message) {
   throw invalidInput(message)
 }
 function unsupported(message) {
@@ -60,7 +60,11 @@ function hashes(c, name) {
 
 const historySpecs = [0x01, 0x03, 0x13, 0x23, 0x40, 0x43, 0x56]
 const documentSpecs = [0x15, 0x21, 0x23, 0x34, 0x42, 0x56, 0x80]
+const registerSpecs = [...documentSpecs, 0x81, 0x83]
 const changeSpecs = [0x15, 0x34, 0x42, 0x56, 0x70]
+// Group members are optional for empty groups. Their lengths are checked
+// against the sum of the counts, not the number of rows.
+const memberFields = new Map([[0x43, "dependency count"], [0x81, "successor count"], [0x83, "successor count"]])
 function metadata(c, allowed) {
   const lengths = new Map()
   let previous = -1
@@ -76,7 +80,7 @@ function metadata(c, allowed) {
     lengths.set(spec, c.leb(false))
   }
   if (lengths.size) for (const spec of allowed) {
-    if (spec === 0x43 || lengths.has(spec)) continue
+    if (memberFields.has(spec) || lengths.has(spec)) continue
     if (allowed !== changeSpecs && (spec === 0x34 || (spec === 0x23 && allowed === historySpecs)))
       unsupported(`omitted column 0x${spec.toString(16)}`)
     invalid(`missing column 0x${spec.toString(16)}`)
@@ -129,9 +133,8 @@ function columns(c, lengths, limit, field) {
   const data = new Map()
   let size
   for (const [spec, length] of lengths) {
-    const group = spec === 0x43
-    const values = column(cursor(c.take(length)), spec,
-      group ? MAX_CHANGES ** 2 : limit, group ? "dependency count" : field)
+    const group = memberFields.get(spec)
+    const values = column(cursor(c.take(length)), spec, group ? MAX_CHANGES ** 2 : limit, group ?? field)
     if (!group) {
       size ??= values.length
       if (size !== values.length) invalid(`column-equal-length: 0x${spec.toString(16)}`)
@@ -223,7 +226,7 @@ export function reconstructBatch(hexArray) {
   return h.result()
 }
 
-function lookup(items, index, name) {
+export function lookup(items, index, name) {
   if (index < 0 || index >= items.length) invalid(`${name} index ${index} out of bounds`)
   return items[Number(index)]
 }
@@ -279,7 +282,9 @@ function distribute(changes, get, actors) {
   }
 }
 
-export function reconstructDocument(hex) {
+// Share the bounded framing, history and optional head-index checks. Only the
+// register witness admits flattened successor IDs alongside the count column.
+export function documentColumns(hex, { successors = false } = {}) {
   bounded(hexSize(hex), MAX_BYTES, "document size")
   const c = body(hex, 0)
   const actors = []
@@ -290,9 +295,22 @@ export function reconstructDocument(hex) {
   }
   const heads = hashes(c, "heads")
   const changeLengths = metadata(c, historySpecs)
-  const opLengths = metadata(c, documentSpecs)
+  const opLengths = metadata(c, successors ? registerSpecs : documentSpecs)
   const changes = changesFromColumns(columns(c, changeLengths, MAX_CHANGES, "changes"), actors)
-  distribute(changes, columns(c, opLengths, MAX_OPS, "assignments"), actors)
+  const get = columns(c, opLengths, MAX_OPS, "assignments")
+  function checkHeads(tips) {
+    if (heads.length !== tips.length || heads.some((head, i) => head !== tips[i])) invalid("head-hash: expected all reconstructed tips")
+    if (!c.done) for (const head of heads) {
+      if (lookup(changes, c.leb(false), "head").hash !== head) invalid("head index does not match hash")
+    }
+    if (!c.done) invalid("trailing document bytes")
+  }
+  return { actors, changes, get, checkHeads }
+}
+
+export function reconstructDocument(hex) {
+  const { actors, changes, get, checkHeads } = documentColumns(hex)
+  distribute(changes, get, actors)
 
   // Resolve document indices to full hashes before sorting immediate parents.
   // Neither the supplied heads nor their optional indices participate in this.
@@ -308,11 +326,6 @@ export function reconstructDocument(hex) {
   }
   changes.forEach(visit)
   const result = h.result()
-  const tips = result.observation.heads
-  if (heads.length !== tips.length || heads.some((head, i) => head !== tips[i])) invalid("head-hash: expected all reconstructed tips")
-  if (!c.done) for (const head of heads) {
-    if (lookup(changes, c.leb(false), "head").hash !== head) invalid("head index does not match hash")
-  }
-  if (!c.done) invalid("trailing document bytes")
+  checkHeads(result.observation.heads)
   return result
 }

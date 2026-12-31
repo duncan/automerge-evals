@@ -20,6 +20,7 @@ import { generate, PROFILES } from "../generators/random.js"
 const str = { type: "string" },
   bool = { type: "boolean" }
 const help = `automerge-eval list | validate | run | interop | replay FILE
+               register-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
                registers --adapter NAME [--manifest FILE] [--seed N] [--json]
                exchange --adapter NAME [--manifest FILE] [--seed N] [--json]
                read-checkpoint --adapter NAME [--manifest FILE] [--seed N] [--json]
@@ -112,7 +113,7 @@ async function main() {
     },
   })
   if (!cmd || o.help) return console.log(help)
-  if (["read-checkpoint", "exchange", "registers"].includes(cmd)) {
+  if (["read-checkpoint", "exchange", "registers", "register-documents"].includes(cmd)) {
     if (arg !== undefined || !o.adapter) throw Error(cmd + " requires --adapter NAME and no positional arguments")
     for (const key of Object.keys(o))
       if (!["adapter", "manifest", "seed", "json"].includes(key)) throw Error(cmd + " does not take --" + key)
@@ -120,12 +121,13 @@ async function main() {
     const { seed } = seeds(o, { count: 1 })
     const { refs } = readManifest(o.manifest)
     if (!Object.hasOwn(refs, o.adapter)) throw Error("unknown adapter " + o.adapter)
-    const run = cmd === "registers" ? (await import("./registers.js")).registers
+    const run = cmd === "register-documents" ? (await import("./register-documents.js")).registerDocuments
+      : cmd === "registers" ? (await import("./registers.js")).registers
       : cmd === "exchange" ? (await import("./exchange.js")).exchange
       : (await import("./read-checkpoint.js")).readCheckpoint
     const report = await run(o.adapter, refs[o.adapter], seed)
     const { evidence, results, ...summary } = report
-    if (cmd === "registers" && !o.json && report.status !== "passed") {
+    if ((cmd === "registers" || cmd === "register-documents") && !o.json && report.status !== "passed") {
       summary.firstFailure = results.find(r => r.status !== "passed")
     }
     console.log(JSON.stringify(o.json ? report : summary, null, 2))
