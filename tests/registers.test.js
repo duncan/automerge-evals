@@ -80,6 +80,7 @@ test("permit either sibling permutation, never a duplicate, omission or dependen
 for (const [label, id, inject] of [
   ["drop equal-valued loser", "equal-values", ({ reply }) => { reply.conflicts = {} }],
   ["choose the larger actor instead of counter", "counter-gap", ({ reply }) => { reply.state.x = { null: null } }],
+  ["choose actor length instead of bytes", "resume-winner", ({ reply }) => { reply.state.x = { bool: true } }],
   ["unescaped pointer", "different-values", ({ reply }) => { reply.conflicts = { "/a/~": Object.values(reply.conflicts)[0] } }],
   ["treat delete as visible null", "both-delete", ({ reply }) => { reply.state.x = { null: null } }],
   ["delete the concurrent survivor", "delete-put", ({ reply }) => { delete reply.state.x }],

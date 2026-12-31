@@ -125,6 +125,9 @@ async function main() {
       : (await import("./read-checkpoint.js")).readCheckpoint
     const report = await run(o.adapter, refs[o.adapter], seed)
     const { evidence, results, ...summary } = report
+    if (cmd === "registers" && !o.json && report.status !== "passed") {
+      summary.firstFailure = results.find(r => r.status !== "passed")
+    }
     console.log(JSON.stringify(o.json ? report : summary, null, 2))
     process.exitCode = report.status === "infrastructure-error" ? 2 : report.status === "passed" ? 0 : 1
     return
