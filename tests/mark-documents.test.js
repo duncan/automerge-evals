@@ -167,7 +167,7 @@ const erased = (() => {
   const seen = [["put", ["t"], { text: "ab" }], ["mark", ["t"], 0, 2, "b", { bool: true }, "none"]].reduce((h, edit) => markEdit(h, "aa", edit), [])
   return { id: "late-into-erased", history: [...markEdit(seen, "bb", s(0, 2, "")), markEdit(seen, "bc", s(1, 0, "R")).at(-1)] }
 })()
-const every = [...scheduled.filter(v => v.id !== erased.id), erased]
+const every = scheduled
 const find = id => scheduled.find(v => v.id === id)
 const core = ["core@1", "text@1", "marks@1", "spans@1", "changes@1", "conflicts@1", "binary@1"]
 const narrow = ["root-text-mark-read@1", "root-text-mark-documents@1"]
@@ -347,8 +347,10 @@ test("a fresh candidate gets the file, then the one change that the writer expor
 
 test("the added vectors reach marks over nothing and the sizes of columns", () => {
   assert.deepEqual(scheduled.slice(0, shared), markVectors(42))
-  const added = scheduled.slice(shared).map(v => v.id).filter(id => id !== erased.id)
-  assert.deepEqual(added, ["only-boundaries", "hidden-rows", "many-pairs", "name-248", "name-249", "value-254", "value-255"])
+  assert.deepEqual(find(erased.id), erased)
+  const added = scheduled.slice(shared).map(v => v.id)
+  assert.deepEqual(added, ["only-boundaries", "hidden-rows", "many-pairs", "name-248", "name-249", "value-254", "value-255",
+    "dead-tail", "flags-late", "late-into-erased"])
   assert.equal(new Set(scheduled.map(v => v.id)).size, scheduled.length)
   const files = (id, cut) => plan(find(id), cut)[0], final = (id, cut) => read(plan(find(id), cut)[1])
   // Only names or values reach 256 bytes, from which the products compress.
@@ -456,7 +458,8 @@ const digests = {
   "counter-10-9": "2578093043ee37d2", "actor-prefix": "b41c3ae7f15143b1", "seeded-42": "36ae32778c79b851",
   "only-boundaries": "06facdab519f0af8", "hidden-rows": "75986dfec8120f4e", "many-pairs": "8c651843069d046c",
   "name-248": "141c64186f505b45", "name-249": "90642867b1777871", "value-254": "0410b8f7c8e96d35",
-  "value-255": "ecbbe5800f43de65", "late-into-erased": "03a97a844b5e4e85",
+  "value-255": "ecbbe5800f43de65", "dead-tail": "ad6708b8e0095d72", "flags-late": "1d513fc29f558d92",
+  "late-into-erased": "03a97a844b5e4e85",
 }
 // Both store the changes that are ready together before any that follow them.
 function rounds(history) {

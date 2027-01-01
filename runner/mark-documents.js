@@ -25,6 +25,12 @@ export function markDocumentVectors(seed) {
   for (let i = 0; i < 62; i++) {
     repeated = mark(repeated, 0, 1, `m${i}`, { bool: i % 2 === 0 }, i % 3 ? "before" : "after")
   }
+  const seen = mark(base("ab"), 0, 2, "b", { bool: true })
+  const splice = (i, n, text) => ["splice", ["t"], i, n, text]
+  const abc = base("abc")
+  const tail = [splice(2, 0, "AB"), splice(1, 1, ""), splice(3, 1, "")].reduce((h, e) => markEdit(h, "bb", e), abc)
+  const first = markEdit(abc, "bc", ["mark", ["t"], 0, 1, "p", { bool: true }, "none"])
+  const late = markEdit(first, "bc", ["mark", ["t"], 0, 3, "b", { bool: true }, "none"])
   return [
     ...markVectors(seed),
     { id: "only-boundaries", history: mark(base(""), 0, 0, "x", { str: "" }, "both") },
@@ -34,6 +40,13 @@ export function markDocumentVectors(seed) {
     // value column includes the single byte of the scalar already in the file.
     ...[248, 249].map(n => ({ id: `name-${n}`, history: mark(base("a"), 0, 1, "a".repeat(n), { bool: false }) })),
     ...[254, 255].map(n => ({ id: `value-${n}`, history: mark(base("a"), 0, 1, "b", { str: "x".repeat(n) }) })),
+    // A concurrent end names the deleted c. It still belongs after AB.
+    { id: "dead-tail", history: [...tail, ...late.slice(1)] },
+    { id: "flags-late", history: [...mark(abc, 0, 2, "b", { bool: true }),
+      markEdit(abc, "bc", ["mark", ["t"], 1, 3, "c", { bool: true }, "both"]).at(-1)] },
+    // The saved text is empty, but R arrives inside a mark that still exists.
+    { id: "late-into-erased", history: [...markEdit(seen, "bb", splice(0, 2, "")),
+      markEdit(seen, "bc", splice(1, 0, "R")).at(-1)] },
   ]
 }
 

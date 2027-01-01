@@ -213,6 +213,7 @@ test("each end keeps its own flag, whatever the text shows", () => {
   // Without any expanding edge a writer may leave the flags out or store them.
   const none = example("typed-none"), rows = none.doc.ops.length, add = column => ({ ...none.doc, edit: c => [...c, column].sort(([a], [b]) => a - b) })
   verifyMarkDocument(encode(add([0x94, uleb(rows)])), none.history)
+  refuses(add([0x94, Buffer.from([1, 0, rows - 1])]), none.history, /^empty boolean run$/)
   refuses(add([0x94, Buffer.from([0, rows])]), none.history, /^wrong expansion for 1@aa$/)
 })
 

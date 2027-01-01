@@ -28,3 +28,5 @@ The [scalar file rules](text-documents.md) still apply. A boundary is a zero-wid
 - `hidden-rows` deletes all 253 scalars inside a mark, then unmarks the empty range. The final continuation reaches 512 operations.
 - `many-pairs` reaches 64 changes after continuation. Repeated begins and ends share anchors.
 - `name-248` and `name-249` put the encoded name column at 255 and 256 bytes. `value-254` and `value-255` do the same for the raw value column, including one byte of scalar text. Both pinned writers start compressing each column at 256 bytes. That policy isn't a requirement on input.
+- `dead-tail` delivers a mark whose end follows a deleted final letter; `flags-late` adds expanding edges after a save with none.
+- `late-into-erased` deletes both marked letters. The early file shows empty text, yet a delayed `R` inserted after the first deleted letter must be bold. Dropping either the hidden mark or its anchor can give the wrong answer.

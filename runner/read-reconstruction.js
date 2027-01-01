@@ -144,12 +144,13 @@ function payloads() {
 }
 
 // No unbounded array creation or rounding of LEBs through Number.
-function column(c, spec, limit, field, nullable, inserts) {
+function column(c, spec, limit, field, nullable, inserts, strictFlags) {
   const values = []
   if ((spec & 7) === 4) {
     let insert = false
     while (!c.done) {
       const n = bounded(c.leb(false), limit - values.length, field)
+      if (strictFlags && !n && (insert || values.length)) invalid("empty boolean run")
       if (insert && n && !inserts) unsupported("insert operation")
       for (let i = 0; i < n; i++) values.push(insert)
       insert = !insert
@@ -205,7 +206,7 @@ function columns(c, { lengths, compressed }, limit, field, allowed, payload) {
     }
     const group = memberFields.get(spec)
     const nullable = nullableSpecs.get(allowed)?.includes(spec) ?? false
-    const values = column(cursor(bytes), spec, group ? MAX_CHANGES ** 2 : limit, group ?? field, nullable, inserts)
+    const values = column(cursor(bytes), spec, group ? MAX_CHANGES ** 2 : limit, group ?? field, nullable, inserts, allowed === markSpecs)
     if (nullable && values.every(v => v === null)) invalid(`all-null column 0x${spec.toString(16)}`)
     if (!group) {
       size ??= values.length
