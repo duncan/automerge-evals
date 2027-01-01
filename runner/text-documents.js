@@ -25,6 +25,16 @@ export function textDocumentVectors(seed) {
       next: s(65, 1, ""), late: s(1, 0, "y"), last: s(0, 1, "z"), fresh: s(1, 1, "!") },
     { id: "many-deletes", base: many, left: [s(0, 1, "")], right: [s(1, 1, "")], next: s(0, 0, "N"),
       late: s(1, 0, "L"), last: s(0, 2, ""), fresh: s(0, 0, "F") },
+    // R arrives under hidden b after reopening. Its ID puts it between
+    // b's younger child A and older child c, not immediately after a.
+    { id: "tombstone-family", base: make("abc"), left: [s(3, 0, "."), s(2, 0, "A"), s(1, 1, "")], right: [],
+      next: s(3, 0, "N"), late: s(2, 0, "R"), last: s(2, 1, ""), fresh: s(2, 0, "F") },
+    { id: "tombstone-tail", base: make("abc"), left: [s(1, 2, "")], right: [s(3, 0, "R"), s(3, 1, "")],
+      next: s(1, 0, "N"), late: s(3, 0, "L"), last: s(1, 1, ""), fresh: s(2, 0, "F") },
+    // Concurrent deletions interleave two actors' successor IDs. The last
+    // scalar starts with just one successor and gains another on delivery.
+    { id: "shared-crossing", base: make("x".repeat(127)), left: [s(0, 127, "")], right: [s(0, 126, "")],
+      next: s(0, 0, "N"), late: s(0, 1, ""), last: s(0, 1, "x"), fresh: s(0, 1, "") },
     // 254 operations at creation, 253 inferred deletes and five more rows.
     { id: "full-history", base: make("x".repeat(252) + "💡"), left: [s(0, 253, "")], right: [],
       next: s(0, 0, "n"), late: s(253, 0, "l"), last: s(0, 2, ""), fresh: s(0, 0, "!") },

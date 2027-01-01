@@ -9,7 +9,7 @@ Can a file with **no visible letters** still anchor a later edit to a deleted ch
 
 ## Six files, nine independent processes
 
-Run each of [34 histories](../runner/text-documents.js) with the candidate in each role against Rust and JavaScript: **136 routes**. One delivery order (`right-first`). A is `writer` and B is `reader` in the report; both write and read files. Each numbered step starts a new process, resets it and checks its capabilities. A load receives only the exact preceding save named below and an actor, never a companion history.
+Run each of [37 histories](../runner/text-documents.js) with the candidate in each role against Rust and JavaScript: **148 routes**. One delivery order (`right-first`). A is `writer` and B is `reader` in the report; both write and read files. Each numbered step starts a new process, resets it and checks its capabilities. A load receives only the exact preceding save named below and an actor, never a companion history.
 
 1. A imports the generated creation and any prefix changes. Check and save `base`.
 2. B loads `base` as the left actor, authors `left` edits and retains their actual deltas.
@@ -33,9 +33,11 @@ The binary layout follows the [format draft](https://github.com/automerge/autome
 
 ## Distinguishing cases
 
-Use the 30 scalar splice schedules plus four original cases:
+Use the 30 scalar splice schedules plus seven original cases:
 
 - `bare`: only the root text exists. A later empty string still contains invisible insertion rows.
 - `column-edge`: 63 four-byte letters and `abc` give 255 raw bytes. `right` adds one byte. `joined` removes the first letter but not its four bytes in storage.
 - `many-deletes`: twelve actors concurrently delete the same two letters, leaving two groups of twelve successors. A later edit joins the heads.
+- `tombstone-family`: `late` adds `R` to a deleted `b` after a reopen. It belongs between two surviving children, not immediately after the nearest visible predecessor. `tombstone-tail` checks the end of a deleted run.
+- `shared-crossing`: two actors delete overlapping runs of 127 and 126 letters. The successor columns reach the compression threshold before the text column.
 - `full-history`: 254 operations at creation and 253 deletions produce a visibly empty `joined` file. `late` attaches to its deleted final scalar. The final history reaches 512 operations, counting inferred deletions.
