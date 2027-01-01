@@ -20,6 +20,7 @@ import { generate, PROFILES } from "../generators/random.js"
 const str = { type: "string" },
   bool = { type: "boolean" }
 const help = `automerge-eval list | validate | run | interop | replay FILE
+               map-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
                nested-maps --adapter NAME [--manifest FILE] [--seed N] [--json]
                register-histories --adapter NAME [--manifest FILE] [--seed N] [--count N] [--json]
                repeat-put --adapter NAME [--manifest FILE] [--seed N] [--json]
@@ -116,7 +117,17 @@ async function main() {
     },
   })
   if (!cmd || o.help) return console.log(help)
-  if (["read-checkpoint", "exchange", "registers", "register-documents", "repeat-put", "register-histories", "nested-maps"].includes(cmd)) {
+  const checkpoints = {
+    "read-checkpoint": async () => (await import("./read-checkpoint.js")).readCheckpoint,
+    exchange: async () => (await import("./exchange.js")).exchange,
+    registers: async () => (await import("./registers.js")).registers,
+    "register-documents": async () => (await import("./register-documents.js")).registerDocuments,
+    "repeat-put": async () => (await import("./repeat-put.js")).repeatPut,
+    "register-histories": async () => (await import("./register-histories.js")).registerHistories,
+    "nested-maps": async () => (await import("./nested-maps.js")).nestedMaps,
+    "map-documents": async () => (await import("./map-documents.js")).mapDocuments,
+  }
+  if (Object.hasOwn(checkpoints, cmd)) {
     if (arg !== undefined || !o.adapter) throw Error(cmd + " requires --adapter NAME and no positional arguments")
     for (const key of Object.keys(o))
       if (!(cmd === "register-histories" && key === "count") && !["adapter", "manifest", "seed", "json"].includes(key)) throw Error(cmd + " does not take --" + key)
@@ -125,16 +136,10 @@ async function main() {
     const { seed, count } = seeds(o, { count: 1 })
     const { refs } = readManifest(o.manifest)
     if (!Object.hasOwn(refs, o.adapter)) throw Error("unknown adapter " + o.adapter)
-    const run = cmd === "nested-maps" ? (await import("./nested-maps.js")).nestedMaps
-      : cmd === "register-histories" ? (await import("./register-histories.js")).registerHistories
-      : cmd === "repeat-put" ? (await import("./repeat-put.js")).repeatPut
-      : cmd === "register-documents" ? (await import("./register-documents.js")).registerDocuments
-      : cmd === "registers" ? (await import("./registers.js")).registers
-      : cmd === "exchange" ? (await import("./exchange.js")).exchange
-      : (await import("./read-checkpoint.js")).readCheckpoint
+    const run = await checkpoints[cmd]()
     const report = await run(o.adapter, refs[o.adapter], seed, count)
     const { evidence, results, ...summary } = report
-    if ((cmd === "registers" || cmd === "register-documents" || cmd === "repeat-put" || cmd === "register-histories" || cmd === "nested-maps") && !o.json && report.status !== "passed") {
+    if (cmd !== "read-checkpoint" && cmd !== "exchange" && !o.json && report.status !== "passed") {
       summary.firstFailure = results.find(r => r.status !== "passed")
     }
     console.log(JSON.stringify(o.json ? report : summary, null, 2))
