@@ -14,7 +14,20 @@ export function listCounterDocumentVectors(seed) {
   const inc = n => ["inc", path, String(n)], insert = n => ["insert", path, c(n)]
   const bare = edit([], "aa", ["put", [path[0]], { list: [] }])
   const repeated = Array.from({ length: 56 }).reduce(h => edit(h, "aa", inc(1)), edit(bare, "aa", insert(-56)))
+  const at = i => [path[0], i], t = { bool: true }, n = { null: null }
+  const chain = [t, c(10), n].reduce((h, value, i) => edit(h, "aa", ["insert", at(i), value]), bare)
+  // The younger sibling belongs before the middle slot's whole subtree,
+  // even when the middle slot is empty and a still younger child arrives.
+  const sibling = edit(chain, "ad", ["insert", at(1), t]).at(-1)
+  const mixed = [...chain, sibling, edit(chain, "ab", ["put", at(1), c(3)]).at(-1),
+    edit(chain, "ac", ["put", at(1), t]).at(-1)]
   const histories = [...listCounterVectors(seed),
+    { id: "vanished-anchor", base: mixed, rightActor: "bb00",
+      left: [["put", at(2), t]], right: [["inc", at(2), "1"]], next: [["put", at(2), c(4)]],
+      late: ["insert", at(3), c(7)], last: ["inc", at(2), "1"], fresh: [["inc", at(3), "2"]] },
+    { id: "restored", base: [...chain, sibling], rightActor: "bb00",
+      left: [["del", at(2)]], right: [["inc", at(2), "5"]], next: [["put", at(2), c(4)]],
+      late: ["put", at(2), c(3)], last: ["inc", at(2), "1"], fresh: [["inc", at(3), "2"]] },
     { id: "many-links", base: repeated, rightActor: "bb00", left: [inc(0)], right: [inc(-2)],
       next: [inc(2)], late: inc(-1), last: inc(1), fresh: [["del", path]] },
     { id: "bare", base: bare, rightActor: "bb00", left: [], right: [insert(-65)],
@@ -25,6 +38,9 @@ export function listCounterDocumentVectors(seed) {
   ]
   // A separate cut for each edit, even a no-op. In particular a file
   // intervenes between next and follow in both #1847 histories.
+  for (const v of histories) {
+    if (!v.next.length || v.next.length > 3 || !v.fresh.length || v.fresh.length > 2) throw Error("unexpected edit count")
+  }
   return histories.map(({ next: [next, follow, then], fresh: [fresh, final], ...v }) =>
     ({ ...v, next, ...(follow && { follow }), ...(then && { then }), fresh, ...(final && { final }) }))
 }
