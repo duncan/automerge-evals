@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "counter-beyond-safe-local",
+  "category": "regressions",
+  "source": "https://github.com/automerge/automerge/issues/1852",
+  "description": "Reload a list counter at -(2^53 + 3), then increment it back into the safe range without rounding the intermediate value.",
+  "basis": "invariant",
+  "xfail": {
+    "javascript": {
+      "step": 6,
+      "reject": "Cannot mix BigInt and other types",
+      "reason": "Incrementing a reloaded list counter below Number.MIN_SAFE_INTEGER mixes a BigInt value with a number delta.",
+      "issue": "https://github.com/automerge/automerge/issues/1852"
+    }
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["items"], {"list": []}], ["insert", ["items", 0], {"counter": "-9007199254740990"}]]},
+    {"op": "edit", "doc": "a", "do": [["inc", ["items", 0], "-5"]]},
+    {"op": "save", "doc": "a", "as": "file"},
+    {"op": "load", "doc": "b", "actor": "bb", "data": "file"},
+    {"op": "edit", "doc": "b", "do": [["inc", ["items", 0], "6"]]},
+    {"op": "check", "doc": "b", "as": "after", "expect": {"state": {"items": {"list": [{"counter": "-9007199254740989"}]}}, "changeCount": 3}}
+  ]
+}

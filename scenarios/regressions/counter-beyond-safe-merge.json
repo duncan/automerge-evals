@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "id": "counter-beyond-safe-merge",
+  "category": "regressions",
+  "source": "https://github.com/automerge/automerge/issues/1852",
+  "description": "Merge a concurrent decrement into a counter at 2^53 + 3. The result is safe to read and the merged document must still be editable.",
+  "basis": "invariant",
+  "xfail": {
+    "javascript": {
+      "step": 6,
+      "reject": "cannot increment a non-numeric value",
+      "reason": "Merging a decrement into a counter above Number.MAX_SAFE_INTEGER rejects its BigInt value.",
+      "issue": "https://github.com/automerge/automerge/issues/1852"
+    }
+  },
+  "steps": [
+    {"op": "create", "doc": "a", "actor": "aa"},
+    {"op": "edit", "doc": "a", "do": [["put", ["c"], {"counter": "9007199254740990"}]]},
+    {"op": "fork", "doc": "b", "from": "a", "actor": "bb"},
+    {"op": "edit", "doc": "a", "do": [["inc", ["c"], "5"]]},
+    {"op": "edit", "doc": "b", "do": [["inc", ["c"], "-6"]]},
+    {"op": "merge", "doc": "a", "from": "b"},
+    {"op": "check", "doc": "a", "as": "merged", "expect": {"state": {"c": {"counter": "9007199254740989"}}, "changeCount": 3}},
+    {"op": "edit", "doc": "a", "do": [["inc", ["c"], "1"]]},
+    {"op": "check", "doc": "a", "as": "after", "expect": {"state": {"c": {"counter": "9007199254740990"}}, "changeCount": 4}}
+  ]
+}

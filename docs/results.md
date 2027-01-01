@@ -14,6 +14,8 @@ Differences that a scenario expects from a particular build. If one starts to pa
 * `change-message-empty` · An empty message stays in the document that made it, and is missing where the same change is applied
 * `concurrent-list` · @automerge/automerge 3.5.0 and 3.6.0: list.insertAt encodes 0 as float64 instead of int (splice_from_hydrate) ([automerge/automerge#1839](https://github.com/automerge/automerge/issues/1839))
 * `conflict-values-unicode` · automerge-swift 0.7.2 getAll returns Set&lt;Value> using Swift String canonical Unicode equivalence, collapsing NFC é and NFD e\u0301 into one set element
+* `counter-beyond-safe-local` · Incrementing a reloaded list counter below Number.MIN_SAFE_INTEGER mixes a BigInt value with a number delta. ([automerge/automerge#1852](https://github.com/automerge/automerge/issues/1852))
+* `counter-beyond-safe-merge` · Merging a decrement into a counter above Number.MAX_SAFE_INTEGER rejects its BigInt value. ([automerge/automerge#1852](https://github.com/automerge/automerge/issues/1852))
 * `counter-candidates` · @automerge/automerge 3.5.0 and 3.6.0: returns visible counter 6 before reload and 8 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
 * `counter-max-safe-integer` · A counter incremented to Number.MAX_SAFE_INTEGER becomes a BigInt in JS, so merging another increment throws. ([automerge/automerge#1852](https://github.com/automerge/automerge/issues/1852))
 * `cursor-before-concurrent-sibling` · The cursor jumps past the concurrent sibling inserted before it, even though that sibling was visible when the cursor was created. ([automerge/automerge#1843](https://github.com/automerge/automerge/issues/1843))
@@ -43,7 +45,7 @@ Differences that a scenario expects from a particular build. If one starts to pa
 * `mixed-increment` · @automerge/automerge 3.5.0 and 3.6.0: returns visible counter 5 before reload and 15 after save/load with unchanged heads and conflict candidates ([automerge/automerge#1829](https://github.com/automerge/automerge/issues/1829))
 * `past-after-merge` · Reading a loaded document at a past version panics after some merges ([automerge/automerge#1327](https://github.com/automerge/automerge/issues/1327))
 * `past-conflict-whole` · A clone of an old version leaves out the conflicts in nested maps and lists that a later edit resolved
-* `patch-counter-rounded` · Patches give the change in a counter as a floating-point number, which rounds past 2^53 ([automerge/automerge#1852](https://github.com/automerge/automerge/issues/1852))
+* `patch-counter-rounded` · Patches give the change in a counter as a floating-point number, which rounds past 2^53 ([automerge/automerge#1869](https://github.com/automerge/automerge/issues/1869))
 * `patch-list-last-counter` · Merging an increment of the last list item with an insert after it panics
 * `patch-list-last-counter` · A merge that increments the last list item and adds another gives the new item the counter's index
 * `patch-list-winner` · A diff gives a losing value of a list item when its writer had set the item twice ([automerge/automerge#1848](https://github.com/automerge/automerge/issues/1848))
