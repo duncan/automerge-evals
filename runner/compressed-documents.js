@@ -65,6 +65,18 @@ function fan(concurrent) {
     next: inc(0), last: ["del", ["l", 0]], flags: [links, links, links] }
 }
 
+// Twelve layers of five concurrent increments. Each author names the five
+// heads of the previous layer. Both directories need inflation on the same file.
+function layers() {
+  let past = base()
+  for (let i = 0; i < 12; i++) {
+    const layer = ["01", "02", "03", "04", "05"].map(actor => edit(past, actor, inc(2147483647)).at(-1))
+    past = [...past, ...layer]
+  }
+  return { id: "both-tables", base: past, next: inc(-1), last: inc(0),
+    history: [0x43], flags: [[0x57], [0x57], [0x57]] }
+}
+
 export function compressionVectors(seed) {
   const hash = createHash("sha256").update(`column-v1:${seed}`).digest()
   const key = `\ufeff/~${hash.toString("hex")}`
@@ -74,7 +86,7 @@ export function compressionVectors(seed) {
       flags: [[], [0x57], [0x57]] },
     { id: `seeded-${seed}`, base: edit(wide(key, varied), "aa", inc(1, key)), next: inc(-64, key), last: ["del", [key, 0]],
       flags: [[0x57], [0x57], [0x57]] },
-    fan(false), fan(true),
+    fan(false), fan(true), layers(),
   ]
 }
 
@@ -85,7 +97,7 @@ export function compressionRoute(peers, v, order, writer, reader, session) {
   const masks = new Map([[v.base, v.flags[0]], [next, v.flags[1]], [last, v.flags[2]]])
   function verify(hex, transactions) {
     const flags = witness(hex, transactions)
-    compare({ history: [], operations: masks.get(transactions) }, flags, "$/compressed")
+    compare({ history: v.history ?? [], operations: masks.get(transactions) }, flags, "$/compressed")
   }
   return documentRoute({ profile, verify, cuts, peers, v, order, writer, reader, session }, async open => {
     await open(writer, "prepare", async p => {
