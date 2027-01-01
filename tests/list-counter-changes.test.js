@@ -322,6 +322,20 @@ for (const v of vectors.filter(v => v.twin)) {
   })
 }
 
+test("an interrupted probe retains the original live observation failure", async () => {
+  for (const status of ["failed", "infrastructure-error"]) {
+    const inject = onCandidate(p => {
+      if (p.op === "edit" && p.edits.length === 2) throw Object.assign(Error("probe interrupted"), { status })
+      return repeat(true)(p)
+    })
+    const route = await run(find("counted-once"), "candidate", { inject })
+    failedAt(route, "candidate:next:0:probe:edit", status)
+    assert.equal(route.result.firstFailure.stage, "candidate:next:0:inspect")
+    assert.match(route.result.firstFailure.error, /difference at/)
+    assert.ok(!route.result.probe)
+  }
+})
+
 test("a probe keeps only a single change of bounded size", async () => {
   const v = find("counted-once"), limit = "0".repeat(8192)
   for (const [reply, actual] of [[[], null], [["00", "00"], null], [[limit + "00"], null], [[limit], [limit]]]) {

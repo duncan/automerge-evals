@@ -45,12 +45,12 @@ export async function branchRoute({ profile, project, editModel }, peers, v, wri
             if (probe && i === 0 && edits.length === 2 && error instanceof Difference && stage.endsWith(":inspect")) {
               const heads = cut(local).observation.heads
               const expected = editModel(local, actor, edits[1]).slice(local.length).map(tx => tx.bytes)
-              const firstFailure = stage
+              result.firstFailure = { stage, error: error.message.slice(0, 512) }
               at(step + ":probe:edit")
               compare(null, await send("edit", { do: [edits[1]] }))
               at(step + ":probe:delta")
               const actual = await send("changes", { since: heads })
-              stage = firstFailure
+              stage = result.firstFailure.stage
               result.probe = { expected, actual: actual.length === 1 && actual[0].length <= 8192 ? actual : null }
             }
             throw error
