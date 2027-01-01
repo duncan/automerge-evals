@@ -22,6 +22,7 @@ const str = { type: "string" },
 const help = `automerge-eval list | validate | run | interop | replay FILE
                list-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
                list-changes --adapter NAME [--manifest FILE] [--seed N] [--json]
+               counter-changes --adapter NAME [--manifest FILE] [--seed N] [--json]
                map-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
                nested-maps --adapter NAME [--manifest FILE] [--seed N] [--json]
                register-histories --adapter NAME [--manifest FILE] [--seed N] [--count N] [--json]
@@ -129,6 +130,7 @@ async function main() {
     "nested-maps": async () => (await import("./nested-maps.js")).nestedMaps,
     "list-documents": async () => (await import("./list-documents.js")).listDocuments,
     "list-changes": async () => (await import("./list-changes.js")).listChanges,
+    "counter-changes": async () => (await import("./counter-changes.js")).counterChanges,
     "map-documents": async () => (await import("./map-documents.js")).mapDocuments,
   }
   if (Object.hasOwn(checkpoints, cmd)) {
