@@ -41,6 +41,7 @@ jobs:
       - run: ./automerge-eval nested-maps --adapter rust --seed 42
       - run: ./automerge-eval map-documents --adapter rust --seed 42
       - run: ./automerge-eval list-changes --adapter rust --seed 42
+      - run: ./automerge-eval counter-changes --adapter rust --seed 42
       - run: ./automerge-eval list-documents --adapter rust --seed 42
       - name: Guard historical Rust checkpoint coverage
         if: runner.os == 'Linux'
