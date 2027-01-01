@@ -107,8 +107,10 @@ function slotsOf(history) {
 }
 
 // The pinned gap as a condition on each slot: follow the last begin that expands
-// or end that does not, unless it lies in a mark that expands at its begin and
-// lies in the gap whole. Each fault is a plausible other choice.
+// or end that does not, unless it belongs to or lies in a mark that is passed
+// over. That is one that expands at its begin and lies in the gap whole, but not
+// if its begin lies in another that is passed over and ends first. Then its end
+// counts by itself. Each fault is a plausible other choice.
 function anchorAt(history, index, fault) {
   const slots = slotsOf(history), shown = slots.filter(slot => slot.shown), at = slot => slots.indexOf(slot)
   const from = index ? at(shown[index - 1]) + 1 : 0, to = index < shown.length ? at(shown[index]) : slots.length
@@ -121,10 +123,12 @@ function anchorAt(history, index, fault) {
     return slots.some((slot, i) => slot.shown && at(begins.get(mark)) < i && i < end)
   })
   if (fault === "the last edge of any kind") return edges.at(-1)?.id ?? before
-  const closed = edges.flatMap((slot, i) => {
+  const whole = edges.flatMap((slot, i) => {
     const end = edges.findIndex((other, j) => j > i && other.mark === slot.mark)
     return slot.expand && end >= 0 && fault !== "marks over nothing are entered" ? [[i, end]] : []
   })
+  const passes = ([from, to]) => fault === "crossed marks are both passed over" || !whole.some(other => other[0] < from && from < other[1] && other[1] < to && passes(other))
+  const closed = whole.filter(passes)
   const expands = slot => fault === "no mark expands" ? false : fault === "every mark expands" ? true : slot.expand
   const stops = edges.filter((slot, i) => expands(slot) === (slot.action === "markBegin") && !closed.some(([a, b]) => a <= i && i <= b))
   if (fault === "the letter before") stops.length = 0
@@ -219,12 +223,19 @@ const edges = vector("edges", "t", "xx", [["_head", "2@aa", "m", yes, true, true
   left: [[1, 0, "x"], [0, 1, ""]], right: [[1, 0, "x"], [3, 0, "💡"]],
   next: [0, 2, "x"], late: [1, 1, ""], last: [1, 2, "x"], fresh: [2, 0, "é"],
 })
+// The mark p begins, then q, then p ends and q ends. With every letter gone, p is
+// passed over together with the beginning of q. So text follows the end of q,
+// though it would be just as plain in front of both.
+const crossed = vector("crossed", "t", "abc", [["_head", "3@aa", "p", yes, true, false], ["2@aa", "4@aa", "q", yes, true, false]], {
+  left: [[0, 3, ""], [0, 0, "x"]], right: [[1, 1, ""], [1, 0, "x"]],
+  next: [0, 1, "x"], late: [0, 1, ""], last: [0, 1, "x"], fresh: [1, 1, "é"],
+})
 // Hardly anything happens, beside a mark over nothing that expands both ways. One
 // no-op has two heads before it, and the resumed writer makes no change.
 const quiet = vector("quiet", "t", "[]", [["2@aa", "4@aa", "m", yes, true, true]], {
   left: [[0, 0, ""], [0, 1, "("]], right: [[1, 0, ""], [1, 0, "x"]], next: [3, 0, ""], late: [0, 0, ""], last: [1, 0, ""], fresh: [1, 0, ""],
 })
-const own = [mixed, long, edges, quiet]
+const own = [mixed, long, edges, crossed, quiet]
 const scheduled = markedInputs(42), all = [...own, ...scheduled]
 const actorsOf = v => [v.leftActor ?? "bb", v.rightActor ?? "bc"]
 
@@ -391,6 +402,14 @@ for (const [v, shown, changes] of [
     left: [["6@aa x"], cut("2@aa")], right: [["6@aa x"], ["7@aa 💡"]], next: [["6@aa x", ...cut("8@bc", "8@bb")]],
     late: [cut("8@bc")], last: [["10@bb x", ...cut("3@aa", "9@bc")]], fresh: [["7@aa é"]],
   }],
+  [crossed, [
+    ["[a|p][b|p,q][c|q]", "", "x", "[x|q]x", "xx", "xx", "xx", "xé"],
+    ["[a|p][b|p,q][c|q]", "[a|p][c|q]", "[a|p][xc|q]", "[xc|q]", "xx", "xx", "xé"],
+    ["xx", "xé"],
+  ], {
+    left: [cut("2@aa", "3@aa", "4@aa"), ["8@aa x"]], right: [cut("3@aa"), ["6@aa x"]], next: [["_head x", ...cut("10@bc")]],
+    late: [cut("2@aa")], last: [["_head x", ...cut("13@bb")]], fresh: [["8@aa é", ...cut("12@bb")]],
+  }],
   [quiet, [
     ["[]", "[]", "(]", "(x]", "(x]", "(x]", "(x]", "(x]"], ["[]", "[]", "[x]", "[x]", "(x]", "(x]", "(x]"], ["(x]", "(x]"],
   ], { left: [["_head (", ...cut("2@aa")]], right: [["2@aa x"]], next: [], late: [], last: [], fresh: [] }],
@@ -490,7 +509,7 @@ test("reject a no-op that leaves a trace", async () => {
 // makes it. Those marked true are also made where the text looks right.
 const wrongWriters = {
   "the letter before": false, "the first edge": true, "the last edge of any kind": false, "marks over nothing are entered": false,
-  "removals have no edges": true, "marks that show nowhere have no edges": false, "no mark expands": false, "every mark expands": false,
+  "crossed marks are both passed over": true, "removals have no edges": true, "marks that show nowhere have no edges": false, "no mark expands": false, "every mark expands": false,
   "the nearest letter, even if deleted": true, "deletions come first": true, "a run is written from its end": true, "another equal letter is deleted": true,
 }
 async function exposed(faults, vectors = all) {
@@ -521,7 +540,7 @@ for (const [fault, alike] of Object.entries(wrongWriters)) test(`reject a change
 
 test("a resumed writer needs the flags of marks it was handed, and a peer's edges", async () => {
   // Each is right until the fresh process, which has seen no edit but its own.
-  for (const [v, fault] of [[mixed, "no mark expands"], [edges, "the letter before"]]) {
+  for (const [v, fault] of [[mixed, "no mark expands"], [edges, "the letter before"], [crossed, "crossed marks are both passed over"]]) {
     const route = await run(v, "candidate", { author: (history, { actor, at }, edit) => at === 2 && write(history, actor, edit, fault) })
     failedAt(route, "candidate:fresh:fresh:0:delta")
     assert.equal(route.processes[2].deliveries[0], route.result.handover)
