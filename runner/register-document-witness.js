@@ -103,8 +103,8 @@ function verifyRows(get, actors, transactions, profile) {
   if (raw.length !== rawOffset) invalid("extra value data")
 }
 
-function verifyDocument(hex, transactions, profile) {
-  const { changes, actors, get, checkHeads } = documentColumns(hex, profile)
+function verifyDocument(hex, transactions, profile, options) {
+  const { changes, actors, get, checkHeads, expanded } = documentColumns(hex, profile, options)
   if (!same(actors, [...new Set(transactions.map(tx => tx.actor))].sort())) invalid(`${profile} actors`)
   if (changes.length !== transactions.length) invalid(`${profile} change count`)
   verifyRows(get, actors, transactions, profile)
@@ -127,6 +127,7 @@ function verifyDocument(hex, transactions, profile) {
     tips.add(change.hash)
   }
   checkHeads([...tips].sort())
+  return expanded
 }
 
 export function verifyRegisterDocument(hex, transactions) {
@@ -156,4 +157,12 @@ export function verifyCounterDocument(hex, transactions) {
 // that difference. Saves with a compressed column are unsupported here, as above.
 export function verifyListCounterDocument(hex, transactions) {
   verifyDocument(hex, transactions, "list-counter")
+}
+
+// The same history and rows, with any column of either directory stored plain or
+// compressed. Return the plain specs of the compressed ones as numbers in file
+// order, by directory: {history, operations}. Raw values are 0x57, not 0x5f.
+// Which columns a product should compress is for the caller to judge.
+export function verifyCompressedListCounterDocument(hex, transactions) {
+  return verifyDocument(hex, transactions, "list-counter", { compressed: true })
 }

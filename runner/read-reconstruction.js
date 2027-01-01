@@ -1,6 +1,7 @@
 // Independent of adapters and companion payloads. See docs/read-checkpoint.md for the
 // profile. In particular, document columns need not use the canonical change RLE.
 import { createHash } from "node:crypto"
+import { inflateRawSync } from "node:zlib"
 import { Cursor, changeBody, changeWitness, chunk, DEFLATE } from "./format.js"
 
 const MAX_BYTES = 1024 * 1024
@@ -72,18 +73,22 @@ const nullableSpecs = new Map([[mapSpecs, [0x01, 0x02]], [listSpecs, listNullabl
 // Group members are optional for empty groups. Their lengths are checked
 // against the sum of the counts, not the number of rows.
 const memberFields = new Map([[0x43, "dependency count"], [0x81, "successor count"], [0x83, "successor count"]])
-function metadata(c, allowed) {
-  const lengths = new Map()
+// Keyed by plain spec. When opted in, a document column may also have the DEFLATE
+// bit, which is no part of its identity: order and uniqueness ignore it.
+function metadata(c, allowed, payload) {
+  const lengths = new Map(), compressed = new Set()
   let previous = -1
   // At most allowed.length distinct specs can pass, even with a huge count.
   for (let n = c.leb(false); n; n--) {
-    const spec = bounded(c.leb(false), 0xff, "column spec")
-    if (spec & DEFLATE && allowed === changeSpecs) invalid("compressed change column")
-    if (spec & DEFLATE) unsupported("compressed column")
+    const stored = bounded(c.leb(false), 0xff, "column spec")
+    if (stored & DEFLATE && allowed === changeSpecs) invalid("compressed change column")
+    if (stored & DEFLATE && !payload) unsupported("compressed column")
+    const spec = stored & ~DEFLATE
     if (lengths.has(spec)) invalid("column-unique")
     if (spec < previous) invalid("column-order")
     if (!allowed.includes(spec)) unsupported(`column 0x${spec.toString(16)}`)
     previous = spec
+    if (stored & DEFLATE) compressed.add(spec)
     lengths.set(spec, c.leb(false))
   }
   // Root-only rows omit every object and element column, never just some. Once
@@ -97,10 +102,42 @@ function metadata(c, allowed) {
       unsupported(`omitted column 0x${spec.toString(16)}`)
     invalid(`missing column 0x${spec.toString(16)}`)
   }
-  return lengths
+  return { lengths, compressed }
 }
 
-// No unbounded array creation, deflate, or rounding of LEBs through Number.
+// One budget serves the data of every column in both directories, as stored if
+// plain and as expanded if compressed, charged in file order.
+// Node ignores bytes after the final DEFLATE block, so compare what it consumed.
+// Of its errors, only those about the stream or the limit concern the input.
+function payloads() {
+  let remaining = MAX_BYTES
+  const exceeded = () => unsupported(`column data exceeds ${MAX_BYTES}`)
+  function charge(bytes) {
+    if (bytes.length > remaining) exceeded()
+    remaining -= bytes.length
+    return bytes
+  }
+  return (bytes, spec, compressed) => {
+    if (!compressed) return charge(bytes)
+    const field = `compressed column 0x${spec.toString(16)}`
+    let result
+    try {
+      // One more than remains, since Node takes no limit of zero.
+      result = inflateRawSync(bytes, { info: true, maxOutputLength: remaining + 1 })
+    } catch (error) {
+      if (error.code === "ERR_BUFFER_TOO_LARGE") exceeded()
+      if (["Z_DATA_ERROR", "Z_BUF_ERROR"].includes(error.code)) invalid(`malformed ${field}`)
+      throw error
+    }
+    const { buffer, engine } = result
+    charge(buffer)
+    if (engine.bytesWritten !== bytes.length) invalid(`trailing data in ${field}`)
+    if (!buffer.length) invalid(`empty ${field}`)
+    return buffer
+  }
+}
+
+// No unbounded array creation or rounding of LEBs through Number.
 function column(c, spec, limit, field, nullable, inserts) {
   const values = []
   if (spec === 0x34) {
@@ -146,21 +183,23 @@ function column(c, spec, limit, field, nullable, inserts) {
   }
   return values
 }
-function columns(c, lengths, limit, field, allowed) {
+function columns(c, { lengths, compressed }, limit, field, allowed, payload) {
   const data = new Map()
   const inserts = allowed === listSpecs || allowed === listCounterSpecs
   let size
   for (const [spec, length] of lengths) {
+    const stored = c.take(length)
+    const bytes = payload ? payload(stored, spec, compressed.has(spec)) : stored
     // Raw value bytes have no rows of their own. Only the caller, knowing each
     // row's tag and length, can divide them.
     if (spec === 0x57) {
-      if (!length) invalid("empty value column")
-      data.set(spec, c.take(length))
+      if (!bytes.length) invalid("empty value column")
+      data.set(spec, bytes)
       continue
     }
     const group = memberFields.get(spec)
     const nullable = nullableSpecs.get(allowed)?.includes(spec) ?? false
-    const values = column(cursor(c.take(length)), spec, group ? MAX_CHANGES ** 2 : limit, group ?? field, nullable, inserts)
+    const values = column(cursor(bytes), spec, group ? MAX_CHANGES ** 2 : limit, group ?? field, nullable, inserts)
     if (nullable && values.every(v => v === null)) invalid(`all-null column 0x${spec.toString(16)}`)
     if (!group) {
       size ??= values.length
@@ -317,8 +356,10 @@ const layouts = {
   atomic: documentSpecs, register: registerSpecs, map: mapSpecs, list: listSpecs, counter: counterSpecs,
   "list-counter": listCounterSpecs,
 }
-export function documentColumns(hex, layout = "atomic") {
-  const opSpecs = layouts[layout]
+// Compressed columns are opt-in. The checksum covers the document as stored, and
+// each expanded column then has to meet every rule for a plain one.
+export function documentColumns(hex, layout = "atomic", { compressed = false } = {}) {
+  const opSpecs = layouts[layout], payload = compressed ? payloads() : undefined
   bounded(hexSize(hex), MAX_BYTES, "document size")
   const c = body(hex, 0)
   const actors = []
@@ -328,10 +369,10 @@ export function documentColumns(hex, layout = "atomic") {
     actors.push(id)
   }
   const heads = hashes(c, "heads")
-  const changeLengths = metadata(c, historySpecs)
-  const opLengths = metadata(c, opSpecs)
-  const changes = changesFromColumns(columns(c, changeLengths, MAX_CHANGES, "changes", historySpecs), actors)
-  const get = columns(c, opLengths, MAX_OPS, "assignments", opSpecs)
+  const changeMetadata = metadata(c, historySpecs, payload)
+  const opMetadata = metadata(c, opSpecs, payload)
+  const changes = changesFromColumns(columns(c, changeMetadata, MAX_CHANGES, "changes", historySpecs, payload), actors)
+  const get = columns(c, opMetadata, MAX_OPS, "assignments", opSpecs, payload)
   function checkHeads(tips) {
     if (heads.length !== tips.length || heads.some((head, i) => head !== tips[i])) invalid("head-hash: expected all reconstructed tips")
     if (!c.done) for (const head of heads) {
@@ -339,7 +380,9 @@ export function documentColumns(hex, layout = "atomic") {
     }
     if (!c.done) invalid("trailing document bytes")
   }
-  return { actors, changes, get, checkHeads }
+  // Plain specs, without the DEFLATE bit, in file order.
+  const expanded = { history: [...changeMetadata.compressed], operations: [...opMetadata.compressed] }
+  return { actors, changes, get, checkHeads, expanded }
 }
 
 export function reconstructDocument(hex) {
