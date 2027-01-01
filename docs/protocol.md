@@ -224,7 +224,7 @@ The separate [bounded exchange](exchange.md) can opt into a subset of these same
 
 [Concurrent registers](registers.md) uses `register-root-bool@1` for a separate scheduled subset of `create`, `apply`, `edit`, `inspect` and `changes` with exact conflict IDs. This does not imply core, general conflict support or document exchange.
 
-[Register documents](register-documents.md) additionally requires `register-document-root-bool@1` for `load` and `save` of the scheduled concurrent histories, or the full capability set documented there. [Repeat puts](repeat-put.md) add `register-repeat-put@1` to the two narrow register capabilities, or accept the full core set used for register documents. They check exact deltas, including the empty delta when a nonempty request has no effect.
+[Register documents](register-documents.md) additionally requires `register-document-root-bool@1` for `load` and `save` of the scheduled concurrent histories, or the full capability set documented there. [Repeat puts](repeat-put.md) add `register-repeat-put@1` to the two narrow register capabilities, or accept the full core set used for register documents. They check exact deltas, including the empty delta when a nonempty request has no effect. [Generated register histories](register-histories.md) require `register-histories@1` or the same full core set, and exercise overlapping imports, resumed actors and convergence.
 
 ## Scenario-only notation
 
