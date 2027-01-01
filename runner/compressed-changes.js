@@ -14,7 +14,7 @@ function profile(caps) {
 
 // Deterministic raw DEFLATE: a final stored block, deliberately larger than
 // the uncompressed body. Reuse the type-1 checksum, not a digest of the block.
-function wrap(hex) {
+function wrap(hex, emptyFirst = false) {
   const c = new Cursor(Buffer.from(hex, "hex"))
   c.take(4)
   const checksum = c.take(4)
@@ -25,7 +25,9 @@ function wrap(hex) {
   block[0] = 1
   block.writeUInt16LE(n, 1)
   block.writeUInt16LE(65535 - n, 3)
-  return chunk(2, Buffer.concat([block, body]), { checksum }).toString("hex")
+  // Optionally put a non-final empty stored block before the data block.
+  const prefix = emptyFirst ? Buffer.from([0, 0, 0, 255, 255]) : Buffer.alloc(0)
+  return chunk(2, Buffer.concat([prefix, block, body]), { checksum }).toString("hex")
 }
 
 const c = n => ({ counter: String(n) })
@@ -65,13 +67,9 @@ export function compressedChangeVectors(seed) {
     // Same checksum as the original. Python zlib level 9, wbits=-15 on
     // the 246-byte body. Exercise actual back-references as well as stored blocks.
     if (v.id === "size-257") input[0] = "856f4a83fbab29c2022363605cc5c8c8c0c0c02a7a9bd184d189298ca980a9fe0663ce30058cf54cf50cf50c00"
-    if (v.id === "wide-receipt") {
-      const last = Buffer.from(wrap(input.at(-1)), "hex")
-      const stream = new Cursor(last.subarray(9)).sized()
-      // A non-final empty stored block before the increment body.
-      input[input.length - 1] = chunk(2, Buffer.concat([Buffer.from([0, 0, 0, 255, 255]), stream]),
-        { checksum: last.subarray(4, 8) }).toString("hex")
-    }
+    if (v.id === "wide-receipt") input[input.length - 1] = wrap(v.base.at(-1).bytes, true)
+    const canonical = canonicalChangeBatch(input)
+    if (v.base.some((tx, i) => canonical[i] !== tx.bytes)) throw Error("compressed input drift")
     return { ...v, input }
   })
 }

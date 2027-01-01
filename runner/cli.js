@@ -145,8 +145,9 @@ async function main() {
   }
   if (Object.hasOwn(checkpoints, cmd)) {
     if (arg !== undefined || !o.adapter) throw Error(cmd + " requires --adapter NAME and no positional arguments")
+    const extra = { "compressed-changes": "profile", "register-histories": "count" }[cmd]
     for (const key of Object.keys(o))
-      if (!(cmd === "compressed-changes" && key === "profile") && !(cmd === "register-histories" && key === "count") && !["adapter", "manifest", "seed", "json"].includes(key)) throw Error(cmd + " does not take --" + key)
+      if (key !== extra && !["adapter", "manifest", "seed", "json"].includes(key)) throw Error(cmd + " does not take --" + key)
     if (o.seed !== undefined && !/^(0|[1-9][0-9]*)$/.test(o.seed)) throw Error("expected nonnegative 31-bit seed")
     if (o.count !== undefined && !/^[1-9][0-9]*$/.test(o.count)) throw Error("expected positive count")
     const { seed, count } = seeds(o, { count: 1 })
