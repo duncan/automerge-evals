@@ -4,7 +4,7 @@ import { checkObservation } from "./registers.js"
 import { checkPutBatch } from "./repeat-put.js"
 
 // A delivery carries both the model's transactions (for judging) and the
-// actual exported bytes (for transfer). Only the base is generated locally.
+// actual exported bytes (for transfer). The schedule identifies model-generated inputs.
 export async function branchRoute({ profile, project, editModel }, peers, v, writer, reader, session = withExchangePeer, schedule) {
   const cut = history => ({ ...project(history), transactions: history })
   const result = { id: v.id, writer, reader }
@@ -24,7 +24,7 @@ export async function branchRoute({ profile, project, editModel }, peers, v, wri
         at(label + ":changes")
         checkPutBatch(expected, await send("changes", { since: [] }))
       }
-      async function author(label, edits) {
+      async function author(label, edits, { probe = false } = {}) {
         const start = local.length, bytes = []
         for (const [i, edit] of edits.entries()) {
           const before = cut(local)
@@ -36,7 +36,25 @@ export async function branchRoute({ profile, project, editModel }, peers, v, wri
           const delta = await send("changes", { since: before.observation.heads })
           compare(local.slice(before.batch.length).map(tx => tx.bytes), delta, "$/delta")
           bytes.push(...delta)
-          await check(step)
+          try {
+            await check(step)
+          } catch (error) {
+            // A live index can disagree with both the preceding change and
+            // the next edit. Preserve the first failure, but on designated
+            // pairs also collect the next delta. Never deliver it to a peer.
+            if (probe && i === 0 && edits.length === 2 && error instanceof Difference && stage.endsWith(":inspect")) {
+              const heads = cut(local).observation.heads
+              const expected = editModel(local, actor, edits[1]).slice(local.length).map(tx => tx.bytes)
+              const firstFailure = stage
+              at(step + ":probe:edit")
+              compare(null, await send("edit", { do: [edits[1]] }))
+              at(step + ":probe:delta")
+              const actual = await send("changes", { since: heads })
+              stage = firstFailure
+              result.probe = { expected, actual: actual.length === 1 && actual[0].length <= 8192 ? actual : null }
+            }
+            throw error
+          }
         }
         result[label] = bytes
         return { suffix: local.slice(start), bytes }
