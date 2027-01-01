@@ -584,3 +584,12 @@ test("neither list counter changes alone nor other document profiles opt in", as
     assert.ok(!Object.hasOwn(report, "passed"))
   }
 })
+
+test("delayed child names the emptied slot; numeric-order control straddles 9 and 10", () => {
+  const branch = v => v.right.reduce((h, op) => listCounterEdit(h, v.rightActor, op), v.base)
+  const v = find("vanished-anchor"), right = branch(v)
+  assert.equal(listCounterEdit(right, v.rightActor, v.late).at(-1).elem, "3@aa")
+  const s = find("siblings"), suffix = branch(s).slice(s.base.length)
+  assert.deepEqual(suffix.map(id), ["8@0100", "9@0100", "10@0100"])
+  assert.deepEqual(suffix.slice(0, 2).map(tx => tx.elem), ["7@aa", "7@aa"])
+})

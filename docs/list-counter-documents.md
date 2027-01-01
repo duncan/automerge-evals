@@ -4,7 +4,7 @@
 ./automerge-eval list-counter-documents --adapter rust --seed 42 --json
 ```
 
-**The pinned Rust command exits 1.** The [CI characterization](../tests/check-list-counter-documents.js) checks the exact failures and the successful reload controls, not an adjusted score. Require `list-counters@1` and `list-counter-documents@1` together, or the full set `core@1`, `binary@1`, `list@1`, `counter@1`, `changes@1`, `conflicts@1`. See [protocol](protocol.md) for adapter selection and `--manifest`.
+**The pinned Rust command exits 1.** The [CI characterization](../tests/check-list-counter-documents.js) checks the exact failures and the successful reload controls, not an adjusted score. Require `list-counters@1` and `list-counter-documents@1` together, or the full set `core@1`, `binary@1`, `list@1`, `counter@1`, `changes@1`, `conflicts@1`. Select another candidate with `--adapter NAME` and optionally `--manifest FILE` ([protocol](protocol.md)). Limit: 64 changes, 4096 bytes per save.
 
 ## What must survive
 
@@ -26,7 +26,7 @@ The [witness](../runner/register-document-witness.js) checks the scheduled trans
 6. B loads `last` as `bc`, authors `fresh` and any `final` edit, then saves `finished`. Only when B is a reference in `hidden-counter`, supply `fresh` instead of asking it to increment under a plain winner. `final` is still live.
 7. A loads `finished` and checks the result.
 
-Generated inputs are not live edits. The report retains the actual saves and live edit deltas. An inspection failure stops the route: unlike the [change-only diagnostic](list-counter-changes.md), it never continues from a known bad view. A live indexing fault that leaves reads intact and disappears on reload can escape this suite. Use both checkpoints.
+Generated inputs are not live edits. The report retains the actual saves and live edit deltas. An inspection failure stops the route: unlike the [change-only diagnostic](list-counter-changes.md), it never continues from a known bad view. A live indexing fault that leaves reads intact and disappears on reload can escape this suite. Use both checkpoints. The products alternate, so this tests cross-product reopening, not whether a candidate can reopen its own encoding.
 
 ## Controls
 
