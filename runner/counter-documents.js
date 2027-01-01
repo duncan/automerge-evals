@@ -14,12 +14,19 @@ export function counterDocumentVectors(seed) {
   const inc = (key, n) => ["inc", [key], String(n)]
   const a = "é", b = "e\u0301"
   const start = counterEdit([], "aa", put(a, 64), 8)
+  // One actor can name the same base more times than the actor limit.
+  // The final delete is the 63rd successor and the 64th change.
+  const repeated = Array.from({ length: 57 }, () => inc("n", 1))
+    .reduce((h, e) => counterEdit(h, "aa", e), counterEdit([], "aa", put("n", -57)))
   // Raw bytes follow physical key/ID order, not a topological sort. The
   // first base has successors at both 9 and 10; neither replaces the base.
   return [...counterVectors(seed),
     { id: "interleaved", base: start, rightActor: "0100",
       left: [inc(a, -65), put(b, -1)], right: [put(b, 8192), inc(a, 127)],
       next: inc(a, 1), late: inc(b, -128), last: ["del", [b]], fresh: inc(a, -1) },
+    { id: "many-successors", base: repeated, rightActor: "bb00",
+      left: [inc("n", 0)], right: [inc("n", -2)], next: inc("n", 2), late: inc("n", -1),
+      last: inc("n", 1), fresh: ["del", ["n"]] },
     { id: "no-raw", base: counterEdit([], "aa", ["put", ["n"], { bool: false }]), rightActor: "bb00",
       left: [["del", ["n"]]], right: [], next: put("n", -1), late: ["put", ["other"], { null: null }],
       last: inc("n", 1), fresh: ["del", ["n"]] },
