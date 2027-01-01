@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { changeBody, chunk } from "../runner/format.js"
+import { textCut, textEdit } from "../runner/text-model.js"
 import { textVectors } from "../runner/text-vectors.js"
 
 const vectors = textVectors(42)
@@ -260,4 +261,25 @@ for (const [name, rule, ids] of [
   ["next counter after the author's own", { counter: (history, actor) => rules.counter(history.filter(tx => ["aa", actor].includes(tx.actor))) }, ["published-run"]],
 ]) test(`texts expose: ${name}`, () => {
   for (const id of ids) assert.notDeepEqual(milestones(find(id), { ...rules, ...rule }), milestones(find(id)), id)
+})
+
+test("the scoring model agrees with the tree on every scalar, anchor and deletion target", () => {
+  const id = op => op ? `${op.counter}@${op.actor}` : "_head"
+  for (const v of vectors) {
+    const a = v.leftActor ?? "bb", b = v.rightActor ?? "bc"
+    const edit = (h, who, edits) => edits.reduce((past, e) => textEdit(past, who, e), h)
+    const base = edit(textEdit([], "aa", ["put", [v.key], { text: v.initial }]), "aa", v.prefix)
+    const left = edit(base, a, v.left), right = edit(base, b, v.right)
+    const joined = [...left, ...right.slice(base.length)]
+    const next = textEdit(joined, a, v.next), late = textEdit(right, b, v.late)
+    const met = [...late, ...left.slice(base.length), ...next.slice(joined.length)]
+    const last = textEdit(met, b, v.last), fresh = textEdit(last, a, v.fresh)
+    const tree = play(v)
+    for (const [label, history] of Object.entries({ base, left, right, joined, next, late, met, last, fresh })) {
+      const expected = tree[label], message = `${v.id}:${label}`
+      assert.equal(textCut(history).observation.state[v.key].text, text(expected), message)
+      assert.deepEqual(history.map(tx => tx.ops.map(op => [op.id, op.elem, op.value?.str])),
+        expected.map(tx => tx.ops.map(op => [id(op), op.target ? id(op.target) : op.char !== undefined ? id(op.anchor) : undefined, op.char])), message)
+    }
+  }
 })

@@ -32,3 +32,12 @@ Run each vector with the candidate on each side against both pinned peers. A and
 At each import, edit and delivery check all six observation fields and a complete export. Optional marks, spans, metadata and conflict values must agree if reported. Empty text contributes no span; nonempty text contributes one unmarked span at the escaped pointer. Check each live delta since the immediately preceding heads, including empty deltas. Require each original change exactly once, dependencies first. Compare [canonical type-1 bytes](compressed-changes.md), not DEFLATE output. Deliver the checked carriers unchanged. Both forms must be readable; no compression policy is required. Exports are bounded to 16 KiB each for this schedule. Earlier byte-exact checkpoints retain their own rules.
 
 The seed and generated inputs are in the JSON report. Its digest covers scheduled inputs and reference revisions, not outcomes. Successful results retain the actual branch deltas and `handover` batch. Replay failures with the same seed and adapter builds. A missing capability is unsupported, never a pass.
+
+## Discriminating cases
+
+Thirty vectors × two peers × two roles = **120 routes**. Twenty-nine histories are fixed. The seed changes one additional history, including its key, insertion content and edit positions.
+
+- `forward-runs` and `backward-runs` both start from `[]`. Each author sees `[cat]` or `[dog]` locally. The first join gives `[dogcat]` for two forward runs and `[dcoagt]` when repeatedly typing at the same index. Contiguous output is not a general requirement on concurrent typing.
+- `replaced` and `deleted-then-typed` distinguish one replacement from two separate transactions. `equal-delete-0` and `equal-delete-1` exercise the invisible difference in the opening example. The `equal-greater` and `equal-lesser` pairs also vary the actor tie-break.
+- `emptied`, `hidden-anchor` and `overlapping-deletes` keep descendants of invisible elements. `no-ops` leaves two heads intact across empty edits before resuming the actor. `spellings`, `joiners` and `exact-scalars` include combining marks, regional indicators, a joiner, U+FEFF, NUL and literal U+FFFC (not a block).
+- `size-256` and `size-257` hit those exact whole canonical chunk sizes both at creation and on a live paste. The longer generated creation uses a deterministic type-2 stored block. The actual paste may arrive in either form.

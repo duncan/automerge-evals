@@ -7,7 +7,7 @@
 // both and authors last. bb receives late and last. Finally a fresh replica
 // that resumes bb imports everything and authors fresh. leftActor and
 // rightActor replace bb and bc. Every index counts Unicode scalars in its
-// author's view at that point. An edit that changes nothing writes nothing.
+// author's view at that point. An empty splice writes nothing; replacing a letter with itself writes a change.
 import { createHash } from "node:crypto"
 
 // Write each edit as [index, deleted, inserted].
@@ -78,7 +78,7 @@ export function textVectors(seed) {
       next: [1, 1, ""], late: [2, 0, "!"], last: [1, 1, "x"], fresh: [2, 1, "x"] }),
     vector("typed-inside", { initial: "[old]", left: [[1, 3, "new"]], right: [[5, 0, "?"], [2, 0, "!"]],
       next: [4, 0, "s"], late: [1, 1, ""], last: [5, 1, ""], fresh: [5, 2, ""] }),
-    // Both authors see the same text before the join. Only the counters differ.
+    // Compare the next two histories: same branch texts, different insertion IDs.
     vector("replaced", { initial: "[x]", left: [[1, 1, "A"]], right: [[1, 0, "B"]],
       next: [2, 0, "-"], late: [2, 1, ""], last: [3, 1, "C"], fresh: [1, 1, ""] }),
     vector("deleted-then-typed", { initial: "[x]", left: [[1, 1, ""], [1, 0, "A"]], right: [[1, 0, "B"]],
