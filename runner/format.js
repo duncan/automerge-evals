@@ -101,7 +101,7 @@ const encodeColumns = (list) => {
   }
 }
 const some = (values, encode) => (values.some((v) => v !== null) ? encode(values) : null)
-const op = (o) => ({ obj: null, elem: null, key: null, insert: false, action: 1, meta: 2, value: "", ...o })
+const op = (o) => ({ obj: null, elem: null, key: null, insert: false, action: 1, meta: 2, value: "", expand: false, name: null, ...o })
 // Rows of operations as columns. `links` holds predecessors in a change and successors in a document.
 function operationColumns(rows, group, { ids, extra = [], edit = (c) => c }) {
   const ops = rows.map(op)
@@ -121,6 +121,9 @@ function operationColumns(rows, group, { ids, extra = [], edit = (c) => c }) {
     [group, rle(ops.map((o) => (o.links ?? []).length), uleb)],
     [group + 1, links.length ? rle(links.map((l) => l[0]), uleb) : null],
     [group + 3, links.length ? delta(links.map((l) => l[1])) : null],
+    // Only marks use these two, so other rows leave them out.
+    [148, ops.some((o) => o.expand) ? booleans(ops.map((o) => o.expand)) : null],
+    [165, some(ops.map((o) => o.name), (v) => rle(v, string))],
     ...extra,
   ].sort(([a], [b]) => a - b)
   return encodeColumns(edit(columns))

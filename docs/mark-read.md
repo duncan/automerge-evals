@@ -10,7 +10,7 @@
 
 Advertise `root-text-mark-read@1`, or all of `core@1`, `text@1`, `marks@1`, `spans@1`, `changes@1` and `conflicts@1`. A narrow reader handles `reset`, `create`, `apply`, `inspect` and `changes`. No mark, splice, edit, document or historical query API is required. A missing capability set is unsupported; refusing an admitted input after opting in fails the route.
 
-Use the [single scalar text](text-splices.md) shape and limits, except that a change after creation may instead be a pair of mark boundaries. A name is 0–256 exact UTF-8 bytes. Values are tagged Booleans, strings of 0–256 UTF-8 bytes or null for removal. For each visible scalar charge 32 plus the name and any string value in UTF-8 bytes for each winning non-null mark. The total must not exceed 131,072 at any scheduled cut. This bounds repeated output separately from the change history. No blocks, numeric values, multiple pairs or combinations of edits in one change.
+Use the [single scalar text](text-splices.md) shape and limits, except that a change after creation may instead be a pair of mark boundaries. A name is 1–256 exact UTF-8 bytes. Values are tagged Booleans, strings of 0–256 UTF-8 bytes or null for removal. For each visible scalar charge 32 plus the name and any string value in UTF-8 bytes for each winning non-null mark. The total must not exceed 131,072 at any scheduled cut. This bounds repeated output separately from the change history. No blocks, numeric values, multiple pairs or combinations of edits in one change.
 
 ## Reading a cut
 

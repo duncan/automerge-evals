@@ -3,13 +3,16 @@
 // dependency-first order.
 import { changeBody, changeHash, chunk } from "./format.js"
 
-const head = "_head"
+// The exports other than textCut and textEdit are for mark-model.js.
+export const head = "_head"
 // Experiment limits, not rules of the format. Every operation counts, even one
 // whose scalar is deleted again. Counters start at one without gaps, so the
 // operation limit bounds them too.
 const limits = { changes: 64, operations: 512, actors: 16, actorBytes: 32, keyBytes: 256 }
 // Lowercase hex sorts in byte order, including actors with a shared prefix.
-const compare = (a, b) => a.counter - b.counter || (a.actor < b.actor ? -1 : a.actor > b.actor ? 1 : 0)
+export const compare = (a, b) => a.counter - b.counter || (a.actor < b.actor ? -1 : a.actor > b.actor ? 1 : 0)
+// Names and keys of Unicode scalars, compared without normalization.
+export const exact = name => typeof name === "string" && name.isWellFormed() && Buffer.byteLength(name) <= limits.keyBytes
 const last = tx => tx.start + tx.ops.length - 1
 const escape = key => key.replaceAll("~", "~0").replaceAll("/", "~1")
 
@@ -22,12 +25,44 @@ function bounded(history) {
   return history
 }
 
+// Check each change against those before it, then apply its operations in order.
+export function replay(history, apply) {
+  const tips = new Set(), sequences = new Map(), ends = new Map()
+  const graph = {}, actors = {}
+  let maxOp = 0
+  for (const tx of bounded(history)) {
+    const { actor, hash, deps, start } = tx
+    if (tx.seq !== (sequences.get(actor) ?? 0) + 1 || deps.some(dep => !ends.has(dep))) {
+      throw Error("expected unique changes in dependency order without actor forks")
+    }
+    // The scan in place is only sound if every ID exceeds those its author saw,
+    // including the last operation of each dependency.
+    if (deps.some(dep => ends.get(dep) >= start)) throw Error("expected a start above every dependency")
+    sequences.set(actor, tx.seq)
+    ends.set(hash, last(tx))
+    maxOp = Math.max(maxOp, last(tx))
+    graph[hash] = [...deps]
+    actors[hash] = actor
+    tips.add(hash)
+    for (const dep of deps) tips.delete(dep)
+    tx.ops.forEach((op, i) => apply(op, actor, start + i))
+  }
+  return { sequences, maxOp, heads: [...tips].sort(), graph, actors }
+}
+
+// Start after the anchor and pass every slot with a larger ID. Larger siblings
+// bring their descendants; the first smaller slot ends the scan.
+export function place(slots, slot, anchor) {
+  let at = anchor + 1
+  while (at < slots.length && compare(slots[at], slot) > 0) at++
+  slots.splice(at, 0, slot)
+}
+
 function project(history) {
   // A slot is named by its insertion for good. A deleted slot keeps its place
   // and still anchors other insertions.
-  const slots = [], tips = new Set(), sequences = new Map(), ends = new Map()
-  const graph = {}, actors = {}
-  let text, maxOp = 0
+  const slots = []
+  let text
   const find = elem => {
     const at = slots.findIndex(slot => slot.id === elem)
     if (at < 0) throw Error("expected an element inserted earlier")
@@ -44,49 +79,26 @@ function project(history) {
       slots[find(op.elem)].deleted = true
       return
     }
-    // Start after the anchor and pass every slot with a larger ID. Larger
-    // siblings bring their descendants; the first smaller slot ends the scan.
     const slot = { id: op.id, actor, counter, scalar: op.value.str, deleted: false }
-    let at = op.elem === head ? 0 : find(op.elem) + 1
-    while (at < slots.length && compare(slots[at], slot) > 0) at++
-    slots.splice(at, 0, slot)
+    place(slots, slot, op.elem === head ? -1 : find(op.elem))
   }
-  for (const tx of bounded(history)) {
-    const { actor, hash, deps, start } = tx
-    if (tx.seq !== (sequences.get(actor) ?? 0) + 1 || deps.some(dep => !ends.has(dep))) {
-      throw Error("expected unique changes in dependency order without actor forks")
-    }
-    // The scan above is only sound if every ID exceeds those its author saw,
-    // including the last operation of each dependency.
-    if (deps.some(dep => ends.get(dep) >= start)) throw Error("expected a start above every dependency")
-    sequences.set(actor, tx.seq)
-    ends.set(hash, last(tx))
-    maxOp = Math.max(maxOp, last(tx))
-    graph[hash] = [...deps]
-    actors[hash] = actor
-    tips.add(hash)
-    for (const dep of deps) tips.delete(dep)
-    tx.ops.forEach((op, i) => apply(op, actor, start + i))
-  }
-  const visible = slots.filter(slot => !slot.deleted)
-  return { text, visible, sequences, maxOp, heads: [...tips].sort(), graph, actors }
+  const past = replay(history, apply)
+  return { text, visible: slots.filter(slot => !slot.deleted), ...past }
 }
 
-export function textCut(history) {
-  const { text, visible, heads, graph, actors } = project(history)
+export function cut(history, { text, visible, heads, graph, actors }) {
   const state = text ? { [text.key]: { text: visible.map(slot => slot.scalar).join("") } } : {}
   const objects = text ? { ["/" + escape(text.key)]: text.id } : {}
   return { batch: history.map(tx => tx.bytes), observation: { state, objects, conflicts: {}, heads, graph, actors } }
 }
+export const textCut = history => cut(history, project(history))
 
 // What one edit names in the author's view: the slot before the gap and the
 // slots to delete. New operations have no IDs yet.
-function intent({ text, visible }, edit) {
+export function intent({ text, visible }, edit) {
   const [action, path, ...rest] = edit
   const [key] = Array.isArray(path) && path.length === 1 ? path : []
-  if (typeof key !== "string" || !key || !key.isWellFormed() || Buffer.byteLength(key) > limits.keyBytes) {
-    throw Error("expected a root key")
-  }
+  if (!key || !exact(key)) throw Error("expected a root key")
   if (action === "put") {
     const [value] = rest
     if (text || rest.length !== 1 || !value || Object.keys(value).length !== 1 ||
@@ -110,7 +122,7 @@ function intent({ text, visible }, edit) {
 
 // Number the rows: creation, then each insertion after the one before it, then
 // the deletions from left to right.
-function operations(text, { create, anchor, scalars, targets }, actor, start) {
+export function operations(text, { create, anchor, scalars, targets }, actor, start) {
   const ops = []
   const add = op => {
     const id = `${start + ops.length}@${actor}`
@@ -124,7 +136,14 @@ function operations(text, { create, anchor, scalars, targets }, actor, start) {
   return ops
 }
 
-function encode(ops, { actor, seq, start, deps }) {
+// The columns that say what an operation on the text does.
+export function textRow(op) {
+  if (op.action === "del") return { action: 3, meta: 0 }
+  const bytes = Buffer.from(op.value.str)
+  return { insert: true, action: 1, meta: bytes.length * 16 + 6, value: bytes.toString("hex") }
+}
+
+function encode(ops, { actor, seq, start, deps }, describe) {
   const named = ops.flatMap(op => [op.object, op.elem, ...op.pred]).filter(id => id?.includes("@"))
   const others = [...new Set(named.map(id => id.split("@")[1]))].filter(a => a !== actor).sort()
   const table = [actor, ...others]
@@ -135,10 +154,7 @@ function encode(ops, { actor, seq, start, deps }) {
   const rows = ops.map(op => {
     if (op.action === "makeText") return { key: op.key, action: 4, meta: 0 }
     // The head is counter zero without an actor, not a missing element.
-    const row = { obj: ref(op.object), elem: op.elem === head ? [null, 0] : ref(op.elem), links: op.pred.map(ref) }
-    if (op.action === "del") return { ...row, action: 3, meta: 0 }
-    const bytes = Buffer.from(op.value.str)
-    return { ...row, insert: true, action: 1, meta: bytes.length * 16 + 6, value: bytes.toString("hex") }
+    return { obj: ref(op.object), elem: op.elem === head ? [null, 0] : ref(op.elem), links: op.pred.map(ref), ...describe(op) }
   })
   return changeBody(rows, { actor, seq, start, deps, others })
 }
@@ -150,15 +166,19 @@ function freeze(value) {
 
 // Edit the author's current view. Each edit that has any effect is one change,
 // even if the text reads the same afterwards.
-export function textEdit(history, actor, edit) {
+export function author(history, actor, view, write, describe) {
   if (typeof actor !== "string" || !/^(?:[0-9a-f]{2})+$/.test(actor) || actor.length > 2 * limits.actorBytes) {
     throw Error("expected actor hex")
   }
-  const view = project(history)
-  const start = view.maxOp + 1, seq = (view.sequences.get(actor) ?? 0) + 1, deps = view.heads
-  const ops = operations(view.text, intent(view, edit), actor, start)
+  const past = view(history)
+  const start = past.maxOp + 1, seq = (past.sequences.get(actor) ?? 0) + 1, deps = past.heads
+  const ops = write(past, start)
   if (!ops.length) return history
-  const body = encode(ops, { actor, seq, start, deps })
+  const body = encode(ops, { actor, seq, start, deps }, describe)
   const tx = { actor, seq, start, ops, deps, hash: changeHash(body), bytes: chunk(1, body).toString("hex") }
   return Object.freeze(bounded([...history, freeze(tx)]))
+}
+
+export function textEdit(history, actor, edit) {
+  return author(history, actor, project, (view, start) => operations(view.text, intent(view, edit), actor, start), textRow)
 }
