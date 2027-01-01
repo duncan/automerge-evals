@@ -73,16 +73,16 @@ const nullableSpecs = new Map([[mapSpecs, [0x01, 0x02]], [listSpecs, listNullabl
 // Group members are optional for empty groups. Their lengths are checked
 // against the sum of the counts, not the number of rows.
 const memberFields = new Map([[0x43, "dependency count"], [0x81, "successor count"], [0x83, "successor count"]])
-// Keyed by plain spec. With inflate, a document column may also have the DEFLATE
+// Keyed by plain spec. When opted in, a document column may also have the DEFLATE
 // bit, which is no part of its identity: order and uniqueness ignore it.
-function metadata(c, allowed, inflate) {
+function metadata(c, allowed, payload) {
   const lengths = new Map(), compressed = new Set()
   let previous = -1
   // At most allowed.length distinct specs can pass, even with a huge count.
   for (let n = c.leb(false); n; n--) {
     const stored = bounded(c.leb(false), 0xff, "column spec")
     if (stored & DEFLATE && allowed === changeSpecs) invalid("compressed change column")
-    if (stored & DEFLATE && !inflate) unsupported("compressed column")
+    if (stored & DEFLATE && !payload) unsupported("compressed column")
     const spec = stored & ~DEFLATE
     if (lengths.has(spec)) invalid("column-unique")
     if (spec < previous) invalid("column-order")
@@ -183,13 +183,13 @@ function column(c, spec, limit, field, nullable, inserts) {
   }
   return values
 }
-function columns(c, { lengths, compressed }, limit, field, allowed, inflate) {
+function columns(c, { lengths, compressed }, limit, field, allowed, payload) {
   const data = new Map()
   const inserts = allowed === listSpecs || allowed === listCounterSpecs
   let size
   for (const [spec, length] of lengths) {
     const stored = c.take(length)
-    const bytes = inflate ? inflate(stored, spec, compressed.has(spec)) : stored
+    const bytes = payload ? payload(stored, spec, compressed.has(spec)) : stored
     // Raw value bytes have no rows of their own. Only the caller, knowing each
     // row's tag and length, can divide them.
     if (spec === 0x57) {
@@ -359,7 +359,7 @@ const layouts = {
 // Compressed columns are opt-in. The checksum covers the document as stored, and
 // each expanded column then has to meet every rule for a plain one.
 export function documentColumns(hex, layout = "atomic", { compressed = false } = {}) {
-  const opSpecs = layouts[layout], inflate = compressed ? payloads() : undefined
+  const opSpecs = layouts[layout], payload = compressed ? payloads() : undefined
   bounded(hexSize(hex), MAX_BYTES, "document size")
   const c = body(hex, 0)
   const actors = []
@@ -369,10 +369,10 @@ export function documentColumns(hex, layout = "atomic", { compressed = false } =
     actors.push(id)
   }
   const heads = hashes(c, "heads")
-  const changeMetadata = metadata(c, historySpecs, inflate)
-  const opMetadata = metadata(c, opSpecs, inflate)
-  const changes = changesFromColumns(columns(c, changeMetadata, MAX_CHANGES, "changes", historySpecs, inflate), actors)
-  const get = columns(c, opMetadata, MAX_OPS, "assignments", opSpecs, inflate)
+  const changeMetadata = metadata(c, historySpecs, payload)
+  const opMetadata = metadata(c, opSpecs, payload)
+  const changes = changesFromColumns(columns(c, changeMetadata, MAX_CHANGES, "changes", historySpecs, payload), actors)
+  const get = columns(c, opMetadata, MAX_OPS, "assignments", opSpecs, payload)
   function checkHeads(tips) {
     if (heads.length !== tips.length || heads.some((head, i) => head !== tips[i])) invalid("head-hash: expected all reconstructed tips")
     if (!c.done) for (const head of heads) {

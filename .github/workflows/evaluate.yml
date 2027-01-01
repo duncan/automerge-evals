@@ -48,6 +48,7 @@ jobs:
       - name: Check pinned list counter document failures and reloads
         run: node tests/check-list-counter-documents.js
       - run: ./automerge-eval list-documents --adapter rust --seed 42
+      - run: ./automerge-eval compressed-documents --adapter rust --seed 42
       - name: Guard historical Rust checkpoint coverage
         if: runner.os == 'Linux'
         run: |
