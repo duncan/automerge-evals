@@ -12,21 +12,6 @@ function profile(caps) {
   if (["list-counters@1", "compressed-list-counter-changes@1"].every(c => caps.includes(c))) return "compressed-changes"
 }
 
-const c = new Cursor(Buffer.from(hex, "hex"))
-  c.take(4)
-  const checksum = c.take(4)
-  if (c.take(1)[0] !== 1) throw Error("expected a type-1 change")
-  const body = c.sized(), n = body.length
-  if (!c.done || !n || n > 65535) throw Error("expected a single small change")
-  const block = Buffer.alloc(5)
-  block[0] = 1
-  block.writeUInt16LE(n, 1)
-  block.writeUInt16LE(65535 - n, 3)
-  // Optionally put a non-final empty stored block before the data block.
-  const prefix = emptyFirst ? Buffer.from([0, 0, 0, 255, 255]) : Buffer.alloc(0)
-  return chunk(2, Buffer.concat([prefix, block, body]), { checksum }).toString("hex")
-}
-
 const c = n => ({ counter: String(n) })
 const inc = (key, n) => ["inc", [key, 0], String(n)]
 function base(key) {
