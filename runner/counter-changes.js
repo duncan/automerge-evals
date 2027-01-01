@@ -22,6 +22,9 @@ export function counterVectors(seed) {
     // Zero can remove the plain winner while a repeat put on the other
     // branch removes just the counter. Neither survives the join.
     { id: "vanishing", base: [...root, ...siblings.slice(0, 2)], left: [], right: [], next: I(0), late: P(N), last: P(c(3)), fresh: I(0) },
+    // A later assignment with a shorter actor ID outranks the integer.
+    // The two 3s must not coalesce. The increment names the integer first.
+    { id: "mixed-zero", base: root, left: [P(T), P(c(3))], right: [P(int(3))], next: I(0), late: P(int(4)), last: P(c(3)), fresh: I(1) },
     { id: "typed", base: one(c(2)), left: [I(1)], right: [I(0)], next: P(int(3)), late: I(5), last: P(c(3)), fresh: I(-3) },
     { id: "wide", base: one(c(-2147483648)), left: [I(-2147483648)], right: [I(-1)], next: I(2147483647), late: I(0), last: I(2), fresh: I(-1) },
     { id: `seeded-${seed}`, base: one(c(by(0)), key), left: [I(by(1), key), I(by(2), key)], right: [I(by(3), key)], next: I(by(4), key), late: I(by(5), key), last: I(by(6), key), fresh: I(by(7), key) },
