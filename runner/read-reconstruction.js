@@ -64,9 +64,11 @@ const registerSpecs = [...documentSpecs, 0x81, 0x83]
 const mapSpecs = [0x01, 0x02, ...registerSpecs]
 const listSpecs = [0x01, 0x02, 0x11, 0x13, ...registerSpecs]
 const counterSpecs = [...registerSpecs, 0x57]
+const listCounterSpecs = [...listSpecs, 0x57]
 const changeSpecs = [0x15, 0x34, 0x42, 0x56, 0x70]
 // Keyed by layout, since 0x01 and 0x13 mean something else in history columns.
-const nullableSpecs = new Map([[mapSpecs, [0x01, 0x02]], [listSpecs, [0x01, 0x02, 0x11, 0x13, 0x15]]])
+const listNullable = [0x01, 0x02, 0x11, 0x13, 0x15]
+const nullableSpecs = new Map([[mapSpecs, [0x01, 0x02]], [listSpecs, listNullable], [listCounterSpecs, listNullable]])
 // Group members are optional for empty groups. Their lengths are checked
 // against the sum of the counts, not the number of rows.
 const memberFields = new Map([[0x43, "dependency count"], [0x81, "successor count"], [0x83, "successor count"]])
@@ -146,6 +148,7 @@ function column(c, spec, limit, field, nullable, inserts) {
 }
 function columns(c, lengths, limit, field, allowed) {
   const data = new Map()
+  const inserts = allowed === listSpecs || allowed === listCounterSpecs
   let size
   for (const [spec, length] of lengths) {
     // Raw value bytes have no rows of their own. Only the caller, knowing each
@@ -157,7 +160,7 @@ function columns(c, lengths, limit, field, allowed) {
     }
     const group = memberFields.get(spec)
     const nullable = nullableSpecs.get(allowed)?.includes(spec) ?? false
-    const values = column(cursor(c.take(length)), spec, group ? MAX_CHANGES ** 2 : limit, group ?? field, nullable, allowed === listSpecs)
+    const values = column(cursor(c.take(length)), spec, group ? MAX_CHANGES ** 2 : limit, group ?? field, nullable, inserts)
     if (nullable && values.every(v => v === null)) invalid(`all-null column 0x${spec.toString(16)}`)
     if (!group) {
       size ??= values.length
@@ -309,8 +312,11 @@ function distribute(changes, get, actors) {
 // Share the bounded framing, history and optional head-index checks. Each layout
 // admits only its own columns: "register" adds successor IDs, "map" also object
 // references, and "list" also element references, insertions and absent keys.
-// "counter" adds only raw value bytes to "register".
-const layouts = { atomic: documentSpecs, register: registerSpecs, map: mapSpecs, list: listSpecs, counter: counterSpecs }
+// "counter" adds only raw value bytes to "register", as "list-counter" does to "list".
+const layouts = {
+  atomic: documentSpecs, register: registerSpecs, map: mapSpecs, list: listSpecs, counter: counterSpecs,
+  "list-counter": listCounterSpecs,
+}
 export function documentColumns(hex, layout = "atomic") {
   const opSpecs = layouts[layout]
   bounded(hexSize(hex), MAX_BYTES, "document size")

@@ -25,10 +25,12 @@ function keyedRows(transactions, profile) {
 // The list's creation, then each slot: its insertion, its puts by ID, and every
 // slot inserted after it, larger sibling IDs first. Deleted slots keep their
 // rows. This tree walk is independent of the model's left-to-right scan.
-function listRows(transactions) {
+// With counters, a slot's increments take their places by ID among its puts.
+// Without them, a scheduled increment has no row and fails the count below.
+function listRows(transactions, updates) {
   const visit = elem => transactions.filter(tx => tx.action === "insert" && tx.elem === elem)
     .sort((a, b) => compareId(b, a))
-    .flatMap(slot => [slot, ...transactions.filter(tx => tx.action === "put" && tx.elem === id(slot)).sort(compareId),
+    .flatMap(slot => [slot, ...transactions.filter(tx => updates.includes(tx.action) && tx.elem === id(slot)).sort(compareId),
       ...visit(id(slot))])
   const rows = [...transactions.filter(tx => tx.action === "makeList"), ...visit("_head")]
   if (rows.length !== transactions.filter(tx => tx.action !== "del").length) throw Error("expected one tree of list transactions")
@@ -48,14 +50,15 @@ function storedValue({ action, value, delta }) {
 }
 
 function verifyRows(get, actors, transactions, profile) {
-  const rows = profile === "list" ? listRows(transactions) : keyedRows(transactions, profile)
+  const list = profile === "list" || profile === "list-counter"
+  const rows = list ? listRows(transactions, profile === "list" ? ["put"] : ["put", "inc"]) : keyedRows(transactions, profile)
   if (get(0x15).length !== rows.length) invalid(profile === "register" ? "register put count" : `${profile} operation count`)
   function reference(index = null, counter = null, name) {
     if ((index === null) !== (counter === null)) invalid(`partial ${name} ID`)
     return index === null ? null : `${counter}@${lookup(actors, index, `${name} actor`)}`
   }
-  const nested = profile === "map" || profile === "list"
-  const ordered = profile === "list" || profile === "counter"
+  const nested = profile === "map" || list
+  const ordered = profile === "counter" || list
   const raw = Buffer.from(get(0x57))
   let offset = 0, rawOffset = 0
   for (const [i, row] of rows.entries()) {
@@ -65,9 +68,9 @@ function verifyRows(get, actors, transactions, profile) {
       const object = reference(get(0x01)[i], get(0x02)[i], "object") ?? "_root"
       if (object !== row.object) invalid(`wrong object for ${id(row)}`)
     }
-    if (profile === "list") {
-      // An insertion names its anchor, a put its own slot. Counter zero without
-      // an actor is the head; only the list's own creation has no element.
+    if (list) {
+      // An insertion names its anchor, a put or increment its own slot. Counter
+      // zero without an actor is the head; only the list's creation has no element.
       const index = get(0x11)[i] ?? null, counter = get(0x13)[i]
       const elem = index === null && counter === 0n ? "_head" : reference(index, counter, "element")
       if (elem !== (row.elem ?? null)) invalid(`wrong element for ${id(row)}`)
@@ -144,4 +147,13 @@ export function verifyListDocument(hex, transactions) {
 // as 52 of the widest values. Those saves are unsupported here, never passed.
 export function verifyCounterDocument(hex, transactions) {
   verifyDocument(hex, transactions, "counter")
+}
+
+// One root list of null, Boolean, integer and counter items, as scheduled by
+// list-counter-model.js. An increment names its slot as element, never the put
+// it adds to, and is a successor of every assignment its author saw there: the
+// counters it changed and the plain values it removed. Nothing in the file marks
+// that difference. Saves with a compressed column are unsupported here, as above.
+export function verifyListCounterDocument(hex, transactions) {
+  verifyDocument(hex, transactions, "list-counter")
 }
