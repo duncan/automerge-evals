@@ -1,9 +1,7 @@
 import { createHash } from "node:crypto"
-import { compare, Difference } from "./evaluate.js"
-import { withExchangePeer } from "./exchange-peer.js"
+import { branchRoute } from "./branch-route.js"
 import { mapCut, mapEdit } from "./map-model.js"
-import { checkObservation, registerSuite } from "./registers.js"
-import { checkPutBatch } from "./repeat-put.js"
+import { registerSuite } from "./registers.js"
 
 function profile(caps) {
   if (["core@1", "changes@1", "conflicts@1"].every(c => caps.includes(c))) return "core"
@@ -60,65 +58,10 @@ export function mapVectors(seed) {
   })
 }
 
-function cut(history) {
-  return { ...mapCut(history), transactions: history }
-}
+const model = { profile, project: mapCut, editModel: mapEdit }
 
-export async function mapRoute(peers, v, variant, writer, reader, session = withExchangePeer) {
-  const result = { id: v.id, writer, reader }
-  const base = v.base
-  let stage
-  async function open(role, actor, visit) {
-    const at = step => { stage = role + ":" + step }
-    at("hello")
-    return session(peers[role], async ({ capabilities, call }) => {
-      compare(role === "candidate" ? peers.profile : "core", profile(capabilities), "$/profile")
-      const send = (op, fields) => call({ op, doc: "a", ...fields })
-      let local = base
-      async function check(label) {
-        const expected = cut(local)
-        at(label + ":inspect")
-        checkObservation(expected, await send("inspect"))
-        at(label + ":changes")
-        checkPutBatch(expected, await send("changes", { since: [] }))
-      }
-      async function author(label, edits) {
-        const start = local.length, bytes = []
-        for (const [i, edit] of edits.entries()) {
-          const before = cut(local)
-          local = mapEdit(local, actor, edit)
-          const step = `${label}:${i}`
-          at(step + ":edit")
-          compare(null, await send("edit", { do: [edit] }))
-          at(step + ":delta")
-          const delta = await send("changes", { since: before.observation.heads })
-          compare(local.slice(before.batch.length).map(tx => tx.bytes), delta, "$/delta")
-          bytes.push(...delta)
-          await check(step)
-        }
-        result[label] = bytes
-        return { suffix: local.slice(start), bytes }
-      }
-      async function receive(label, { suffix, bytes }) {
-        at(label + ":apply")
-        if (bytes.length) compare(null, await send("apply", { data: bytes }))
-        local = [...local, ...suffix]
-        await check(label)
-      }
-      at("reset")
-      compare(null, await call({ op: "reset" }))
-      at("create")
-      compare(null, await send("create", { actor }))
-      if (base.length) {
-        at("import")
-        compare(null, await send("apply", { data: base.map(tx => tx.bytes) }))
-      }
-      await check("base")
-      await visit({ author, receive })
-      at("exit")
-    })
-  }
-  try {
+export function mapRoute(peers, v, variant, writer, reader, session) {
+  return branchRoute(model, peers, v, writer, reader, session, async open => {
     await open(writer, "bb", async a => {
       const left = await a.author("left", v.left)
       await open(reader, "bb00", async b => {
@@ -135,11 +78,7 @@ export async function mapRoute(peers, v, variant, writer, reader, session = with
         await a.receive("last", await b.author("last", [v.last]))
       })
     })
-    return { ...result, status: "passed" }
-  } catch (e) {
-    const status = e instanceof Difference || e.status === "failed" ? "failed" : "infrastructure-error"
-    return { ...result, stage, status, error: e.message.slice(0, 512) }
-  }
+  })
 }
 
 export function nestedMaps(name, adapter, seed) {

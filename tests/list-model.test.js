@@ -22,7 +22,8 @@ function interleave(branches) {
 }
 
 // The byte pins in the next four tests were synthetic edits also authored by
-// the public APIs of Rust 0.13.0 and JavaScript 3.6.0.
+// the public APIs of Rust 0.13.0 (5d528e77734afda035495be74805fbf32004ee8f)
+// and JavaScript 3.6.0 (bc2d09ef52672fc7b1453d249c2995e9345ea381).
 test("exact change bytes: element and latest value stay separate", () => {
   const history = author([], "aa", create, ins(0, t), ins(1, f), ins(0, n), put(1, f), put(1, n), ins(2, t), del(1), ins(1, f))
   const [a, b, c, , e, , , h] = history
@@ -255,4 +256,9 @@ test("no-ops copy history; refuse edits and histories outside the profile", () =
   assert.throws(() => observe([...one, { ...author(one, "bb", del(0)).at(-1), start: 2 }]), /above every dependency/)
   assert.throws(() => observe([...empty, ...author([], "bb", create)]), /single list/)
   for (const seed of [-1, 1.5, 2 ** 31, "1"]) assert.throws(() => listVectors(seed), /31-bit seed/)
+})
+
+test("a list key can also be a JavaScript prototype property", () => {
+  const h = author([], "aa", ["put", ["__proto__"], { list: [] }], ins(0, n, "__proto__"))
+  assert.deepEqual(observe(h).state, { ["__proto__"]: { list: [n] } })
 })

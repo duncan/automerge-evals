@@ -59,10 +59,10 @@ function project(history) {
 
 export function listCut(history) {
   const { list, visible, heads, graph, actors } = project(history)
-  const state = {}, objects = {}, conflicts = {}
+  const objects = {}, conflicts = {}
+  const state = list ? { [list.key]: { list: visible.map(slot => slot.candidates.at(-1).value) } } : {}
   if (list) {
     const pointer = `/${escape(list.key)}`
-    state[list.key] = { list: visible.map(slot => slot.candidates.at(-1).value) }
     objects[pointer] = id(list)
     for (const [i, { candidates }] of visible.entries()) {
       if (candidates.length > 1) {
