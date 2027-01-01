@@ -6,7 +6,7 @@ import { documentColumns, invalid, lookup } from "./read-reconstruction.js"
 
 const same = (a, b) => a.length === b.length && a.every((value, i) => value === b[i])
 const id = tx => `${tx.start}@${tx.actor}`
-const compareId = (a, b) => a.start - b.start || Buffer.from(a.actor, "hex").compare(Buffer.from(b.actor, "hex"))
+export const compareId = (a, b) => a.start - b.start || Buffer.from(a.actor, "hex").compare(Buffer.from(b.actor, "hex"))
 
 // The root profiles have no object field. In the map profile, order by creation
 // ID, not path or visibility: even detached maps keep their rows. An increment
@@ -49,18 +49,45 @@ function storedValue({ action, value, delta }) {
   return { meta: BigInt(bytes.length * 16 + { int: 4, counter: 8 }[type]), bytes }
 }
 
+// Values and successor IDs have columns of their own, divided among the rows in
+// file order. Each row takes its part in turn, and nothing may be left over.
+export function rowReader(get, actors) {
+  const raw = Buffer.from(get(0x57))
+  let offset = 0, rawOffset = 0
+  return {
+    reference(index = null, counter = null, name) {
+      if ((index === null) !== (counter === null)) invalid(`partial ${name} ID`)
+      return index === null ? null : `${counter}@${lookup(actors, index, `${name} actor`)}`
+    },
+    value(row, bytes) {
+      if (!raw.subarray(rawOffset, rawOffset += bytes.length).equals(bytes)) invalid(`wrong value for ${row}`)
+    },
+    successors(row, count, expected, ordered) {
+      if (count !== BigInt(expected.length)) invalid(`wrong successor count for ${row}`)
+      const actual = []
+      for (let n = 0; n < expected.length; n++, offset++) {
+        const index = lookup(get(0x81), offset, "successor")
+        const actor = lookup(actors, index, "successor actor")
+        const counter = lookup(get(0x83), offset, "successor counter")
+        actual.push(`${counter}@${actor}`)
+      }
+      if (!same(actual.toSorted(), expected.toSorted())) invalid(`wrong successors for ${row}`)
+      if (ordered && !same(actual, expected)) invalid(`successor order for ${row}`)
+    },
+    end() {
+      if (get(0x81).length !== offset || get(0x83).length !== offset) invalid("extra successor data")
+      if (raw.length !== rawOffset) invalid("extra value data")
+    },
+  }
+}
+
 function verifyRows(get, actors, transactions, profile) {
   const list = profile === "list" || profile === "list-counter"
   const rows = list ? listRows(transactions, profile === "list" ? ["put"] : ["put", "inc"]) : keyedRows(transactions, profile)
   if (get(0x15).length !== rows.length) invalid(profile === "register" ? "register put count" : `${profile} operation count`)
-  function reference(index = null, counter = null, name) {
-    if ((index === null) !== (counter === null)) invalid(`partial ${name} ID`)
-    return index === null ? null : `${counter}@${lookup(actors, index, `${name} actor`)}`
-  }
+  const read = rowReader(get, actors), { reference } = read
   const nested = profile === "map" || list
   const ordered = profile === "counter" || list
-  const raw = Buffer.from(get(0x57))
-  let offset = 0, rawOffset = 0
   for (const [i, row] of rows.entries()) {
     const actor = lookup(actors, get(0x21)[i], "operation actor")
     if (actor !== row.actor || get(0x23)[i] !== BigInt(row.start)) invalid(`expected ${row.action} ${id(row)}`)
@@ -80,7 +107,7 @@ function verifyRows(get, actors, transactions, profile) {
     const action = { makeMap: 0n, makeList: 2n, inc: 5n }[row.action] ?? 1n
     const { meta, bytes } = storedValue(row)
     if (get(0x42)[i] !== action || get(0x56)[i] !== meta) invalid(`wrong assignment for ${id(row)}`)
-    if (!raw.subarray(rawOffset, rawOffset += bytes.length).equals(bytes)) invalid(`wrong value for ${id(row)}`)
+    read.value(id(row), bytes)
 
     // Deletes have no physical row. Each must appear as a successor of
     // precisely the assignments it removed, even if their values were equal.
@@ -88,40 +115,34 @@ function verifyRows(get, actors, transactions, profile) {
     // require ID order. A counter's increments are successors too, so only the
     // deletes and replacements among them end it.
     const expected = transactions.filter(tx => tx.pred.includes(id(row))).sort(compareId).map(id)
-    if (get(0x80)[i] !== BigInt(expected.length)) invalid(`wrong successor count for ${id(row)}`)
-    const actual = []
-    for (let n = 0; n < expected.length; n++, offset++) {
-      const index = lookup(get(0x81), offset, "successor")
-      const actor = lookup(actors, index, "successor actor")
-      const counter = lookup(get(0x83), offset, "successor counter")
-      actual.push(`${counter}@${actor}`)
-    }
-    if (!same(actual.toSorted(), expected.toSorted())) invalid(`wrong successors for ${id(row)}`)
-    if (ordered && !same(actual, expected)) invalid(`successor order for ${id(row)}`)
+    read.successors(id(row), get(0x80)[i], expected, ordered)
   }
-  if (get(0x81).length !== offset || get(0x83).length !== offset) invalid("extra successor data")
-  if (raw.length !== rawOffset) invalid("extra value data")
+  read.end()
 }
 
-function verifyDocument(hex, transactions, profile, options) {
+// By default each change has one operation, so the stored maximum is also the
+// start, and a dependency group may be in any order. A profile can supply its own
+// rows and maximum, and require each group in the order of the change's hashes.
+export function verifyDocument(hex, transactions, profile, options = {}) {
+  const { rows = verifyRows, maximum = tx => tx.start, orderedDependencies = false } = options
   const { changes, actors, get, checkHeads, expanded } = documentColumns(hex, profile, options)
   if (!same(actors, [...new Set(transactions.map(tx => tx.actor))].sort())) invalid(`${profile} actors`)
   if (changes.length !== transactions.length) invalid(`${profile} change count`)
-  verifyRows(get, actors, transactions, profile)
+  rows(get, actors, transactions, profile)
 
   // Identify rows by author and sequence, not by sibling delivery order.
-  // One operation per change means the stored maximum is also the start.
   const remaining = new Set(transactions)
   const tips = new Set()
   for (const [i, change] of changes.entries()) {
     const tx = transactions.find(tx => tx.actor === change.actor && tx.seq === change.seq)
     if (!remaining.delete(tx)) invalid(`unknown or duplicate ${profile} change`)
-    if (change.maxOp !== tx.start) invalid(`wrong maximum for ${id(tx)}`)
+    if (change.maxOp !== maximum(tx)) invalid(`wrong maximum for ${id(tx)}`)
     const deps = change.deps.map(index => {
       if (index >= i) invalid("out-of-order dependency")
       return lookup(changes, index, "dependency").hash
-    }).sort()
-    if (!same(deps, tx.deps)) invalid(`wrong dependencies for ${id(tx)}`)
+    })
+    if (!same(deps.toSorted(), tx.deps)) invalid(`wrong dependencies for ${id(tx)}`)
+    if (orderedDependencies && !same(deps, tx.deps)) invalid(`dependency order for ${id(tx)}`)
     change.hash = tx.hash
     for (const dep of deps) tips.delete(dep)
     tips.add(change.hash)

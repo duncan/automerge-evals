@@ -5,7 +5,8 @@ import { checkPutBatch } from "./repeat-put.js"
 
 // Every open gets a new process. A load receives only the actual preceding
 // save and the new actor; cuts contain the expected history, not adapter data.
-export async function documentRoute({ profile, verify, cuts, peers, v, order, writer, reader, session = withExchangePeer }, schedule) {
+export async function documentRoute({ profile, verify, cuts, peers, v, order, writer, reader, session = withExchangePeer,
+  inspect = checkObservation, canonical = bytes => bytes }, schedule) {
   const result = { id: v.id, order, writer, reader, saves: {} }
   let stage
   async function open(role, label, visit) {
@@ -20,9 +21,9 @@ export async function documentRoute({ profile, verify, cuts, peers, v, order, wr
       }
       async function check(key) {
         at(key + ":inspect")
-        checkObservation(cuts[key], await send("inspect"))
+        inspect(cuts[key], await send("inspect"))
         at(key + ":changes")
-        checkPutBatch(cuts[key], await send("changes", { since: [] }))
+        checkPutBatch(cuts[key], canonical(await send("changes", { since: [] })))
       }
       async function load(key, actor = "ff") {
         await mutate("load", { actor, data: result.saves[key] })
@@ -41,8 +42,9 @@ export async function documentRoute({ profile, verify, cuts, peers, v, order, wr
         at(key + ":delta")
         const delta = await send("changes", { since: cuts[before].observation.heads })
         result[key] = delta.length <= 1 && (delta[0]?.length ?? 0) <= 8192 ? delta : null
-        compare(cuts[key].batch.slice(cuts[before].batch.length), delta, "$/delta")
+        compare(cuts[key].batch.slice(cuts[before].batch.length), canonical(delta), "$/delta")
         await check(key)
+        return delta
       }
       at("reset")
       compare(null, await call({ op: "reset" }))

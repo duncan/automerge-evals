@@ -12,8 +12,8 @@ function profile(caps) {
 }
 
 // Retain the original wire bytes for transfer. Earlier branch checkpoints
-// intentionally compare raw bytes; only this model opts into normalization.
-function canonical(bytes) {
+// intentionally compare raw bytes; the text suites opt into normalization.
+export function canonicalTextBatch(bytes) {
   try {
     const plain = canonicalChangeBatch(bytes)
     if (bytes.reduce((n, hex) => n + hex.length, 0) > 32768) {
@@ -28,7 +28,7 @@ function canonical(bytes) {
 
 // Rich-text fields are not required here, but a peer that reports them must
 // describe the same unmarked text. No span at all for an empty object.
-function inspect(expected, actual) {
+export function inspectText(expected, actual) {
   if (!Object.hasOwn(actual, "spans")) return checkObservation(expected, actual)
   const { spans, ...rest } = actual
   checkObservation(expected, rest)
@@ -38,7 +38,7 @@ function inspect(expected, actual) {
   compare(text ? { [path]: [{ text }] } : {}, spans, "$/spans")
 }
 
-const model = { profile, canonical, inspect, project: textCut, editModel: textEdit }
+const model = { profile, canonical: canonicalTextBatch, inspect: inspectText, project: textCut, editModel: textEdit }
 
 export function spliceVectors(seed) {
   return textVectors(seed).map(v => {
@@ -47,7 +47,7 @@ export function spliceVectors(seed) {
     const input = base.map(({ bytes }) => bytes)
     // Exercise actual compressed input even with raw-only reference exports.
     if (input[0].length > 512) input[0] = storedChange(input[0])
-    const plain = canonical(input)
+    const plain = canonicalTextBatch(input)
     if (base.some((tx, i) => tx.bytes !== plain[i])) throw Error("text input drift")
     return { ...v, base, input }
   })
