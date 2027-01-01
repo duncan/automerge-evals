@@ -5,24 +5,36 @@ import { checkPutBatch } from "./repeat-put.js"
 
 // A delivery carries both the model's transactions (for judging) and the
 // actual exported bytes (for transfer). The schedule identifies model-generated inputs.
-export async function branchRoute({ profile, project, editModel }, peers, v, writer, reader, session = withExchangePeer, schedule) {
+export async function branchRoute({ profile, project, editModel, canonical = bytes => bytes }, peers, v, writer, reader, session = withExchangePeer, schedule) {
   const cut = history => ({ ...project(history), transactions: history })
   const result = { id: v.id, writer, reader }
-  const base = { suffix: v.base, bytes: v.base.map(tx => tx.bytes) }
-  let stage
+  const base = { suffix: v.base, bytes: v.input ?? v.base.map(tx => tx.bytes) }
+  // A peer can die while idle inside a nested visit. Stop scheduling on all
+  // handles and finish the outstanding visits before returning the route.
+  const visits = []
+  let stage, stopped
   async function open(role, actor, visit, initial = base) {
-    const at = step => { stage = role + ":" + (initial === base ? "" : "fresh:") + step }
+    const at = step => {
+      if (stopped) throw stopped
+      stage = role + ":" + (initial === base ? "" : "fresh:") + step
+    }
     at("hello")
-    return session(peers[role], async ({ capabilities, call }) => {
+    async function run({ capabilities, call }) {
+      at("hello")
       compare(role === "candidate" ? peers.profile : "core", profile(capabilities), "$/profile")
-      const send = (op, fields) => call({ op, doc: "a", ...fields })
-      let local = initial.suffix
+      async function send(op, fields) {
+        const reply = await call({ op, doc: "a", ...fields })
+        if (stopped) throw stopped
+        return reply
+      }
+      let local = initial.suffix, exported
       async function check(label) {
         const expected = cut(local)
         at(label + ":inspect")
         checkObservation(expected, await send("inspect"))
         at(label + ":changes")
-        checkPutBatch(expected, await send("changes", { since: [] }))
+        exported = await send("changes", { since: [] })
+        checkPutBatch(expected, canonical(exported))
       }
       async function author(label, edits, { probe = false } = {}) {
         const start = local.length, bytes = []
@@ -34,7 +46,7 @@ export async function branchRoute({ profile, project, editModel }, peers, v, wri
           compare(null, await send("edit", { do: [edit] }))
           at(step + ":delta")
           const delta = await send("changes", { since: before.observation.heads })
-          compare(local.slice(before.batch.length).map(tx => tx.bytes), delta, "$/delta")
+          compare(local.slice(before.batch.length).map(tx => tx.bytes), canonical(delta), "$/delta")
           bytes.push(...delta)
           try {
             await check(step)
@@ -74,14 +86,30 @@ export async function branchRoute({ profile, project, editModel }, peers, v, wri
         compare(null, await send("apply", { data: initial.bytes }))
       }
       await check("base")
-      await visit({ author, receive })
+      function handover() {
+        result.handover = exported
+        return { suffix: local, bytes: exported }
+      }
+      await visit({ author, receive, handover })
       at("exit")
-    })
+    }
+    try {
+      await session(peers[role], peer => {
+        const running = run(peer)
+        visits.push(running)
+        return running
+      })
+    } catch (error) {
+      if (!stopped && error.op === "idle") at("idle")
+      stopped ??= error
+      throw stopped
+    }
   }
   try {
     await schedule(open, base)
     return { ...result, status: "passed" }
   } catch (e) {
+    await Promise.allSettled(visits)
     const status = e instanceof Difference || e.status === "failed" ? "failed" : "infrastructure-error"
     return { ...result, stage, status, error: e.message.slice(0, 512) }
   }

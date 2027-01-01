@@ -25,6 +25,7 @@ const help = `automerge-eval list | validate | run | interop | replay FILE
                counter-changes --adapter NAME [--manifest FILE] [--seed N] [--json]
                list-counter-changes --adapter NAME [--manifest FILE] [--seed N] [--json]
                list-counter-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
+               text-splices --adapter NAME [--manifest FILE] [--seed N] [--json]
                compressed-changes --adapter NAME [--profile identity|threshold] [--manifest FILE] [--seed N] [--json]
                compressed-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
                counter-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
@@ -138,6 +139,7 @@ async function main() {
     "counter-changes": async () => (await import("./counter-changes.js")).counterChanges,
     "list-counter-changes": async () => (await import("./list-counter-changes.js")).listCounterChanges,
     "list-counter-documents": async () => (await import("./list-counter-documents.js")).listCounterDocuments,
+    "text-splices": async () => (await import("./text-splices.js")).textSplices,
     "compressed-changes": async () => (await import("./compressed-changes.js")).compressedChanges,
     "compressed-documents": async () => (await import("./compressed-documents.js")).compressedDocuments,
     "counter-documents": async () => (await import("./counter-documents.js")).counterDocuments,
