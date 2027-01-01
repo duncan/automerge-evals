@@ -62,7 +62,10 @@ const historySpecs = [0x01, 0x03, 0x13, 0x23, 0x40, 0x43, 0x56]
 const documentSpecs = [0x15, 0x21, 0x23, 0x34, 0x42, 0x56, 0x80]
 const registerSpecs = [...documentSpecs, 0x81, 0x83]
 const mapSpecs = [0x01, 0x02, ...registerSpecs]
+const listSpecs = [0x01, 0x02, 0x11, 0x13, ...registerSpecs]
 const changeSpecs = [0x15, 0x34, 0x42, 0x56, 0x70]
+// Keyed by layout, since 0x01 and 0x13 mean something else in history columns.
+const nullableSpecs = new Map([[mapSpecs, [0x01, 0x02]], [listSpecs, [0x01, 0x02, 0x11, 0x13, 0x15]]])
 // Group members are optional for empty groups. Their lengths are checked
 // against the sum of the counts, not the number of rows.
 const memberFields = new Map([[0x43, "dependency count"], [0x81, "successor count"], [0x83, "successor count"]])
@@ -80,10 +83,13 @@ function metadata(c, allowed) {
     previous = spec
     lengths.set(spec, c.leb(false))
   }
+  // Root-only rows omit every object and element column, never just some. Once
+  // there are items, only the element actor may be absent: all follow the head.
+  const references = (nullableSpecs.get(allowed) ?? []).filter(spec => spec !== 0x15)
+  const rootOnly = !references.some(spec => lengths.has(spec))
   if (lengths.size) for (const spec of allowed) {
     if (memberFields.has(spec) || lengths.has(spec)) continue
-    // Root-only rows omit both object columns, never just one.
-    if (allowed === mapSpecs && spec <= 2 && !lengths.has(1) && !lengths.has(2)) continue
+    if (references.includes(spec) && (rootOnly || spec === 0x11)) continue
     if (allowed !== changeSpecs && (spec === 0x34 || (spec === 0x23 && allowed === historySpecs)))
       unsupported(`omitted column 0x${spec.toString(16)}`)
     invalid(`missing column 0x${spec.toString(16)}`)
@@ -92,14 +98,14 @@ function metadata(c, allowed) {
 }
 
 // No unbounded array creation, deflate, or rounding of LEBs through Number.
-function column(c, spec, limit, field, nullable) {
+function column(c, spec, limit, field, nullable, inserts) {
   const values = []
   if (spec === 0x34) {
     let insert = false
     while (!c.done) {
       const n = bounded(c.leb(false), limit - values.length, field)
-      if (insert && n) unsupported("insert operation")
-      for (let i = 0; i < n; i++) values.push(false)
+      if (insert && n && !inserts) unsupported("insert operation")
+      for (let i = 0; i < n; i++) values.push(insert)
       insert = !insert
     }
     return values
@@ -137,14 +143,14 @@ function column(c, spec, limit, field, nullable) {
   }
   return values
 }
-function columns(c, lengths, limit, field, objects = false) {
+function columns(c, lengths, limit, field, allowed) {
   const data = new Map()
   let size
   for (const [spec, length] of lengths) {
     const group = memberFields.get(spec)
-    const nullable = objects && (spec === 0x01 || spec === 0x02)
-    const values = column(cursor(c.take(length)), spec, group ? MAX_CHANGES ** 2 : limit, group ?? field, nullable)
-    if (nullable && values.every(v => v === null)) invalid("all-null object column")
+    const nullable = nullableSpecs.get(allowed)?.includes(spec) ?? false
+    const values = column(cursor(c.take(length)), spec, group ? MAX_CHANGES ** 2 : limit, group ?? field, nullable, allowed === listSpecs)
+    if (nullable && values.every(v => v === null)) invalid(`all-null column 0x${spec.toString(16)}`)
     if (!group) {
       size ??= values.length
       if (size !== values.length) invalid(`column-equal-length: 0x${spec.toString(16)}`)
@@ -228,7 +234,7 @@ export function reconstructBatch(hexArray) {
     if (c.leb(true)) unsupported("nonzero time")
     if (c.sized().length) unsupported("nonempty message")
     if (c.leb(false)) unsupported("other actors in change")
-    const rows = assignments(columns(c, metadata(c, changeSpecs), remaining, "assignments"), 0x70)
+    const rows = assignments(columns(c, metadata(c, changeSpecs), remaining, "assignments", changeSpecs), 0x70)
     if (!c.done) unsupported("nonempty suffix")
     remaining -= rows.length
     h.append(rows, { actor: id, seq, start, deps }, hex)
@@ -292,9 +298,12 @@ function distribute(changes, get, actors) {
   }
 }
 
-// Share the bounded framing, history and optional head-index checks. Only map
-// documents admit object references; both register profiles admit successor IDs.
-export function documentColumns(hex, { successors = false, objects = false } = {}) {
+// Share the bounded framing, history and optional head-index checks. Each layout
+// admits only its own columns: "register" adds successor IDs, "map" also object
+// references, and "list" also element references, insertions and absent keys.
+const layouts = { atomic: documentSpecs, register: registerSpecs, map: mapSpecs, list: listSpecs }
+export function documentColumns(hex, layout = "atomic") {
+  const opSpecs = layouts[layout]
   bounded(hexSize(hex), MAX_BYTES, "document size")
   const c = body(hex, 0)
   const actors = []
@@ -305,9 +314,9 @@ export function documentColumns(hex, { successors = false, objects = false } = {
   }
   const heads = hashes(c, "heads")
   const changeLengths = metadata(c, historySpecs)
-  const opLengths = metadata(c, objects ? mapSpecs : successors ? registerSpecs : documentSpecs)
-  const changes = changesFromColumns(columns(c, changeLengths, MAX_CHANGES, "changes"), actors)
-  const get = columns(c, opLengths, MAX_OPS, "assignments", objects)
+  const opLengths = metadata(c, opSpecs)
+  const changes = changesFromColumns(columns(c, changeLengths, MAX_CHANGES, "changes", historySpecs), actors)
+  const get = columns(c, opLengths, MAX_OPS, "assignments", opSpecs)
   function checkHeads(tips) {
     if (heads.length !== tips.length || heads.some((head, i) => head !== tips[i])) invalid("head-hash: expected all reconstructed tips")
     if (!c.done) for (const head of heads) {
