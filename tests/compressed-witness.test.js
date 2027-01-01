@@ -173,20 +173,33 @@ test("expanded columns meet every rule for plain ones", () => {
   refuses(packed("history", 0x43, Buffer.concat([deps, Buffer.from([1, 0])])), "invalid", "extra dependency indices")
 })
 
-test("all compressed columns of both directories share 1 MiB of output", () => {
-  const limit = `expanded columns exceed ${MiB}`
+test("plain and expanded column data of both directories share 1 MiB", () => {
+  const limit = `column data exceeds ${MiB}`
   // Value bytes of this size are wrong, but only found so once within the limit.
   const filled = (doc, size) => ({ ...doc, operations: doc.operations.map(c => c[0] === 0x57 ? pack([0x57, Buffer.alloc(size)]) : c) })
-  refuses(filled(base, MiB), "invalid", /^wrong value for/)
-  refuses(filled(base, MiB + 1), "unsupported", limit)
-  const earlier = { ...base, history: base.history.map(c => pack(c)), operations: base.operations.map(c => c[0] === 0x56 ? pack(c) : c) }
-  const used = [...base.history, [0x56, column("operations", 0x56)]].reduce((n, [, data]) => n + data.length, 0)
-  refuses(filled(earlier, MiB - used), "invalid", /^wrong value for/)
-  refuses(filled(earlier, MiB - used + 1), "unsupported", limit)
+  const total = list => list.reduce((n, [, data]) => n + data.length, 0)
+  const others = base.operations.filter(c => c[0] !== 0x57), used = total(base.history) + total(others)
+  // The limit is the same whichever of the other columns are compressed. Plain
+  // ones count on either side of the values and in the other directory.
+  for (const [label, choose] of [
+    ["plain", () => false], ["compressed", () => true], ["history", (c, directory) => directory === "history"],
+    ["operations", (c, directory) => directory === "operations"], ["alternate", c => c[0] & 1],
+  ]) {
+    const doc = map(base, (c, directory) => c[0] !== 0x57 && choose(c, directory) ? pack(c) : c)
+    refuses(filled(doc, MiB - used), "invalid", /^wrong value for/, label)
+    refuses(filled(doc, MiB - used + 1), "unsupported", limit, label)
+  }
+  // Large plain values leave little for a later column, in a file within 1 MiB.
+  const room = 4096, values = [0x57, Buffer.alloc(MiB - room)]
+  const before = used - total(others.filter(c => c[0] >= 0x80))
+  const counts = size => ({ ...base, operations: base.operations.map(c => c[0] === 0x57 ? values : c[0] === 0x80 ? pack([0x80, Buffer.alloc(size)]) : c) })
+  assert(join(counts(room)).length / 2 < MiB)
+  refuses(counts(room - before), "invalid", "null run in column 0x80")
+  refuses(counts(room - before + 1), "unsupported", limit)
   // Nothing remains for even one byte, though an empty stream is still just that.
   const last = data => ({ ...base, operations: base.operations.map(c => c[0] === 0x80 ? pack([0x80, data]) : c) })
-  refuses(filled(last(column("operations", 0x80)), MiB), "unsupported", limit)
-  refuses(filled(last(Buffer.alloc(0)), MiB), "invalid", "empty compressed column 0x80")
+  refuses(filled(last(column("operations", 0x80)), MiB - before), "unsupported", limit)
+  refuses(filled(last(Buffer.alloc(0)), MiB - before), "invalid", "empty compressed column 0x80")
   // The stored file stays small. Each call starts with a full budget.
   const large = join(filled(base, 8 * MiB))
   assert(large.length / 2 < 16 * 1024)

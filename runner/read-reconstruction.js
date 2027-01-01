@@ -105,27 +105,34 @@ function metadata(c, allowed, inflate) {
   return { lengths, compressed }
 }
 
-// One budget of expanded bytes serves every compressed column in a document.
+// One budget serves the data of every column in both directories, as stored if
+// plain and as expanded if compressed, charged in file order.
 // Node ignores bytes after the final DEFLATE block, so compare what it consumed.
 // Of its errors, only those about the stream or the limit concern the input.
-function inflater() {
+function payloads() {
   let remaining = MAX_BYTES
-  return (bytes, spec) => {
+  const exceeded = () => unsupported(`column data exceeds ${MAX_BYTES}`)
+  function charge(bytes) {
+    if (bytes.length > remaining) exceeded()
+    remaining -= bytes.length
+    return bytes
+  }
+  return (bytes, spec, compressed) => {
+    if (!compressed) return charge(bytes)
     const field = `compressed column 0x${spec.toString(16)}`
     let result
     try {
       // One more than remains, since Node takes no limit of zero.
       result = inflateRawSync(bytes, { info: true, maxOutputLength: remaining + 1 })
     } catch (error) {
-      if (error.code === "ERR_BUFFER_TOO_LARGE") unsupported(`expanded columns exceed ${MAX_BYTES}`)
+      if (error.code === "ERR_BUFFER_TOO_LARGE") exceeded()
       if (["Z_DATA_ERROR", "Z_BUF_ERROR"].includes(error.code)) invalid(`malformed ${field}`)
       throw error
     }
     const { buffer, engine } = result
-    if (buffer.length > remaining) unsupported(`expanded columns exceed ${MAX_BYTES}`)
+    charge(buffer)
     if (engine.bytesWritten !== bytes.length) invalid(`trailing data in ${field}`)
     if (!buffer.length) invalid(`empty ${field}`)
-    remaining -= buffer.length
     return buffer
   }
 }
@@ -182,7 +189,7 @@ function columns(c, { lengths, compressed }, limit, field, allowed, inflate) {
   let size
   for (const [spec, length] of lengths) {
     const stored = c.take(length)
-    const bytes = compressed.has(spec) ? inflate(stored, spec) : stored
+    const bytes = inflate ? inflate(stored, spec, compressed.has(spec)) : stored
     // Raw value bytes have no rows of their own. Only the caller, knowing each
     // row's tag and length, can divide them.
     if (spec === 0x57) {
@@ -352,7 +359,7 @@ const layouts = {
 // Compressed columns are opt-in. The checksum covers the document as stored, and
 // each expanded column then has to meet every rule for a plain one.
 export function documentColumns(hex, layout = "atomic", { compressed = false } = {}) {
-  const opSpecs = layouts[layout], inflate = compressed ? inflater() : undefined
+  const opSpecs = layouts[layout], inflate = compressed ? payloads() : undefined
   bounded(hexSize(hex), MAX_BYTES, "document size")
   const c = body(hex, 0)
   const actors = []
