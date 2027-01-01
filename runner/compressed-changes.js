@@ -1,0 +1,139 @@
+import { createHash } from "node:crypto"
+import { canonicalChangeBatch } from "./compressed-change-witness.js"
+import { compare, Difference } from "./evaluate.js"
+import { withExchangePeer } from "./exchange-peer.js"
+import { chunk, Cursor } from "./format.js"
+import { listCounterCut, listCounterEdit as edit } from "./list-counter-model.js"
+import { checkObservation, registerSuite } from "./registers.js"
+import { checkPutBatch } from "./repeat-put.js"
+
+function profile(caps) {
+  if (["core@1", "list@1", "counter@1", "changes@1", "conflicts@1"].every(c => caps.includes(c))) return "core"
+  if (["list-counters@1", "compressed-list-counter-changes@1"].every(c => caps.includes(c))) return "compressed-changes"
+}
+
+// Deterministic raw DEFLATE: a final stored block, deliberately larger than
+// the uncompressed body. Reuse the type-1 checksum, not a digest of the block.
+function wrap(hex) {
+  const c = new Cursor(Buffer.from(hex, "hex"))
+  c.take(4)
+  const checksum = c.take(4)
+  if (c.take(1)[0] !== 1) throw Error("expected a type-1 change")
+  const body = c.sized(), n = body.length
+  if (!c.done || !n || n > 65535) throw Error("expected a single small change")
+  const block = Buffer.alloc(5)
+  block[0] = 1
+  block.writeUInt16LE(n, 1)
+  block.writeUInt16LE(65535 - n, 3)
+  return chunk(2, Buffer.concat([block, body]), { checksum }).toString("hex")
+}
+
+const c = n => ({ counter: String(n) })
+const inc = (key, n) => ["inc", [key, 0], String(n)]
+function base(key) {
+  const made = edit([], "aa", ["put", [key], { list: [] }])
+  return edit(made, "aa", ["insert", [key, 0], c(0)])
+}
+
+export function compressedChangeVectors(seed) {
+  const label = createHash("sha256").update(`type-2:${seed}`).digest("hex").slice(0, 12)
+  const boundary = [255, 256, 257].map(size => {
+    const key = "l".repeat(size - 41), h = base(key)
+    if (h[0].bytes.length !== size * 2) throw Error("change boundary drift")
+    return { id: `size-${size}`, base: h, next: inc(key, -65), last: inc(key, 1), fresh: ["del", [key, 0]] }
+  })
+  function join(key, count) {
+    const h = base(key)
+    const puts = Array.from({ length: count }, (_, i) => edit(h, `0${i}`, ["put", [key, 0], c(1)]).at(-1))
+    return [...h, ...puts]
+  }
+  const key = `\ufeff/~${label}`
+  return [...boundary,
+    { id: "many-heads", base: join("l", 9), next: inc("l", 0), last: ["put", ["l", 0], c(1)], fresh: inc("l", -1) },
+    { id: `seeded-${seed}`, base: join(key, 7), next: inc(key, 2147483647), last: inc(key, -2147483648), fresh: ["del", [key, 0]] },
+  ].map(v => {
+    const input = v.base.map((tx, i) => i % 2 ? tx.bytes : wrap(tx.bytes))
+    return { ...v, input }
+  })
+}
+
+// Compare canonical bytes but transmit the real carriers unchanged. The
+// optional writer policy applies to candidate output, never to peer input.
+export async function compressedChangeRoute(peers, v, policy, writer, reader, session = withExchangePeer) {
+  const result = { id: v.id, policy, writer, reader, exports: {} }
+  const next = edit(v.base, "bb", v.next), last = edit(next, "bc", v.last), fresh = edit(last, "bb", v.fresh)
+  let stage
+  async function open(role, label, actor, visit) {
+    const at = step => { stage = `${role}:${label}:${step}` }
+    at("hello")
+    return session(peers[role], async ({ capabilities, call }) => {
+      compare(role === "candidate" ? peers.profile : "core", profile(capabilities), "$/profile")
+      const send = (op, fields) => call({ op, doc: "a", ...fields })
+      async function batch(key, history, before) {
+        at(key)
+        const since = before ? listCounterCut(before).observation.heads : []
+        const actual = await send("changes", { since })
+        const canonical = canonicalChangeBatch(actual)
+        if (actual.reduce((n, h) => n + h.length, 0) > 32768) throw Object.assign(Error("batch exceeds evidence budget"), { status: "failed" })
+        result.exports[`${label}:${key}`] = actual
+        if (before) compare(history.slice(before.length).map(tx => tx.bytes), canonical, "$/delta")
+        else checkPutBatch({ ...listCounterCut(history), transactions: history }, canonical)
+        if (role === "candidate" && policy === "threshold") {
+          compare(canonical.map(hex => hex.length > 512 ? "02" : "01"), actual.map(hex => hex.slice(16, 18)), "$/carrier")
+        }
+        return actual
+      }
+      async function check(key, history) {
+        at(key + ":inspect")
+        checkObservation(listCounterCut(history), await send("inspect"))
+        return batch(key + ":changes", history)
+      }
+      async function receive(key, history, data) {
+        at(key + ":apply")
+        compare(null, await send("apply", { data }))
+        return check(key, history)
+      }
+      async function author(key, before, history) {
+        at(key + ":edit")
+        compare(null, await send("edit", { do: [v[key]] }))
+        const delta = await batch(key + ":delta", history, before)
+        const full = await check(key, history)
+        return { delta, full }
+      }
+      at("reset")
+      compare(null, await call({ op: "reset" }))
+      at("create")
+      compare(null, await send("create", { actor }))
+      await visit({ author, receive })
+      at("exit")
+    })
+  }
+  try {
+    await open(writer, "start", "bb", async a => {
+      const initial = await a.receive("base", v.base, v.input)
+      const authored = await a.author("next", v.base, next)
+      await open(reader, "join", "bc", async b => {
+        await b.receive("base", v.base, initial)
+        await b.receive("next", next, authored.delta)
+        const reply = await b.author("last", next, last)
+        await a.receive("last", last, reply.delta)
+        await open(writer, "resume", "bb", async resumed => {
+          await resumed.receive("last", last, reply.full)
+          const resumedEdit = await resumed.author("fresh", last, fresh)
+          await b.receive("fresh", fresh, resumedEdit.delta)
+          await a.receive("fresh", fresh, resumedEdit.delta)
+        })
+      })
+    })
+    return { ...result, status: "passed" }
+  } catch (e) {
+    const failed = e instanceof Difference || e.status === "failed" || ["invalid", "unsupported"].includes(e.kind)
+    return { ...result, stage, status: failed ? "failed" : "infrastructure-error", error: e.message.slice(0, 512) }
+  }
+}
+
+export function compressedChanges(name, adapter, seed, policy = "identity") {
+  if (!["identity", "threshold"].includes(policy)) throw Error("expected identity or threshold profile")
+  return registerSuite({ suite: "compressed-changes", vectors: compressedChangeVectors, profile, route: compressedChangeRoute,
+    variants: [policy] }, name, adapter, seed).then(report => ({ ...report, policy }))
+}
