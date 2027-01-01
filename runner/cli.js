@@ -20,6 +20,7 @@ import { generate, PROFILES } from "../generators/random.js"
 const str = { type: "string" },
   bool = { type: "boolean" }
 const help = `automerge-eval list | validate | run | interop | replay FILE
+               list-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
                list-changes --adapter NAME [--manifest FILE] [--seed N] [--json]
                map-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
                nested-maps --adapter NAME [--manifest FILE] [--seed N] [--json]
@@ -126,6 +127,7 @@ async function main() {
     "repeat-put": async () => (await import("./repeat-put.js")).repeatPut,
     "register-histories": async () => (await import("./register-histories.js")).registerHistories,
     "nested-maps": async () => (await import("./nested-maps.js")).nestedMaps,
+    "list-documents": async () => (await import("./list-documents.js")).listDocuments,
     "list-changes": async () => (await import("./list-changes.js")).listChanges,
     "map-documents": async () => (await import("./map-documents.js")).mapDocuments,
   }

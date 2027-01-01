@@ -1,10 +1,8 @@
-import { compare, Difference } from "./evaluate.js"
-import { withExchangePeer } from "./exchange-peer.js"
+import { documentRoute } from "./document-route.js"
 import { mapCut, mapEdit } from "./map-model.js"
 import { mapVectors } from "./nested-maps.js"
-import { checkObservation, registerSuite } from "./registers.js"
+import { registerSuite } from "./registers.js"
 import { verifyMapDocument } from "./register-document-witness.js"
-import { checkPutBatch } from "./repeat-put.js"
 
 function profile(caps) {
   if (["core@1", "binary@1", "changes@1", "conflicts@1"].every(c => caps.includes(c))) return "core"
@@ -25,53 +23,10 @@ function plan(v, order) {
   return { prefix: cut(prefix), joined: cut(joined), next: cut(next), last: cut(last) }
 }
 
-export async function mapDocumentRoute(peers, v, order, writer, reader, session = withExchangePeer) {
-  const result = { id: v.id, order, writer, reader, saves: {} }
+export function mapDocumentRoute(peers, v, order, writer, reader, session) {
   const cuts = plan(v, order)
-  let stage
-  async function open(role, label, visit) {
-    const at = step => { stage = `${role}:${label}:${step}` }
-    at("hello")
-    return session(peers[role], async ({ capabilities, call }) => {
-      compare(role === "candidate" ? peers.profile : "core", profile(capabilities), "$/profile")
-      const send = (op, fields) => call({ op, doc: "a", ...fields })
-      async function mutate(op, fields) {
-        at(op)
-        compare(null, await send(op, fields))
-      }
-      async function check(key) {
-        at(key + ":inspect")
-        checkObservation(cuts[key], await send("inspect"))
-        at(key + ":changes")
-        checkPutBatch(cuts[key], await send("changes", { since: [] }))
-      }
-      async function load(key, actor = "ff") {
-        await mutate("load", { actor, data: result.saves[key] })
-        await check(key)
-      }
-      async function save(key) {
-        at(key + ":save")
-        const hex = await send("save")
-        if (hex.length > 8192) throw Object.assign(Error("document exceeds evidence budget"), { status: "failed" })
-        result.saves[key] = hex
-        at(key + ":witness")
-        verifyMapDocument(hex, cuts[key].transactions)
-      }
-      async function edit(before, key) {
-        await mutate("edit", { do: [v[key]] })
-        at(key + ":delta")
-        const delta = await send("changes", { since: cuts[before].observation.heads })
-        result[key] = delta.length <= 1 && (delta[0]?.length ?? 0) <= 8192 ? delta : null
-        compare(cuts[key].batch.slice(cuts[before].batch.length), delta, "$/delta")
-        await check(key)
-      }
-      at("reset")
-      compare(null, await call({ op: "reset" }))
-      await visit({ mutate, load, check, save, edit })
-      at("exit")
-    })
-  }
-  try {
+  const route = { profile, verify: verifyMapDocument, cuts, peers, v, order, writer, reader, session }
+  return documentRoute(route, async open => {
     await open(reader, "prepare", async ({ mutate, check, save }) => {
       await mutate("create", { actor: "ff" })
       await mutate("apply", { data: cuts.prefix.batch })
@@ -96,11 +51,7 @@ export async function mapDocumentRoute(peers, v, order, writer, reader, session 
       await save("last")
     })
     await open(reader, "return", ({ load }) => load("last"))
-    return { ...result, status: "passed" }
-  } catch (e) {
-    const failed = e instanceof Difference || e.status === "failed" || ["invalid", "unsupported"].includes(e.kind)
-    return { ...result, stage, status: failed ? "failed" : "infrastructure-error", error: e.message.slice(0, 512) }
-  }
+  })
 }
 
 export function mapDocuments(name, adapter, seed) {
