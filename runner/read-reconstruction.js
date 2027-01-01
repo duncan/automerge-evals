@@ -63,6 +63,7 @@ const documentSpecs = [0x15, 0x21, 0x23, 0x34, 0x42, 0x56, 0x80]
 const registerSpecs = [...documentSpecs, 0x81, 0x83]
 const mapSpecs = [0x01, 0x02, ...registerSpecs]
 const listSpecs = [0x01, 0x02, 0x11, 0x13, ...registerSpecs]
+const counterSpecs = [...registerSpecs, 0x57]
 const changeSpecs = [0x15, 0x34, 0x42, 0x56, 0x70]
 // Keyed by layout, since 0x01 and 0x13 mean something else in history columns.
 const nullableSpecs = new Map([[mapSpecs, [0x01, 0x02]], [listSpecs, [0x01, 0x02, 0x11, 0x13, 0x15]]])
@@ -88,7 +89,7 @@ function metadata(c, allowed) {
   const references = (nullableSpecs.get(allowed) ?? []).filter(spec => spec !== 0x15)
   const rootOnly = !references.some(spec => lengths.has(spec))
   if (lengths.size) for (const spec of allowed) {
-    if (memberFields.has(spec) || lengths.has(spec)) continue
+    if (memberFields.has(spec) || spec === 0x57 || lengths.has(spec)) continue
     if (references.includes(spec) && (rootOnly || spec === 0x11)) continue
     if (allowed !== changeSpecs && (spec === 0x34 || (spec === 0x23 && allowed === historySpecs)))
       unsupported(`omitted column 0x${spec.toString(16)}`)
@@ -147,6 +148,13 @@ function columns(c, lengths, limit, field, allowed) {
   const data = new Map()
   let size
   for (const [spec, length] of lengths) {
+    // Raw value bytes have no rows of their own. Only the caller, knowing each
+    // row's tag and length, can divide them.
+    if (spec === 0x57) {
+      if (!length) invalid("empty value column")
+      data.set(spec, c.take(length))
+      continue
+    }
     const group = memberFields.get(spec)
     const nullable = nullableSpecs.get(allowed)?.includes(spec) ?? false
     const values = column(cursor(c.take(length)), spec, group ? MAX_CHANGES ** 2 : limit, group ?? field, nullable, allowed === listSpecs)
@@ -301,7 +309,8 @@ function distribute(changes, get, actors) {
 // Share the bounded framing, history and optional head-index checks. Each layout
 // admits only its own columns: "register" adds successor IDs, "map" also object
 // references, and "list" also element references, insertions and absent keys.
-const layouts = { atomic: documentSpecs, register: registerSpecs, map: mapSpecs, list: listSpecs }
+// "counter" adds only raw value bytes to "register".
+const layouts = { atomic: documentSpecs, register: registerSpecs, map: mapSpecs, list: listSpecs, counter: counterSpecs }
 export function documentColumns(hex, layout = "atomic") {
   const opSpecs = layouts[layout]
   bounded(hexSize(hex), MAX_BYTES, "document size")

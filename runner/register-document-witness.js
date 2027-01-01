@@ -1,19 +1,23 @@
 // A witness for the scheduled one-operation changes, not a general decoder.
 // The transactions (including hashes) are trusted vector inputs, never exports
 // from either adapter. No companion batch or reference document is needed.
+import { sleb } from "./format.js"
 import { documentColumns, invalid, lookup } from "./read-reconstruction.js"
 
 const same = (a, b) => a.length === b.length && a.every((value, i) => value === b[i])
 const id = tx => `${tx.start}@${tx.actor}`
 const compareId = (a, b) => a.start - b.start || Buffer.from(a.actor, "hex").compare(Buffer.from(b.actor, "hex"))
 
-// The register profile has no object field. In the map profile, order by
-// creation ID, not path or visibility: even detached maps keep their rows.
-function keyedRows(transactions, objects) {
+// The root profiles have no object field. In the map profile, order by creation
+// ID, not path or visibility: even detached maps keep their rows. An increment
+// has its own row at its own ID, not beside the assignments it names.
+function keyedRows(transactions, profile) {
+  const objects = profile === "map"
   const parents = new Map([["_root", { start: 0, actor: "" }]])
   if (objects) for (const tx of transactions) if (tx.action === "makeMap") parents.set(id(tx), tx)
   const parent = tx => parents.get(objects ? tx.object : "_root")
-  const rows = transactions.filter(tx => tx.action === "put" || (objects && tx.action === "makeMap"))
+  const rows = transactions.filter(tx => tx.action === "put" ||
+    (objects && tx.action === "makeMap") || (profile === "counter" && tx.action === "inc"))
   return rows.sort((a, b) => compareId(parent(a), parent(b)) ||
     Buffer.from(a.key).compare(Buffer.from(b.key)) || compareId(a, b))
 }
@@ -31,18 +35,33 @@ function listRows(transactions) {
   return rows
 }
 
+// Metadata is the payload length above a type tag. A counter keeps the base it
+// was assigned, never a total, and an increment stores a plain integer. Any other
+// scheduled type is an error here, not in the save.
+function storedValue({ action, value, delta }) {
+  const [[type, payload]] = action === "inc" ? [["int", delta]]
+    : action === "makeMap" || action === "makeList" ? [["null", null]] : Object.entries(value)
+  if (type === "null") return { meta: 0n, bytes: Buffer.alloc(0) }
+  if (type === "bool") return { meta: payload ? 2n : 1n, bytes: Buffer.alloc(0) }
+  const bytes = sleb(payload)
+  return { meta: BigInt(bytes.length * 16 + { int: 4, counter: 8 }[type]), bytes }
+}
+
 function verifyRows(get, actors, transactions, profile) {
-  const rows = profile === "list" ? listRows(transactions) : keyedRows(transactions, profile === "map")
+  const rows = profile === "list" ? listRows(transactions) : keyedRows(transactions, profile)
   if (get(0x15).length !== rows.length) invalid(profile === "register" ? "register put count" : `${profile} operation count`)
   function reference(index = null, counter = null, name) {
     if ((index === null) !== (counter === null)) invalid(`partial ${name} ID`)
     return index === null ? null : `${counter}@${lookup(actors, index, `${name} actor`)}`
   }
-  let offset = 0
+  const nested = profile === "map" || profile === "list"
+  const ordered = profile === "list" || profile === "counter"
+  const raw = Buffer.from(get(0x57))
+  let offset = 0, rawOffset = 0
   for (const [i, row] of rows.entries()) {
     const actor = lookup(actors, get(0x21)[i], "operation actor")
     if (actor !== row.actor || get(0x23)[i] !== BigInt(row.start)) invalid(`expected ${row.action} ${id(row)}`)
-    if (profile !== "register") {
+    if (nested) {
       const object = reference(get(0x01)[i], get(0x02)[i], "object") ?? "_root"
       if (object !== row.object) invalid(`wrong object for ${id(row)}`)
     }
@@ -55,13 +74,16 @@ function verifyRows(get, actors, transactions, profile) {
       if (get(0x34)[i] !== (row.action === "insert")) invalid(`wrong insert flag for ${id(row)}`)
     }
     if (get(0x15)[i] !== (row.key ?? null)) invalid(`wrong key for ${id(row)}`)
-    const action = { makeMap: 0n, makeList: 2n }[row.action] ?? 1n
-    const tag = action !== 1n || row.value.null === null ? 0n : row.value.bool ? 2n : 1n
-    if (get(0x42)[i] !== action || get(0x56)[i] !== tag) invalid(`wrong assignment for ${id(row)}`)
+    const action = { makeMap: 0n, makeList: 2n, inc: 5n }[row.action] ?? 1n
+    const { meta, bytes } = storedValue(row)
+    if (get(0x42)[i] !== action || get(0x56)[i] !== meta) invalid(`wrong assignment for ${id(row)}`)
+    if (!raw.subarray(rawOffset, rawOffset += bytes.length).equals(bytes)) invalid(`wrong value for ${id(row)}`)
 
     // Deletes have no physical row. Each must appear as a successor of
     // precisely the assignments it removed, even if their values were equal.
-    // Keyed profiles accept each group in any order. Lists require ID order.
+    // Registers and maps accept each group in any order. Lists and counters
+    // require ID order. A counter's increments are successors too, so only the
+    // deletes and replacements among them end it.
     const expected = transactions.filter(tx => tx.pred.includes(id(row))).sort(compareId).map(id)
     if (get(0x80)[i] !== BigInt(expected.length)) invalid(`wrong successor count for ${id(row)}`)
     const actual = []
@@ -72,9 +94,10 @@ function verifyRows(get, actors, transactions, profile) {
       actual.push(`${counter}@${actor}`)
     }
     if (!same(actual.toSorted(), expected.toSorted())) invalid(`wrong successors for ${id(row)}`)
-    if (profile === "list" && !same(actual, expected)) invalid(`successor order for ${id(row)}`)
+    if (ordered && !same(actual, expected)) invalid(`successor order for ${id(row)}`)
   }
   if (get(0x81).length !== offset || get(0x83).length !== offset) invalid("extra successor data")
+  if (raw.length !== rawOffset) invalid("extra value data")
 }
 
 function verifyDocument(hex, transactions, profile) {
@@ -114,4 +137,11 @@ export function verifyMapDocument(hex, transactions) {
 // One root list of null and Boolean items, as scheduled by list-model.js.
 export function verifyListDocument(hex, transactions) {
   verifyDocument(hex, transactions, "list")
+}
+
+// Root registers of null, Boolean, integer and counter values, as scheduled by
+// counter-model.js. The pinned products compress a column from 256 bytes, such
+// as 52 of the widest values. Those saves are unsupported here, never passed.
+export function verifyCounterDocument(hex, transactions) {
+  verifyDocument(hex, transactions, "counter")
 }
