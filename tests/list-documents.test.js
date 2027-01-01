@@ -112,10 +112,13 @@ test("five files carry both branch orders through three resumed authors and a fi
   }
 })
 
-test("document vectors add a list emptied twice and a list saved before any item", async () => {
-  assert.equal(vectors.length, 12)
+test("document vectors test empty lists and numeric row ordering", async () => {
+  assert.equal(vectors.length, 13)
   assert.deepEqual(vectors.slice(0, 10), listVectors(42))
+  const joined = [false, false, true, null], last = [true, false, true, null], end = [true, false, false, true, null]
   for (const [id, order, states, sizes] of [
+    ["numeric-order", "forward", [[true, false], joined, joined, last, end, end], [1, 1, 1]],
+    ["numeric-order", "reverse", [[false, true, null], joined, joined, last, end, end], [1, 1, 1]],
     ["empty-again", "forward", [[], [false], [false], [], [null], [null]], [0, 1, 1]],
     ["empty-again", "reverse", [[false], [false], [false], [], [null], [null]], [0, 1, 1]],
     ["bare-list", "forward", [[], [false], [], [null], [true], [true]], [1, 1, 1]],
