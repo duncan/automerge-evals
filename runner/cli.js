@@ -24,6 +24,7 @@ const help = `automerge-eval list | validate | run | interop | replay FILE
                list-changes --adapter NAME [--manifest FILE] [--seed N] [--json]
                counter-changes --adapter NAME [--manifest FILE] [--seed N] [--json]
                list-counter-changes --adapter NAME [--manifest FILE] [--seed N] [--json]
+               list-counter-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
                counter-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
                map-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
                nested-maps --adapter NAME [--manifest FILE] [--seed N] [--json]
@@ -134,6 +135,7 @@ async function main() {
     "list-changes": async () => (await import("./list-changes.js")).listChanges,
     "counter-changes": async () => (await import("./counter-changes.js")).counterChanges,
     "list-counter-changes": async () => (await import("./list-counter-changes.js")).listCounterChanges,
+    "list-counter-documents": async () => (await import("./list-counter-documents.js")).listCounterDocuments,
     "counter-documents": async () => (await import("./counter-documents.js")).counterDocuments,
     "map-documents": async () => (await import("./map-documents.js")).mapDocuments,
   }

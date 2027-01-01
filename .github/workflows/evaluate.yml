@@ -15,7 +15,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -45,6 +45,8 @@ jobs:
       - run: ./automerge-eval counter-documents --adapter rust --seed 42
       - name: Verify pinned list counter failures and healthy receiver controls
         run: node tests/check-list-counter-references.js
+      - name: Check pinned list counter document failures and reloads
+        run: node tests/check-list-counter-documents.js
       - run: ./automerge-eval list-documents --adapter rust --seed 42
       - name: Guard historical Rust checkpoint coverage
         if: runner.os == 'Linux'
