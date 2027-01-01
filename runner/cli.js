@@ -25,6 +25,7 @@ const help = `automerge-eval list | validate | run | interop | replay FILE
                counter-changes --adapter NAME [--manifest FILE] [--seed N] [--json]
                list-counter-changes --adapter NAME [--manifest FILE] [--seed N] [--json]
                list-counter-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
+               compressed-changes --adapter NAME [--profile identity|threshold] [--manifest FILE] [--seed N] [--json]
                compressed-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
                counter-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
                map-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
@@ -137,21 +138,23 @@ async function main() {
     "counter-changes": async () => (await import("./counter-changes.js")).counterChanges,
     "list-counter-changes": async () => (await import("./list-counter-changes.js")).listCounterChanges,
     "list-counter-documents": async () => (await import("./list-counter-documents.js")).listCounterDocuments,
+    "compressed-changes": async () => (await import("./compressed-changes.js")).compressedChanges,
     "compressed-documents": async () => (await import("./compressed-documents.js")).compressedDocuments,
     "counter-documents": async () => (await import("./counter-documents.js")).counterDocuments,
     "map-documents": async () => (await import("./map-documents.js")).mapDocuments,
   }
   if (Object.hasOwn(checkpoints, cmd)) {
     if (arg !== undefined || !o.adapter) throw Error(cmd + " requires --adapter NAME and no positional arguments")
+    const extra = { "compressed-changes": "profile", "register-histories": "count" }[cmd]
     for (const key of Object.keys(o))
-      if (!(cmd === "register-histories" && key === "count") && !["adapter", "manifest", "seed", "json"].includes(key)) throw Error(cmd + " does not take --" + key)
+      if (key !== extra && !["adapter", "manifest", "seed", "json"].includes(key)) throw Error(cmd + " does not take --" + key)
     if (o.seed !== undefined && !/^(0|[1-9][0-9]*)$/.test(o.seed)) throw Error("expected nonnegative 31-bit seed")
     if (o.count !== undefined && !/^[1-9][0-9]*$/.test(o.count)) throw Error("expected positive count")
     const { seed, count } = seeds(o, { count: 1 })
     const { refs } = readManifest(o.manifest)
     if (!Object.hasOwn(refs, o.adapter)) throw Error("unknown adapter " + o.adapter)
     const run = await checkpoints[cmd]()
-    const report = await run(o.adapter, refs[o.adapter], seed, count)
+    const report = await run(o.adapter, refs[o.adapter], seed, cmd === "compressed-changes" ? o.profile : count)
     const { evidence, results, ...summary } = report
     if (cmd !== "read-checkpoint" && cmd !== "exchange" && !o.json && report.status !== "passed") {
       summary.firstFailure = results.find(r => r.status !== "passed")

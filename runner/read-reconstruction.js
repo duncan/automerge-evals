@@ -14,17 +14,17 @@ const invalidInput = message => Object.assign(Error(message), { kind: "invalid" 
 export function invalid(message) {
   throw invalidInput(message)
 }
-function unsupported(message) {
+export function unsupported(message) {
   throw Object.assign(Error(message), { kind: "unsupported" })
 }
 // Only known input errors receive a refusal kind. Internal failures (including
 // a failed canonical witness self-check) must escape and block scoring.
-const cursor = bytes => new Cursor(bytes, invalid, invalidInput)
-function bounded(n, limit, field) {
+export const cursor = bytes => new Cursor(bytes, invalid, invalidInput)
+export function bounded(n, limit, field) {
   if (n > limit) unsupported(`${field} exceeds ${limit}`)
   return Number(n)
 }
-function hexSize(hex) {
+export function hexSize(hex) {
   if (typeof hex !== "string" || hex.length % 2) invalid("expected hex byte string")
   return hex.length / 2
 }
