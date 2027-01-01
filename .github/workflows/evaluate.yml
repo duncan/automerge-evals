@@ -43,6 +43,8 @@ jobs:
       - run: ./automerge-eval list-changes --adapter rust --seed 42
       - run: ./automerge-eval counter-changes --adapter rust --seed 42
       - run: ./automerge-eval counter-documents --adapter rust --seed 42
+      - name: Verify pinned list counter failures and healthy receiver controls
+        run: node tests/check-list-counter-references.js
       - run: ./automerge-eval list-documents --adapter rust --seed 42
       - name: Guard historical Rust checkpoint coverage
         if: runner.os == 'Linux'
