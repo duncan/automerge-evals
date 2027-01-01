@@ -2,6 +2,7 @@
 // editing an earlier history; join by including each transaction once, in any
 // dependency-first order.
 import { createHash } from "node:crypto"
+import { encode, increase, intent as register, isCounter } from "./counter-model.js"
 import { changeBody, changeHash, chunk } from "./format.js"
 
 const head = "_head"
@@ -12,7 +13,8 @@ const escape = key => key.replaceAll("~", "~0").replaceAll("/", "~1")
 
 function project(history) {
   // A slot is named by its insertion for good. Its candidates are the
-  // surviving values, and an empty slot still anchors other insertions.
+  // surviving assignments, each with its current value, and an empty slot still
+  // anchors other insertions.
   const slots = [], tips = new Set(), sequences = new Map(), starts = new Map()
   const graph = {}, actors = {}
   let list, maxOp = 0
@@ -49,7 +51,11 @@ function project(history) {
       slots.splice(at, 0, { insertion: tx, candidates: [tx] })
     } else {
       const slot = slots[find(tx.elem)]
-      slot.candidates = slot.candidates.filter(c => !tx.pred.includes(id(c)))
+      // An increment adds to each counter it names. Anything else named goes.
+      slot.candidates = slot.candidates.flatMap(c => {
+        if (!tx.pred.includes(id(c))) return [c]
+        return tx.action === "inc" && isCounter(c.value) ? [{ ...c, value: increase(c.value, tx.delta) }] : []
+      })
       if (tx.action === "put") slot.candidates = [...slot.candidates, tx].sort(compare)
     }
   }
@@ -76,7 +82,10 @@ export function listCut(history) {
 const single = value => value && typeof value === "object" && Object.keys(value).length === 1
 const scalar = value => single(value) && (value.null === null || typeof value.bool === "boolean")
 
-function intent({ list, visible }, edit) {
+// Only null and Boolean values, and so no increments.
+const plain = ([action, , value]) => action === "del" || (["insert", "put"].includes(action) && scalar(value))
+
+function intent({ list, visible }, edit, supports) {
   const [action, path, value] = edit
   if (!Array.isArray(path) || typeof path[0] !== "string" || !path[0] || !path[0].isWellFormed()) {
     throw Error("expected a root key")
@@ -90,33 +99,33 @@ function intent({ list, visible }, edit) {
   if (path.length !== 2 || key !== list?.key) throw Error("expected an item of the list")
   const limit = visible.length + (action === "insert" ? 1 : 0)
   if (!Number.isInteger(index) || index < 0 || index >= limit) throw Error("expected an index within the list")
+  if (!supports(edit)) throw Error("expected an edit within the profile")
   const object = id(list)
-  if (action === "del" && edit.length === 2) {
-    const { insertion, candidates } = visible[index]
-    return { action, object, anchor: insertion, targets: candidates }
-  }
-  if (!["insert", "put"].includes(action) || edit.length !== 3 || !scalar(value)) {
-    throw Error("expected an insert, put or delete of a tagged null or boolean")
-  }
   // An insertion follows the nearest slot its author can see, not a deleted one.
-  if (action === "insert") return { action, object, anchor: visible[index - 1]?.insertion, value, targets: [] }
-  const { insertion, candidates } = visible[index]
-  // Pinned repeat-put behavior: keep the winner, delete only losers.
-  if (candidates.at(-1).value.bool === value.bool) {
-    return { action: "del", object, anchor: insertion, targets: candidates.slice(0, -1) }
+  if (action === "insert") {
+    if (edit.length !== 3) throw Error("expected one value to insert")
+    return { action, object, anchor: visible[index - 1]?.insertion, value: { ...value }, targets: [] }
   }
-  return { action, object, anchor: insertion, value, targets: candidates }
+  // Each item is a register of its own, with the same repeat-put behavior.
+  const { insertion, candidates } = visible[index]
+  const { action: taken, ...change } = register(edit, candidates)
+  return { action: taken, object, anchor: insertion, ...change }
 }
 
 // Edit the author's current view. A start override leaves a gap in operation
 // counters, never in the actor's sequence.
 export function listEdit(history, actor, edit, startOverride = undefined) {
+  return editWithin(plain, history, actor, edit, startOverride)
+}
+
+// The same for a caller that accepts other scalar values or increments.
+export function editWithin(supports, history, actor, edit, startOverride) {
   if (typeof actor !== "string" || !/^(?:[0-9a-f]{2})+$/.test(actor)) throw Error("expected actor hex")
   const view = project(history)
   const { list, sequences, maxOp, heads: deps } = view
   const start = startOverride ?? maxOp + 1
   if (!Number.isSafeInteger(start) || start <= maxOp) throw Error("expected a start above every known operation")
-  const { targets, anchor, ...operation } = intent(view, edit)
+  const { targets, anchor, ...operation } = intent(view, edit, supports)
   if (operation.action === "del" && !targets.length) return [...history]
 
   // The list, the element and the predecessors all use the change's actor table.
@@ -126,8 +135,7 @@ export function listEdit(history, actor, edit, startOverride = undefined) {
   const table = [actor, ...others]
   const ref = tx => [table.indexOf(tx.actor), tx.start]
   const row = {
-    action: { makeList: 2, insert: 1, put: 1, del: 3 }[operation.action],
-    meta: [null, false, true].indexOf(operation.value?.bool ?? null),
+    ...(create ? { action: 2, meta: 0 } : encode(operation)),
     insert, links: targets.map(ref),
     // The head is counter zero without an actor, not a missing element.
     ...(create ? { key: operation.key } : { obj: ref(list), elem: anchor ? ref(anchor) : [null, 0] }),

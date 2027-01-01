@@ -10,7 +10,8 @@ const id = tx => `${tx.start}@${tx.actor}`
 // Lowercase hex sorts in byte order, including actors with a shared prefix.
 const compare = (a, b) => a.start - b.start || (a.actor < b.actor ? -1 : a.actor > b.actor ? 1 : 0)
 const escape = key => key.replaceAll("~", "~0").replaceAll("/", "~1")
-const isCounter = value => Object.hasOwn(value, "counter")
+export const isCounter = value => Object.hasOwn(value, "counter")
+export const increase = (value, delta) => ({ counter: String(Number(value.counter) + Number(delta)) })
 
 function project(history) {
   if (history.length > limit) throw Error(`expected at most ${limit} changes`)
@@ -33,7 +34,7 @@ function project(history) {
     for (const pred of tx.pred) {
       const target = live.get(pred)
       if (tx.action === "inc" && target && isCounter(target.value)) {
-        target.value = { counter: String(Number(target.value.counter) + Number(tx.delta)) }
+        target.value = increase(target.value, tx.delta)
       } else live.delete(pred)
     }
     if (tx.action === "put") live.set(id(tx), { tx, value: tx.value })
@@ -61,7 +62,7 @@ export function counterCut(history) {
 
 const int32 = text => typeof text === "string" && /^(?:0|-?[1-9][0-9]{0,9})$/.test(text) && Number(text) === (Number(text) | 0)
 
-function scalar(value) {
+export function scalar(value) {
   const entries = value && typeof value === "object" ? Object.entries(value) : []
   if (entries.length !== 1) return false
   const [[tag, payload]] = entries
@@ -74,7 +75,9 @@ function same(a, b) {
   return Object.hasOwn(b, tag) && b[tag] === payload
 }
 
-function intent(edit, candidates) {
+// Candidates are in ascending order, each with its current value. The targets
+// are the ones that the edit supersedes or, for a counter, increments.
+export function intent(edit, candidates) {
   const [action, , value] = edit
   if (action === "del" && edit.length === 2 && candidates.length) return { action, targets: candidates }
   if (action === "inc" && edit.length === 3 && int32(value)) {
@@ -93,7 +96,7 @@ function intent(edit, candidates) {
 
 // The action and value columns. An increment's delta is stored as an integer,
 // and a delete has no value, which the writer stores as null.
-function encode({ action, value, delta }) {
+export function encode({ action, value, delta }) {
   if (action === "del") return { action: 3, meta: 0 }
   if (value && "null" in value) return { action: 1, meta: 0 }
   if (value && "bool" in value) return { action: 1, meta: value.bool ? 2 : 1 }
