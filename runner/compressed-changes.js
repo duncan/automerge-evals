@@ -47,12 +47,21 @@ export function compressedChangeVectors(seed) {
     const puts = Array.from({ length: count }, (_, i) => edit(h, `0${i}`, ["put", [key, 0], c(1)]).at(-1))
     return [...h, ...puts]
   }
+  // Six independent increments have the same base. One extra signed LEB
+  // byte distinguishes the two live joins; neither increments a conflict.
+  const common = base("l")
+  const branches = Array.from({ length: 6 }, (_, i) => edit(common, `0${i}`, inc("l", 1)).at(-1))
+  const live = [0, 64].map((n, i) => ({ id: `live-${256 + i}`, base: [...common, ...branches],
+    next: inc("l", n), last: inc("l", -1), fresh: ["del", ["l", 0]] }))
   const key = `\ufeff/~${label}`
-  return [...boundary,
+  return [...boundary, ...live,
     { id: "many-heads", base: join("l", 9), next: inc("l", 0), last: ["put", ["l", 0], c(1)], fresh: inc("l", -1) },
     { id: `seeded-${seed}`, base: join(key, 7), next: inc(key, 2147483647), last: inc(key, -2147483648), fresh: ["del", [key, 0]] },
   ].map(v => {
     const input = v.base.map((tx, i) => i % 2 ? tx.bytes : wrap(tx.bytes))
+    // Same checksum as the original. Python zlib level 9, wbits=-15 on
+    // the 246-byte body. Exercise actual back-references as well as stored blocks.
+    if (v.id === "size-257") input[0] = "856f4a83fbab29c2022363605cc5c8c8c0c0c02a7a9bd184d189298ca980a9fe0663ce30058cf54cf50cf50c00"
     return { ...v, input }
   })
 }
