@@ -21,7 +21,8 @@ export async function branchRoute({ profile, project, editModel, canonical = byt
     at("hello")
     async function run({ capabilities, call }) {
       at("hello")
-      compare(role === "candidate" ? peers.profile : "core", profile(capabilities), "$/profile")
+      const required = role === "candidate" ? peers.profile : "core"
+      compare(required, profile(capabilities), "$/profile")
       async function send(op, fields) {
         const reply = await call({ op, doc: "a", ...fields })
         if (stopped) throw stopped
@@ -31,7 +32,7 @@ export async function branchRoute({ profile, project, editModel, canonical = byt
       async function check(label) {
         const expected = cut(local)
         at(label + ":inspect")
-        inspect(expected, await send("inspect"))
+        inspect(expected, await send("inspect"), required)
         at(label + ":changes")
         exported = await send("changes", { since: [] })
         checkPutBatch(expected, canonical(exported))

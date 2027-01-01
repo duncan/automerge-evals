@@ -54,6 +54,12 @@ export function spliceVectors(seed) {
 }
 
 export function spliceRoute(peers, v, variant, writer, reader, session) {
+  return spliceBranch(model, peers, v, writer, reader, session)
+}
+
+// The exchange schedule is identical with or without formatting. The two
+// models independently decide the anchor and which display fields to check.
+export function spliceBranch(model, peers, v, writer, reader, session) {
   const actor = v.leftActor ?? "bb"
   return branchRoute(model, peers, v, writer, reader, session, async open => {
     await open(writer, actor, async a => {
