@@ -13,7 +13,7 @@ export function listRoute(peers, v, variant, writer, reader, session) {
   return branchRoute(model, peers, v, writer, reader, session, async (open, base) => {
     await open(writer, "bb", async a => {
       const left = await a.author("left", v.left)
-      await open(reader, "bb00", async b => {
+      await open(reader, v.rightActor, async b => {
         const right = await b.author("right", v.right)
         // Check intermediate cuts: e.g. delivery can restore a slot whose
         // descendants are already visible at their own shifted indices.

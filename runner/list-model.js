@@ -139,8 +139,8 @@ export function listEdit(history, actor, edit, startOverride = undefined) {
   return [...history, { actor, seq, start, ...operation, ...elem, pred: targets.map(id), deps, hash, bytes }]
 }
 
-// From the base alone, bb authors left and bb00 right. After the join bb makes
-// the next edit, bb00 the last and a fresh bc the final one, in sequence. Each
+// From the base alone, bb authors left and rightActor right. After the join bb
+// makes the next edit, rightActor the last and a fresh bc the final one, in sequence. Each
 // index refers to its author's view at that point.
 export function listVectors(seed) {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0x7fffffff) throw RangeError("expected a 31-bit seed")
@@ -169,7 +169,10 @@ export function listVectors(seed) {
     ["equal-puts", items(n, n), [put(1, t)], [put(1, t)], del(1), ins(1, f), put(1, n)],
     // The first edit is a no-op. Deleting twice must not take a neighbor.
     ["both-delete", items(n, f, t), [put(0, n), del(1)], [del(1)], ins(1, t), del(2), put(1, f)],
+    // The first slot is hidden, so the conflict is at index zero. The
+    // shorter actor bb wins over 0100. A novel put must supersede both IDs.
+    ["shifted-replace", items(n, n), [put(1, t), del(0)], [put(1, f)], put(0, n), ins(1, t), del(0), "0100"],
     // Equal values hide the sibling order until the next put names one.
     [`seeded-${seed}`, seeded, [s.ins(1, f)], [s.ins(1, f)], s.put(1, t), s.ins(1, n), s.del(2)],
-  ].map(([id, base, left, right, next, last, fresh]) => ({ id, base, left, right, next, last, fresh }))
+  ].map(([id, base, left, right, next, last, fresh, rightActor = "bb00"]) => ({ id, base, left, right, next, last, fresh, rightActor }))
 }

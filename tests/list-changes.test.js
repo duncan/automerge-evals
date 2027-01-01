@@ -55,7 +55,7 @@ function harness(v, inject = () => {}) {
 }
 
 test("three live authors, staged join, fresh right-first import and both returns", async () => {
-  assert.equal(vectors.length, 9)
+  assert.equal(vectors.length, 10)
   for (const v of vectors) for (const [a, b] of [["candidate", "rust"], ["rust", "candidate"]]) {
     const { session, processes } = harness(v)
     const r = await listRoute(peers, v, "fork", a, b, session)
@@ -63,7 +63,7 @@ test("three live authors, staged join, fresh right-first import and both returns
     const base = v.base.map(tx => tx.bytes)
     assert.deepEqual(processes.map(p => [p.role, p.actor, p.edits, p.deliveries]), [
       [a, "bb", [...v.left, v.next], [base, ...r.right.map(bytes => [bytes]), r.last, r.fresh]],
-      [b, "bb00", [...v.right, v.last], [base, r.left, r.next, r.fresh]],
+      [b, v.rightActor, [...v.right, v.last], [base, r.left, r.next, r.fresh]],
       [a, "bc", [v.fresh], [[...base, ...r.right, ...r.left, ...r.next, ...r.last]]],
     ])
     for (const p of processes) {
@@ -84,6 +84,15 @@ for (const [id, fault, inject] of [
   }],
   ["different-puts", "pointer stayed behind", p => {
     if (p.op === "inspect" && p.reply.conflicts["/a~1~0/1"]) return { ...p.reply, conflicts: { "/a~1~0/0": p.reply.conflicts["/a~1~0/1"] } }
+  }],
+  ["shifted-replace", "counted a deleted slot", p => {
+    const pair = p.op === "inspect" && p.reply.conflicts["/a~1~0/0"]
+    if (pair) return { ...p.reply, conflicts: { "/a~1~0/1": pair } }
+  }],
+  ["shifted-replace", "retained a loser after a novel put", p => {
+    if (p.actor === "bb" && p.op === "inspect" && p.edits.length === 3) {
+      return { ...p.reply, conflicts: { "/a~1~0/0": { "4@0100": { bool: false }, "6@bb": { null: null } } } }
+    }
   }],
   ["late-tombstones", "wrong intermediate order", p => {
     if (p.actor === "bb" && p.op === "inspect" && p.reads.length === 4) return { ...p.reply, state: {} }

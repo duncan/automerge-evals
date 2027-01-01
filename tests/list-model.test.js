@@ -120,15 +120,17 @@ const expected = {
     ["3@aa", "4@bb", "4@bb00"], ["2@aa"], ["6@bb00", "6@bb00"]],
   "both-delete": ["nft", "nt", "ntt", "nt", "nf",
     ["2@aa"], ["4@aa", "4@aa"], ["6@bb", "6@bb"]],
+  "shifted-replace": ["nn", "t", "n", "nt", "t",
+    ["3@aa", "4@0100", "4@bb"], ["3@aa"], ["3@aa", "6@bb"]],
   "seeded-42": ["f", "fff", "ftf", "fntf", "fnf",
     ["66@bb00", "66@bb00"], ["64@aa"], ["66@bb00", "67@bb"]],
 }
 
-function run({ base, left, right, next, last, fresh }) {
-  const branches = [author(base, "bb", ...left), author(base, "bb00", ...right)]
+function run({ base, left, right, next, last, fresh, rightActor = "bb00" }) {
+  const branches = [author(base, "bb", ...left), author(base, rightActor, ...right)]
   const joined = join(...branches)
   const steps = [joined]
-  for (const [actor, edit] of [["bb", next], ["bb00", last], ["bc", fresh]]) {
+  for (const [actor, edit] of [["bb", next], [rightActor, last], ["bc", fresh]]) {
     steps.push(author(steps.at(-1), actor, edit))
   }
   return { base, branches, steps, end: steps.at(-1) }
@@ -157,18 +159,18 @@ function tree(history, { actorFirst = false, latest = false, flatten = false } =
 }
 const value = (history, op) => history.find(tx => id(tx) === op).value
 
-test("nine histories: joined values, later targets and every delivery order", () => {
+test("ten histories: joined values, later targets and every delivery order", () => {
   const vectors = listVectors(42)
   assert.deepEqual(vectors.map(v => v.id), Object.keys(expected))
   for (const v of vectors) {
-    assert.deepEqual(Object.keys(v), ["id", "base", "left", "right", "next", "last", "fresh"])
+    assert.deepEqual(Object.keys(v), ["id", "base", "left", "right", "next", "last", "fresh", "rightActor"])
     const { base, branches, steps, end } = run(v)
     const [first, ...rest] = expected[v.id]
     assert.equal(letters(base), first, v.id)
     assert.deepEqual(steps.map(letters), rest.slice(0, 4), v.id)
     assert.deepEqual(end.slice(-3).map(tx => [tx.elem, ...tx.pred]), rest.slice(4), v.id)
     assert.deepEqual(end.slice(-3).map(tx => [tx.actor, tx.deps]), [
-      ["bb", observe(steps[0]).heads], ["bb00", [end.at(-3).hash]], ["bc", [end.at(-2).hash]],
+      ["bb", observe(steps[0]).heads], [v.rightActor, [end.at(-3).hash]], ["bc", [end.at(-2).hash]],
     ])
     for (const order of interleave(branches.map(h => h.slice(base.length)))) {
       assert.deepEqual(observe([...base, ...order]), observe(steps[0]), v.id)
@@ -204,6 +206,9 @@ test("staged tombstones, moving conflicts, equal candidates and double deletes",
   assert.deepEqual(vectors["equal-puts"].steps.map(h => observe(h).conflicts),
     [{ "/a~1~0/1": { "4@bb": t, "4@bb00": t } }, {}, {}, {}])
 
+  assert.deepEqual(vectors["shifted-replace"].steps.map(h => observe(h).conflicts),
+    [{ "/a~1~0/0": { "4@bb": t, "4@0100": f } }, {}, {}, {}])
+
   const { base, branches } = vectors["both-delete"]
   assert.deepEqual(branches.map(h => h.slice(base.length).map(tx => [tx.action, tx.start, ...tx.pred])),
     [[["del", 5, "3@aa"]], [["del", 5, "3@aa"]]])
@@ -212,13 +217,13 @@ test("staged tombstones, moving conflicts, equal candidates and double deletes",
 test("counter gaps leave actor sequences alone; the seed only varies an exact key", () => {
   const [a, b] = [listVectors(1), listVectors(2)]
   assert.deepEqual(a, listVectors(1))
-  assert.deepEqual(a.slice(0, 8), b.slice(0, 8))
+  assert.deepEqual(a.slice(0, -1), b.slice(0, -1))
   assert.deepEqual(a[1].base.map(tx => [tx.start, tx.seq]), [[1, 1], [8, 2]])
-  const seeded = a[8]
+  const seeded = a.at(-1)
   assert.deepEqual(seeded.base.map(tx => [tx.start, tx.seq]), [[63, 1], [64, 2], [65, 3]])
   const [{ key }] = seeded.base
   assert.match(key, /^\ufeff\/~[0-9a-f]{8}$/)
-  assert.notEqual(key, b[8].base[0].key)
+  assert.notEqual(key, b.at(-1).base[0].key)
   assert.deepEqual(Object.keys(observe(seeded.base).state), [key])
   assert.deepEqual(observe(seeded.base).objects, { [`/${key.replace("/~", "~1~0")}`]: "63@aa" })
   assert.ok(seeded.base[0].bytes.includes(Buffer.from(key).toString("hex")))
