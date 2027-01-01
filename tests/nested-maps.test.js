@@ -47,7 +47,7 @@ function harness(v, inject = () => {}) {
 }
 
 test("both roles author live branches and resume after the join, including zero-change edits", async () => {
-  assert.equal(vectors.length, 14)
+  assert.equal(vectors.length, 17)
   for (const v of vectors) for (const [a, b] of [["candidate", "rust"], ["rust", "candidate"]]) {
     const { processes, session } = harness(v)
     const r = await mapRoute(peers, v, "fork", a, b, session)
@@ -62,6 +62,24 @@ test("both roles author live branches and resume after the join, including zero-
 })
 
 for (const [name, id, inject] of [
+  ["lost late overwrite on losing map", "late-loser", ({ op, reply, role }) => {
+    if (op !== "inspect" || role !== "rust") return
+    const loser = reply.conflicts["/a~1~0"]?.["1@bb"]
+    if (loser?.map["b~/"]?.bool === true && reply.heads.length === 2) {
+      const changed = structuredClone(reply)
+      changed.conflicts["/a~1~0"]["1@bb"].map["b~/"].bool = false
+      return changed
+    }
+  }],
+  ["cleared child after winner deleted", "revealed", ({ op, reply }) =>
+    op === "inspect" && reply.heads.length === 2 && reply.objects["/a~1~0"] === "1@bb"
+      ? { ...reply, state: { "a/~": { map: {} } } } : undefined],
+  ["wrong child winner in hidden map", "hidden-conflict", ({ op, reply }) => {
+    if (op !== "inspect") return
+    const changed = structuredClone(reply)
+    changed.conflicts["/a~1~0"]["1@aa"].map["b~/"].bool = false
+    return changed
+  }],
   ["old object ID", "replaced", ({ op, reply }) => op === "inspect" && reply.objects["/a~1~0"] === "3@bb"
     ? { ...reply, objects: { "/a~1~0": "1@aa" } } : undefined],
   ["missing losing map", "equal-maps", ({ op, reply }) => op === "inspect" && Object.keys(reply.conflicts).length
@@ -85,5 +103,23 @@ test("root-only profiles cannot opt in to map identity checks", async () => {
     const report = await nestedMaps("control", { command, version: "1" }, 42)
     assert.equal(report.status, "unsupported")
     assert.deepEqual(report.results, [])
+  }
+})
+
+test("staged receivers actually observe the hidden map between changes", async () => {
+  for (const id of ["late-loser", "revealed"]) {
+    const v = vectors.find(v => v.id === id)
+    const seen = []
+    const receiver = id === "late-loser" ? "rust" : "candidate"
+    const { session } = harness(v, ({ op, role, reply }) => {
+      if (op !== "inspect" || role !== receiver || reply.heads.length !== 2) return
+      const loser = reply.conflicts["/a~1~0"]?.["1@bb"]
+      seen.push([reply.objects["/a~1~0"], loser?.map["b~/"]?.bool])
+    })
+    const result = await mapRoute(peers, v, "fork", "candidate", "rust", session)
+    assert.equal(result.status, "passed")
+    assert.deepEqual(seen, id === "late-loser"
+      ? [["1@bb00", undefined], ["1@bb00", false], ["1@bb00", true]]
+      : [["1@bb00", false], ["1@bb", undefined]])
   }
 })

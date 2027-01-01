@@ -28,6 +28,9 @@ export function mapVectors(seed) {
     ["repeat-child", base, [child(n)], [child(t)], child(t), child(f)],
     ["shared", base, [child(f)], [child(t)], child(t), child(f)],
     ["equal-children", base, [child(t)], [child(t)], drop, child(n)],
+    ["late-loser", [], [make, child(f), child(t)], [make, child(n)], child(f), remove],
+    ["revealed", [], [make, child(f)], [make, remove], child(t), child(n)],
+    ["hidden-conflict", [make], [child(t, "other")], [child(f, "other")], child(t, "other"), remove],
     ["concurrent-maps", [], [make, child(f)], [make, child(t)], child(n), make],
     ["equal-maps", [], [make, child(t)], [make, child(t)], child(f), remove],
     ["replaced", base, [make, child(f)], [child(t)], child(t), drop],
@@ -42,7 +45,18 @@ export function mapVectors(seed) {
     // map while its sibling remains materialized in the parent conflict.
     const base = initial.reduce((h, edit) => mapEdit(h, "aa", edit), [])
     if (id === "both-levels") base.push(...mapEdit(mapEdit([], "01", make), "01", child(n)))
-    return { id, base, left, right, next, last }
+    if (id === "hidden-conflict") {
+      // Two concurrent writes under the original map before the higher
+      // actor's concurrent root map hides it. Only the winning child value
+      // should appear in the losing parent's materialized contents.
+      const original = base.slice()
+      for (const [actor, value] of [["02", f], ["03", t]]) {
+        base.push(...mapEdit(original, actor, child(value)).slice(original.length))
+      }
+      base.push(...mapEdit([], "cc", make))
+    }
+    const staged = id === "late-loser" || id === "revealed"
+    return { id, base, left, right, next, last, staged }
   })
 }
 
@@ -109,8 +123,14 @@ export async function mapRoute(peers, v, variant, writer, reader, session = with
       const left = await a.author("left", v.left)
       await open(reader, "bb00", async b => {
         const right = await b.author("right", v.right)
-        await a.receive("joined", right)
-        await b.receive("joined", left)
+        async function join(peer, branch) {
+          if (!v.staged) return peer.receive("joined", branch)
+          for (const [i, bytes] of branch.bytes.entries()) {
+            await peer.receive(`joined:${i}`, { bytes: [bytes], suffix: [branch.suffix[i]] })
+          }
+        }
+        await join(a, right)
+        await join(b, left)
         await b.receive("next", await a.author("next", [v.next]))
         await a.receive("last", await b.author("last", [v.last]))
       })
