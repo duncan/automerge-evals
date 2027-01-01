@@ -9,11 +9,11 @@ This is an independent project, not currently affiliated with or endorsed by Aut
 <!-- results:start -->
 | Implementation | Version | Scenarios | Fixture imports |
 | --- | --- | --- | --- |
-| Rust | 0.13.0 | 233 passed, 18 known failures | 18 passed |
-| Rust | 0.12.0 | 227 passed, 24 known failures | 18 passed |
-| JavaScript | 3.6.0 | 179 passed, 25 known failures, 47 unsupported | 16 passed, 2 unsupported |
-| JavaScript | 3.5.0 | 164 passed, 35 known failures, 52 unsupported | 16 passed, 2 unsupported |
-| Swift | 0.7.2 | 105 passed, 20 known failures, 126 unsupported | 15 passed, 3 unsupported |
+| Rust | 0.13.0 | 235 passed, 18 known failures | 18 passed |
+| Rust | 0.12.0 | 229 passed, 24 known failures | 18 passed |
+| JavaScript | 3.6.0 | 179 passed, 27 known failures, 47 unsupported | 16 passed, 2 unsupported |
+| JavaScript | 3.5.0 | 164 passed, 37 known failures, 52 unsupported | 16 passed, 2 unsupported |
+| Swift | 0.7.2 | 107 passed, 20 known failures, 126 unsupported | 15 passed, 3 unsupported |
 
 Interop, with the build that writes in each row and the one that reads in each column:
 
@@ -40,19 +40,20 @@ I reported these, and they are open upstream. Where there is a case here, I've l
 
 | What happens | Seen in | Report | Case |
 | --- | --- | --- | --- |
-| 0 and negative integers inserted in a list become floats | JavaScript | [automerge#1839](https://github.com/automerge/automerge/issues/1839) | [list-integer-types](scenarios/interop/list-integer-types.json) |
+| 0 and negative integers inserted in a list become floats | JavaScript | [automerge#1839](https://github.com/automerge/automerge/issues/1839), [PR #1871](https://github.com/automerge/automerge/pull/1871) | [list-integer-types](scenarios/interop/list-integer-types.json) |
 | `updateSpans` leaves part of an emoji behind | Rust, JavaScript | [automerge#1840](https://github.com/automerge/automerge/issues/1840) | [update-spans-graphemes](scenarios/rich-text/update-spans-graphemes.json) |
 | With UTF-8 indexing, `update_spans` misplaces edits and marks after a block marker | Rust | [automerge#1842](https://github.com/automerge/automerge/issues/1842) | [utf8-update-spans-block](scenarios/rich-text/utf8-update-spans-block.json), [utf8-patch-block-removed](scenarios/patches/utf8-patch-block-removed.json) |
 | A `before` cursor on a deleted character doesn't go where the docs say. Which rule is intended is an open question | Rust, JavaScript | [automerge#1843](https://github.com/automerge/automerge/issues/1843) | [cursor-before-typed-earlier](scenarios/cursors/cursor-before-typed-earlier.json), [cursor-before-concurrent-sibling](scenarios/cursors/cursor-before-concurrent-sibling.json) |
 | A change with an unknown column makes the saved document unloadable | Rust, JavaScript | [automerge#1844](https://github.com/automerge/automerge/issues/1844) | [`unknown-column`](docs/binary-format.md) |
-| A loaded file can show a value that none of its changes contains | All | [automerge#1845](https://github.com/automerge/automerge/issues/1845) | [`operation-has-change`](docs/binary-format.md) |
+| A loaded file can show a value that none of its changes contains | All | [automerge#1845](https://github.com/automerge/automerge/issues/1845), [PR #1867](https://github.com/automerge/automerge/pull/1867) | [`operation-has-change`](docs/binary-format.md) |
 | `updateSpans` at a past version undoes later edits, or throws | Rust, JavaScript | [automerge#1802](https://github.com/automerge/automerge/issues/1802) | [edit-at-spans-deleted](scenarios/rich-text/edit-at-spans-deleted.json), [edit-at-spans-appended](scenarios/rich-text/edit-at-spans-appended.json) |
 | After an increment resolves a conflict in a list, later edits reach the wrong item | Rust, JavaScript | [automerge#1847](https://github.com/automerge/automerge/issues/1847) | [list-increment-conflict](scenarios/regressions/list-increment-conflict.json) |
 | `diff` can give a losing value for a conflicted list item | All | [automerge#1848](https://github.com/automerge/automerge/issues/1848) | [patch-list-winner](scenarios/patches/patch-list-winner.json) |
-| Applying a change with a corrupted checksum succeeds | Rust, JavaScript | [automerge#1849](https://github.com/automerge/automerge/issues/1849) | [apply-damaged-change](scenarios/persistence/apply-damaged-change.json) |
+| Applying a change with a corrupted checksum succeeds | Rust, JavaScript | [automerge#1849](https://github.com/automerge/automerge/issues/1849), [PR #1866](https://github.com/automerge/automerge/pull/1866) | [apply-damaged-change](scenarios/persistence/apply-damaged-change.json) |
 | After a `changeAt` callback throws, the next edit is made at the past version; a no-op `changeAt` leaks round-trip patches | JavaScript | [automerge#1850](https://github.com/automerge/automerge/issues/1850) | [edit-at-rejected](scenarios/history/edit-at-rejected.json), [edit-at-noop-patches](scenarios/history/edit-at-noop-patches.json) |
 | When a batch of counter increments sums to more than `i64::MAX`, debug builds panic and release builds can produce the wrong patch | Rust 0.13.0 | [automerge#1851](https://github.com/automerge/automerge/issues/1851) | None yet |
-| A counter incremented to `Number.MAX_SAFE_INTEGER` turns into a `BigInt` and breaks later increments | JavaScript | [automerge#1852](https://github.com/automerge/automerge/issues/1852) | [counter-max-safe-integer](scenarios/regressions/counter-max-safe-integer.json) |
+| At or beyond the safe integer boundary, a counter can reject a local increment or a concurrent merge | JavaScript | [automerge#1852](https://github.com/automerge/automerge/issues/1852), [PR #1870](https://github.com/automerge/automerge/pull/1870) | [counter-max-safe-integer](scenarios/regressions/counter-max-safe-integer.json), [counter-beyond-safe-local](scenarios/regressions/counter-beyond-safe-local.json), [counter-beyond-safe-merge](scenarios/regressions/counter-beyond-safe-merge.json) |
+| An `inc` patch can round the change in a counter even when both totals are safe integers | JavaScript | [automerge#1869](https://github.com/automerge/automerge/issues/1869) | [patch-counter-rounded](scenarios/patches/patch-counter-rounded.json) |
 | The format draft and Automerge treat unknown actions and invalid UTF-8 differently | All | [automerge-binary-format-spec#6](https://github.com/automerge/automerge-binary-format-spec/issues/6) | [`unknown-action`, `invalid-utf8`](docs/binary-format.md) |
 
 ### Reported by others
@@ -98,7 +99,7 @@ To run a single case:
 
 ## How it works
 
-Each [scenario](scenarios) is a JSON file with steps and expected results, and says where each expectation comes from. A small adapter for each implementation carries out the steps through its public API, over [JSON Lines](docs/protocol.md). The 273 scenarios include cases ported from Automerge's own tests, with [their sources](docs/upstream-candidates.md).
+Each [scenario](scenarios) is a JSON file with steps and expected results, and says where each expectation comes from. A small adapter for each implementation carries out the steps through its public API, over [JSON Lines](docs/protocol.md). The 277 scenarios include cases ported from Automerge's own tests, with [their sources](docs/upstream-candidates.md).
 
 Portable scenarios check behavior and interoperability through the APIs each adapter uses. Direct API tests check paths the adapter may never take. For example, Rust’s `AutoCommit` can report a complete diff even if a direct `PatchLog` misses changes. The [portable scenario](scenarios/patches/patch-load-into-empty.json) and the [direct Rust test](adapters/rust/tests/incremental_patch_log.rs) both replay patches, but neither replaces the other.
 
