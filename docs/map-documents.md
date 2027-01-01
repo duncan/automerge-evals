@@ -13,13 +13,13 @@ Require `nested-maps@1` and `nested-map-documents@1` together, or `core@1`, `bin
 
 The [runner](../runner/map-documents.js) uses the same 17 [input histories](../runner/nested-maps.js) in both branch orders, paired with Rust and JavaScript and with both product roles: **136 routes**. Let the two products be A and B. A load receives just the actual file and the actor for the new handle, never a companion batch for the file's history.
 
-1. A imports a generated prefix and saves it. The prefix is the common base plus one branch. For `late-loser` and `revealed` include the first change of the other branch too, so a map conflict crosses the first boundary.
+1. A imports a generated prefix and saves it. The prefix is the common base plus one branch. For `late-loser` and `revealed` include the first change of the other branch too. This carries a map conflict across the first boundary in both orders of `late-loser` and the forward order of `revealed`.
 2. B loads that file and applies only the unseen suffix of the other branch, if any. It saves the join **before** resolution.
 3. A loads the join as `bb`, issues the next edit from the vector and saves again.
 4. B loads as `bb00`, issues the final edit and saves.
 5. A reopens that final document.
 
-The prefix and suffix use the [model](../runner/map-model.js), not peer-authored branches. The two subsequent edits are live. In the forward `revealed` route, the first file contains a losing map. A delayed delete removes the competing map after load. The original ID and its contents must reappear intact. In `late-loser` the delayed assignments must update the contents of a map that is already hidden.
+The prefix and suffix use the [model](../runner/map-model.js), not peer-authored branches. The two subsequent edits are live. In the forward `revealed` route, the first file contains a losing map. A delayed delete removes the competing map after load. The original ID and its contents must reappear intact. In the reverse `late-loser` route, the delayed assignments must update the contents of a map that is already hidden.
 
 Check every load, delivery and local edit against the expected observation and complete canonical change set, allowing only dependency-respecting permutations. Check each edit's exact delta from the preceding heads, including an empty delta for a redundant request.
 
