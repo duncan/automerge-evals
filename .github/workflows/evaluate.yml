@@ -50,6 +50,7 @@ jobs:
       - run: ./automerge-eval list-documents --adapter rust --seed 42
       - run: ./automerge-eval compressed-documents --adapter rust --seed 42
       - run: ./automerge-eval compressed-changes --adapter rust --seed 42
+      - run: ./automerge-eval text-splices --adapter rust --seed 42
       - name: Guard historical Rust checkpoint coverage
         if: runner.os == 'Linux'
         run: |

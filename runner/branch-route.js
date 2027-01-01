@@ -5,7 +5,7 @@ import { checkPutBatch } from "./repeat-put.js"
 
 // A delivery carries both the model's transactions (for judging) and the
 // actual exported bytes (for transfer). The schedule identifies model-generated inputs.
-export async function branchRoute({ profile, project, editModel, canonical = bytes => bytes }, peers, v, writer, reader, session = withExchangePeer, schedule) {
+export async function branchRoute({ profile, project, editModel, canonical = bytes => bytes, inspect = checkObservation }, peers, v, writer, reader, session = withExchangePeer, schedule) {
   const cut = history => ({ ...project(history), transactions: history })
   const result = { id: v.id, writer, reader }
   const base = { suffix: v.base, bytes: v.input ?? v.base.map(tx => tx.bytes) }
@@ -31,7 +31,7 @@ export async function branchRoute({ profile, project, editModel, canonical = byt
       async function check(label) {
         const expected = cut(local)
         at(label + ":inspect")
-        checkObservation(expected, await send("inspect"))
+        inspect(expected, await send("inspect"))
         at(label + ":changes")
         exported = await send("changes", { since: [] })
         checkPutBatch(expected, canonical(exported))

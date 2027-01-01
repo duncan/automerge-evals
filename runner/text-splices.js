@@ -1,7 +1,8 @@
 import { branchRoute } from "./branch-route.js"
 import { storedChange } from "./change-input.js"
 import { canonicalChangeBatch } from "./compressed-change-witness.js"
-import { registerSuite } from "./registers.js"
+import { compare } from "./evaluate.js"
+import { checkObservation, registerSuite } from "./registers.js"
 import { textCut, textEdit } from "./text-model.js"
 import { textVectors } from "./text-vectors.js"
 
@@ -24,7 +25,20 @@ function canonical(bytes) {
     throw error
   }
 }
-const model = { profile, canonical, project: textCut, editModel: textEdit }
+
+// Rich-text fields are not required here, but a peer that reports them must
+// describe the same unmarked text. No span at all for an empty object.
+function inspect(expected, actual) {
+  if (!Object.hasOwn(actual, "spans")) return checkObservation(expected, actual)
+  const { spans, ...rest } = actual
+  checkObservation(expected, rest)
+  const { objects, state } = expected.observation
+  const [path] = Object.keys(objects)
+  const [{ text }] = Object.values(state)
+  compare(text ? { [path]: [{ text }] } : {}, spans, "$/spans")
+}
+
+const model = { profile, canonical, inspect, project: textCut, editModel: textEdit }
 
 export function spliceVectors(seed) {
   return textVectors(seed).map(v => {
