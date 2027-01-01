@@ -16,12 +16,12 @@ One operation per change, root keys only, timestamp zero, no message, explicit a
 
 ## Routes
 
-[Eleven schedules](../runner/counter-changes.js) × two pinned peers × two candidate roles = **44 routes**. A pass requires all 44. A failure does not suppress other routes unless infrastructure fails. The report names `writer` (A and C), `reader` (B), edit deltas and, on failure, the stage. `evidenceSha256` covers scheduled inputs, not observed outputs. The seed varies one schedule's key and signed operands.
+[Twelve schedules](../runner/counter-changes.js) × two pinned peers × two candidate roles = **48 routes**. A pass requires all 48. A failure does not suppress other routes unless infrastructure fails. The report names `writer` (A and C), `reader` (B), edit deltas and, on failure, the stage. `evidenceSha256` covers scheduled inputs, not observed outputs. The seed varies one schedule's key and signed operands.
 
 1. A (`bb`) and B (`bb00`) start in separate processes, apply the generated base and author their left and right edits. A receives B's actual right changes singly.
 2. **Candidate as A:** A authors `next` and exports the exact delta, possibly empty. **Candidate as B:** generate `next` independently against A's cut and apply it to A. There is no authored `next` field in this direction. This tests receipt even when a reference API cannot issue the edit. The same rule applies to both references.
 3. B authors `late` **before** seeing left or next, then receives left and next together. A receives late. B authors `last` and returns it to A.
-4. Fresh C (`bc`) imports base, right, late, left, next and last in one batch. Its `fresh` edit goes back to both originals. For `null-over-counter` only, a candidate C increments under a winning Boolean; a reference C instead puts counter 6. Both are checked, not substituted on failure.
+4. Fresh C (`bc`) imports base, right, late, left, next and last in one batch. Its `fresh` edit goes back to both originals. For `null-over-counter` only, a candidate C increments under a winning Boolean; in the receiver route generate this same increment, apply it to C and send it to both originals so the candidate must observe the transition from false to counter −1. The generated edit is not credited as an authored delta.
 
 Apart from the generated inputs above, transfer actual exported changes. After each live edit check the exact delta since prior heads, including an empty delta. After every edit and delivery check state, objects, conflicts, heads, graph, actors and the full export in any dependency-respecting order. No reload before checking live state.
 
@@ -36,7 +36,8 @@ Apart from the generated inputs above, transfer actual exported changes. After e
 | `vanishing` | +0 removes null while a concurrent repeat put of null removes the counter. No assignment remains at that key. |
 | `mixed-zero` | Counter 3 and integer 3 conflict. Zero removes the integer. A later concurrent integer 4 survives. |
 | `typed` | Replace a counter totaling 3 by integer 3 and then counter 3. The delayed increment cannot migrate. |
-| `wide` | Both signed 32-bit operand endpoints and a total below the minimum. |
+| `delete-both` | `10@bb` beats `9@bb00`; delete both counter assignments. The delayed increment cannot revive either. |
+| `wide` | Both signed 32-bit operand endpoints, a total below the minimum and a final 4294967291 above the maximum. |
 | `seeded-N` | Signed increments on a key beginning with U+FEFF and containing `/~`. |
 
 JavaScript 3.6.0 as candidate can fail `partial-counters` at the immediate live read ([#1829](https://github.com/automerge/automerge/issues/1829)). The [adapter](../adapters/javascript/main.js) calls `increment` on the visible value, so `null-over-counter` and `vanishing` can fail at the edit itself. These are different outcomes. Neither changes the expected state or counts as a pass. The [list regression](../scenarios/regressions/list-increment-conflict.json) exercises a different, out-of-scope index problem.

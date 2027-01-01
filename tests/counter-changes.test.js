@@ -11,7 +11,7 @@ const bytes = tx => tx.bytes
 const id = tx => `${tx.start}@${tx.actor}`
 
 // Each process can import only the base, changes already exported by a live
-// edit and, in a receiver route, the one generated edit. Nothing else is shared.
+// edit and, in a receiver route, the generated edits. Nothing else is shared.
 function harness(v, { generated = [], inject = () => {}, offers = {} }) {
   const inbox = new Map([...v.base, ...generated].map(tx => [tx.bytes, tx]))
   const processes = [], log = []
@@ -76,12 +76,12 @@ async function run(v, writer, options = {}) {
   if (writer === "rust") {
     authored = await run(v, "candidate")
     assert.equal(authored.result.status, "passed", authored.result.error)
-    options = { ...options, generated: authored.result.next.map(change => authored.inbox.get(change)) }
+    options = { ...options, generated: [...authored.result.next, ...(v.generateFresh ? authored.result.fresh : [])].map(change => authored.inbox.get(change)) }
   }
   const h = harness(v, options), reader = writer === "rust" ? "candidate" : "rust"
   const peers = { candidate: "candidate", rust: "rust", profile: "counters" }
   const result = await counterRoute(peers, v, "fork", writer, reader, h.session)
-  return { ...h, result, next: authored?.result.next ?? result.next }
+  return { ...h, result, next: authored?.result.next ?? result.next, fresh: authored?.result.fresh ?? result.fresh }
 }
 
 const passed = ({ result }) => assert.equal(result.status, "passed", `${result.id} ${result.stage}: ${result.error}`)
@@ -91,7 +91,7 @@ test("live authors, a generated edit for receivers, crossed deliveries and a fre
   for (const v of vectors) for (const [a, b] of [["candidate", "rust"], ["rust", "candidate"]]) {
     const route = await run(v, a)
     passed(route)
-    const { result: r, next, processes, log } = route
+    const { result: r, next, fresh, processes, log } = route
     const own = a === "candidate", base = v.base.map(bytes)
     assert.equal(Object.hasOwn(r, "next"), own, "only the candidate authors next")
     const edits = (role, actor, list) => list.map(edit => [role, actor, "edit", edit])
@@ -110,9 +110,9 @@ test("live authors, a generated edit for receivers, crossed deliveries and a fre
       ...edits(b, v.rightActor, [v.last]),
       ...apply(a, "bb", r.last),
       ...apply(a, "bc", [...base, ...r.right, ...r.late, ...r.left, ...next, ...r.last]),
-      ...edits(a, "bc", [own ? v.fresh : v.receiverFresh ?? v.fresh]),
-      ...apply(a, "bb", r.fresh),
-      ...apply(b, v.rightActor, r.fresh),
+      ...own || !v.generateFresh ? edits(a, "bc", [v.fresh]) : apply(a, "bc", fresh),
+      ...apply(a, "bb", fresh),
+      ...apply(b, v.rightActor, fresh),
     ], v.id)
     assert.deepEqual(processes.map(p => p.actor), ["bb", v.rightActor, "bc"])
     for (const p of processes) assert.deepEqual(p.reads.at(-1), processes[2].reads.at(-1))
@@ -135,26 +135,25 @@ function milestones(v, { processes }, key) {
   return steps.map(i => values(processes[0].reads[i], key))
 }
 
-// Worked by hand from the edits, without the model. The last entry is what
-// bb reads in a receiver route if its fresh author makes a different edit.
-for (const [name, expected, receiver] of [
+// Worked by hand from the edits, without the model.
+for (const [name, expected] of [
   ["sum-reset", [[71], [6], [6], [-58], [7], [70]]],
   ["shared-three", [[1, 1], [11, 11], [7, 7], [27, 27], [27], [29]]],
   ["partial-counters", [[1], [1, 10], [6, 15], [6, 17], [6], []]],
-  ["null-over-counter", [[4], [4, null], [6], [6, false], [6, false], [-1]], [6]],
+  ["null-over-counter", [[4], [4, null], [6], [6, false], [6, false], [-1]]],
   ["overwritten", [[0], [0], [], [], [1], [2]]],
   ["revealed", [[65], [65], [60], [60, null], [null], [0]]],
   ["vanishing", [[0, null], [0, null], [0], [], [3], [3]]],
   ["mixed-zero", [[3], [{ int: "3" }, 3], [3], [3, { int: "4" }], [3], [4]]],
   ["typed", [[3], [3], [{ int: "3" }], [{ int: "3" }], [3], [0]]],
-  ["wide", [[-4294967296], [-4294967297], [-2147483650], [-2147483650], [-2147483648], [-2147483649]]],
+  ["delete-both", [[1], [2, 1], [], [], [4], [5]]],
+  ["wide", [[-4294967296], [-4294967297], [-2147483650], [-3], [2147483644], [4294967291]]],
 ]) test(`hand-worked totals: ${name}`, async () => {
   const v = find(name)
   for (const writer of ["candidate", "rust"]) {
     const route = await run(v, writer)
     passed(route)
-    const last = writer === "rust" && receiver || expected.at(-1)
-    assert.deepEqual(milestones(v, route, "n"), [...expected.slice(0, -1), last])
+    assert.deepEqual(milestones(v, route, "n"), expected)
   }
 })
 
@@ -215,6 +214,14 @@ for (const [name, fault, writer, stage, inject] of [
   ["mixed-zero", "zero increment dropped", "candidate", "next:0:delta", delta(p => p.history.at(-1).action === "inc" ? [] : undefined)],
   ["typed", "integer taken for an equal counter", "candidate", "next:0:delta", delta(p => p.actor === "bb" && p.history.at(-1).value?.int ? [] : undefined)],
   ["typed", "counter read as an integer", "rust", "base:inspect", mapCounters(n => ({ int: n }))],
+  ["null-over-counter", "stale Boolean on receiving the revealing increment", "rust", "return:inspect", p => {
+    if (p.op === "inspect" && p.history.at(-1).actor === "bc") return { ...p.reply, state: { ...p.reply.state, n: { bool: false } } }
+  }],
+  ["delete-both", "only the winner deleted", "candidate", "next:0:inspect", misread(tx => tx.action === "del" && { pred: tx.pred.slice(-1) })],
+  ["delete-both", "string order of assignment counters", "candidate", "joined:0:inspect", p => {
+    if (p.op === "inspect" && p.reply.conflicts["/n"]) return { ...p.reply, state: { ...p.reply.state, n: { counter: "2" } } }
+  }],
+  ["wide", "positive total clamped", "candidate", "fresh:fresh:0:inspect", mapCounters(n => ({ counter: String(Math.min(Number(n), 2147483647)) }))],
   ["wide", "total wrapped to 32 bits", "candidate", "left:0:inspect", mapCounters(n => ({ counter: String(n | 0) }))],
 ]) test(`counter route, ${writer} first, rejects ${fault}: ${name}`, async () => {
   const { result } = await run(find(name), writer, { inject: p => p.role === "candidate" ? inject(p) : undefined })
