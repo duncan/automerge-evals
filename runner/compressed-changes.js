@@ -64,8 +64,9 @@ export function compressedChangeVectors(seed) {
     { id: `seeded-${seed}`, base: join(key, 7), next: inc(key, 2147483647), last: inc(key, -2147483648), fresh: ["del", [key, 0]] },
   ].map(v => {
     const input = v.base.map((tx, i) => i % 2 ? tx.bytes : wrap(tx.bytes))
-    // Same checksum as the original. Python zlib level 9, wbits=-15 on
-    // the 246-byte body. Exercise actual back-references as well as stored blocks.
+    // Python zlib level 9, wbits=-15. Z_HUFFMAN_ONLY on the 245-byte body
+    // gives dynamic codes; default strategy on 246 bytes uses fixed codes.
+    if (v.id === "size-256") input[0] = "856f4a832879ecfd024805c1510d80400c05b0bd254838272840042afa710ee6074324a8a1ad3c49551debcb99abefde3d6f000000000000000000000000000000000000000000000000000000999e9afa01"
     if (v.id === "size-257") input[0] = "856f4a83fbab29c2022363605cc5c8c8c0c0c02a7a9bd184d189298ca980a9fe0663ce30058cf54cf50cf50c00"
     if (v.id === "wide-receipt") input[input.length - 1] = wrap(v.base.at(-1).bytes, true)
     const canonical = canonicalChangeBatch(input)
