@@ -66,10 +66,16 @@ const mapSpecs = [0x01, 0x02, ...registerSpecs]
 const listSpecs = [0x01, 0x02, 0x11, 0x13, ...registerSpecs]
 const counterSpecs = [...registerSpecs, 0x57]
 const listCounterSpecs = [...listSpecs, 0x57]
+const markSpecs = [...listCounterSpecs, 0x94, 0xa5]
 const changeSpecs = [0x15, 0x34, 0x42, 0x56, 0x70]
 // Keyed by layout, since 0x01 and 0x13 mean something else in history columns.
 const listNullable = [0x01, 0x02, 0x11, 0x13, 0x15]
-const nullableSpecs = new Map([[mapSpecs, [0x01, 0x02]], [listSpecs, listNullable], [listCounterSpecs, listNullable]])
+const nullableSpecs = new Map([
+  [mapSpecs, [0x01, 0x02]], [listSpecs, listNullable], [listCounterSpecs, listNullable], [markSpecs, [...listNullable, 0xa5]],
+])
+// Columns left out if every row has the default: no raw bytes, no expansion and
+// no mark name.
+const optionalSpecs = [0x57, 0x94, 0xa5]
 // Group members are optional for empty groups. Their lengths are checked
 // against the sum of the counts, not the number of rows.
 const memberFields = new Map([[0x43, "dependency count"], [0x81, "successor count"], [0x83, "successor count"]])
@@ -93,10 +99,10 @@ function metadata(c, allowed, payload) {
   }
   // Root-only rows omit every object and element column, never just some. Once
   // there are items, only the element actor may be absent: all follow the head.
-  const references = (nullableSpecs.get(allowed) ?? []).filter(spec => spec !== 0x15)
+  const references = (nullableSpecs.get(allowed) ?? []).filter(spec => spec !== 0x15 && spec !== 0xa5)
   const rootOnly = !references.some(spec => lengths.has(spec))
   if (lengths.size) for (const spec of allowed) {
-    if (memberFields.has(spec) || spec === 0x57 || lengths.has(spec)) continue
+    if (memberFields.has(spec) || optionalSpecs.includes(spec) || lengths.has(spec)) continue
     if (references.includes(spec) && (rootOnly || spec === 0x11)) continue
     if (allowed !== changeSpecs && (spec === 0x34 || (spec === 0x23 && allowed === historySpecs)))
       unsupported(`omitted column 0x${spec.toString(16)}`)
@@ -138,12 +144,13 @@ function payloads() {
 }
 
 // No unbounded array creation or rounding of LEBs through Number.
-function column(c, spec, limit, field, nullable, inserts) {
+function column(c, spec, limit, field, nullable, inserts, strictFlags) {
   const values = []
-  if (spec === 0x34) {
+  if ((spec & 7) === 4) {
     let insert = false
     while (!c.done) {
       const n = bounded(c.leb(false), limit - values.length, field)
+      if (strictFlags && !n && (insert || values.length)) invalid("empty boolean run")
       if (insert && n && !inserts) unsupported("insert operation")
       for (let i = 0; i < n; i++) values.push(insert)
       insert = !insert
@@ -153,14 +160,14 @@ function column(c, spec, limit, field, nullable, inserts) {
   const delta = (spec & 7) === 3
   const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
   function read() {
-    if (spec !== 0x15) return c.leb(delta)
-    const bytes = c.sized()
-    if (!bytes.length) unsupported("empty key")
-    bounded(bytes.length, 256, "key length")
+    if ((spec & 7) !== 5) return c.leb(delta)
+    const name = spec === 0x15 ? "key" : "mark name", bytes = c.sized()
+    if (!bytes.length) unsupported(`empty ${name}`)
+    bounded(bytes.length, 256, `${name} length`)
     try {
       return utf8.decode(bytes)
     } catch (error) {
-      if (error.code === "ERR_ENCODING_INVALID_ENCODED_DATA") invalid("invalid UTF-8 key")
+      if (error.code === "ERR_ENCODING_INVALID_ENCODED_DATA") invalid(`invalid UTF-8 ${name}`)
       throw error
     }
   }
@@ -185,7 +192,7 @@ function column(c, spec, limit, field, nullable, inserts) {
 }
 function columns(c, { lengths, compressed }, limit, field, allowed, payload) {
   const data = new Map()
-  const inserts = allowed === listSpecs || allowed === listCounterSpecs
+  const inserts = [listSpecs, listCounterSpecs, markSpecs].includes(allowed)
   let size
   for (const [spec, length] of lengths) {
     const stored = c.take(length)
@@ -199,7 +206,7 @@ function columns(c, { lengths, compressed }, limit, field, allowed, payload) {
     }
     const group = memberFields.get(spec)
     const nullable = nullableSpecs.get(allowed)?.includes(spec) ?? false
-    const values = column(cursor(bytes), spec, group ? MAX_CHANGES ** 2 : limit, group ?? field, nullable, inserts)
+    const values = column(cursor(bytes), spec, group ? MAX_CHANGES ** 2 : limit, group ?? field, nullable, inserts, allowed === markSpecs)
     if (nullable && values.every(v => v === null)) invalid(`all-null column 0x${spec.toString(16)}`)
     if (!group) {
       size ??= values.length
@@ -352,10 +359,11 @@ function distribute(changes, get, actors) {
 // admits only its own columns: "register" adds successor IDs, "map" also object
 // references, and "list" also element references, insertions and absent keys.
 // "counter" adds only raw value bytes to "register", as "list-counter" does to "list".
-// "text" has the columns of "list-counter", with UTF-8 in place of integers.
+// "text" has the columns of "list-counter", with UTF-8 in place of integers, and
+// "mark" adds the expansion and name of each mark to them.
 const layouts = {
   atomic: documentSpecs, register: registerSpecs, map: mapSpecs, list: listSpecs, counter: counterSpecs,
-  "list-counter": listCounterSpecs, text: listCounterSpecs,
+  "list-counter": listCounterSpecs, text: listCounterSpecs, mark: markSpecs,
 }
 // Compressed columns are opt-in. The checksum covers the document as stored, and
 // each expanded column then has to meet every rule for a plain one.

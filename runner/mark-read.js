@@ -32,7 +32,7 @@ function delivery(history, order) {
 // Require both reports, including the two empty objects. Range array order
 // is immaterial. Check the narrow profile's maximal runs directly; for general
 // peers also accept the protocol's split runs and null tombstones.
-function display(expected, actual, narrow) {
+export function display(expected, actual, narrow) {
   const { marks, spans, ...rest } = actual
   const { marks: ranges, spans: runs, ...observation } = expected
   checkObservation({ observation }, rest)
