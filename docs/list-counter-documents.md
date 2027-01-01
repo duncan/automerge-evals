@@ -26,7 +26,7 @@ The [witness](../runner/register-document-witness.js) checks the scheduled trans
 6. B loads `last` as `bc`, authors `fresh` and any `final` edit, then saves `finished`. Only when B is a reference in `hidden-counter`, supply `fresh` instead of asking it to increment under a plain winner. `final` is still live.
 7. A loads `finished` and checks the result.
 
-Generated inputs are not live edits. The report retains the actual saves and live edit deltas. An inspection failure stops the route: unlike the [change-only diagnostic](list-counter-changes.md), it never continues from a known bad view.
+Generated inputs are not live edits. The report retains the actual saves and live edit deltas. An inspection failure stops the route: unlike the [change-only diagnostic](list-counter-changes.md), it never continues from a known bad view. A live indexing fault that leaves reads intact and disappears on reload can escape this suite. Use both checkpoints.
 
 ## Controls
 
