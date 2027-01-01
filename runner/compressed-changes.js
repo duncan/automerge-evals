@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { canonicalChangeBatch } from "./compressed-change-witness.js"
 import { compare, Difference } from "./evaluate.js"
 import { withExchangePeer } from "./exchange-peer.js"
-import { chunk, Cursor } from "./format.js"
+import { storedChange as wrap } from "./change-input.js"
 import { listCounterCut, listCounterEdit as edit } from "./list-counter-model.js"
 import { checkObservation, registerSuite } from "./registers.js"
 import { checkPutBatch } from "./repeat-put.js"
@@ -10,24 +10,6 @@ import { checkPutBatch } from "./repeat-put.js"
 function profile(caps) {
   if (["core@1", "list@1", "counter@1", "changes@1", "conflicts@1"].every(c => caps.includes(c))) return "core"
   if (["list-counters@1", "compressed-list-counter-changes@1"].every(c => caps.includes(c))) return "compressed-changes"
-}
-
-// Deterministic raw DEFLATE: a final stored block, deliberately larger than
-// the uncompressed body. Reuse the type-1 checksum, not a digest of the block.
-function wrap(hex, emptyFirst = false) {
-  const c = new Cursor(Buffer.from(hex, "hex"))
-  c.take(4)
-  const checksum = c.take(4)
-  if (c.take(1)[0] !== 1) throw Error("expected a type-1 change")
-  const body = c.sized(), n = body.length
-  if (!c.done || !n || n > 65535) throw Error("expected a single small change")
-  const block = Buffer.alloc(5)
-  block[0] = 1
-  block.writeUInt16LE(n, 1)
-  block.writeUInt16LE(65535 - n, 3)
-  // Optionally put a non-final empty stored block before the data block.
-  const prefix = emptyFirst ? Buffer.from([0, 0, 0, 255, 255]) : Buffer.alloc(0)
-  return chunk(2, Buffer.concat([prefix, block, body]), { checksum }).toString("hex")
 }
 
 const c = n => ({ counter: String(n) })
