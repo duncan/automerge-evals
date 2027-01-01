@@ -54,7 +54,10 @@ export function compressedChangeVectors(seed) {
   const live = [0, 64].map((n, i) => ({ id: `live-${256 + i}`, base: [...common, ...branches],
     next: inc("l", n), last: inc("l", -1), fresh: ["del", ["l", 0]] }))
   const key = `\ufeff/~${label}`
+  // A long increment in the imported past as well as in a live delta.
+  const received = edit(join("l", 9), "dd", inc("l", 5))
   return [...boundary, ...live,
+    { id: "wide-receipt", base: received, next: inc("l", -1), last: ["put", ["l", 0], c(5)], fresh: inc("l", 1) },
     { id: "many-heads", base: join("l", 9), next: inc("l", 0), last: ["put", ["l", 0], c(1)], fresh: inc("l", -1) },
     { id: `seeded-${seed}`, base: join(key, 7), next: inc(key, 2147483647), last: inc(key, -2147483648), fresh: ["del", [key, 0]] },
   ].map(v => {
@@ -62,6 +65,13 @@ export function compressedChangeVectors(seed) {
     // Same checksum as the original. Python zlib level 9, wbits=-15 on
     // the 246-byte body. Exercise actual back-references as well as stored blocks.
     if (v.id === "size-257") input[0] = "856f4a83fbab29c2022363605cc5c8c8c0c0c02a7a9bd184d189298ca980a9fe0663ce30058cf54cf50cf50c00"
+    if (v.id === "wide-receipt") {
+      const last = Buffer.from(wrap(input.at(-1)), "hex")
+      const stream = new Cursor(last.subarray(9)).sized()
+      // A non-final empty stored block before the increment body.
+      input[input.length - 1] = chunk(2, Buffer.concat([Buffer.from([0, 0, 0, 255, 255]), stream]),
+        { checksum: last.subarray(4, 8) }).toString("hex")
+    }
     return { ...v, input }
   })
 }
