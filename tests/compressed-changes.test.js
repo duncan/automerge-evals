@@ -119,7 +119,7 @@ async function run(v, writer, options = {}) {
     } })
   }
   const peers = { candidate: "candidate", rust: "rust", profile }
-  const result = await compressedChangeRoute(peers, v, policy, writer, writer === "rust" ? "candidate" : "rust", session)
+  const result = await compressedChangeRoute(peers, v, policy, writer, writer === "rust" ? "candidate" : "rust", options.wrap ? options.wrap(session) : session)
   return { processes, result }
 }
 const passed = ({ result: r }) => assert.equal(r.status, "passed", `${r.id} ${r.policy} ${r.writer} ${r.stage}: ${r.error}`)
@@ -192,7 +192,9 @@ test("the scheduled inputs mix plain changes with stored and back-referenced DEF
         continue
       }
       const data = payload(hex), body = payload(v.base[i].bytes)
-      if (v.id === "size-257") {
+      if (v.id === "size-256") {
+        assert.equal(data[0] & 7, 5) // final block, dynamic Huffman
+      } else if (v.id === "size-257") {
         // One final block with fixed codes, where no literal takes under 8
         // bits. Anything shorter than the body must refer back.
         assert.equal(data[0] & 7, 3)
@@ -662,4 +664,29 @@ test("real processes get the same conversation, and each must survive it and exi
       failedAt({ result: await live(at, delta + 1) }, `${role}:${labels[at]}:${["next", "last", "fresh"][at]}:delta`)
     }
   }
+})
+
+test("an idle writer's failure stops the inner visit and belongs to the writer", async () => {
+  let failOuter, drained = false
+  const wrap = session => (role, visit) => {
+    if (role === "candidate") {
+      const died = new Promise((_, reject) => { failOuter = reject })
+      return Promise.race([session(role, visit), died])
+    }
+    return session(role, peer => visit({ ...peer, call: async request => {
+      const reply = await peer.call(request)
+      if (request.op === "apply") {
+        failOuter(Object.assign(Error("idle: unexpected EOF"), { op: "idle", status: "failed" }))
+        await new Promise(resolve => setImmediate(resolve))
+        drained = true
+      }
+      return reply
+    } }))
+  }
+  const route = await run(find("live-257"), "candidate", { wrap })
+  failedAt(route, "candidate:start:idle")
+  assert.equal(drained, true)
+  assert.equal(route.processes.length, 2)
+  assert.equal(route.processes[1].calls.at(-1)[0].op, "apply")
+  assert.deepEqual(Object.keys(route.result.exports), keys.slice(0, 3))
 })

@@ -80,13 +80,24 @@ export function compressedChangeVectors(seed) {
 export async function compressedChangeRoute(peers, v, policy, writer, reader, session = withExchangePeer) {
   const result = { id: v.id, policy, writer, reader, exports: {} }
   const next = edit(v.base, "bb", v.next), last = edit(next, "bc", v.last), fresh = edit(last, "bb", v.fresh)
-  let stage
+  // An outer peer can die while an inner peer is answering. Stop the nested
+  // schedule on the first failure and drain outstanding visits before returning.
+  const visits = []
+  let stage, stopped
   async function open(role, label, actor, visit) {
-    const at = step => { stage = `${role}:${label}:${step}` }
+    const at = step => {
+      if (stopped) throw stopped
+      stage = `${role}:${label}:${step}`
+    }
     at("hello")
-    return session(peers[role], async ({ capabilities, call }) => {
+    async function run({ capabilities, call }) {
+      at("hello")
       compare(role === "candidate" ? peers.profile : "core", profile(capabilities), "$/profile")
-      const send = (op, fields) => call({ op, doc: "a", ...fields })
+      async function send(op, fields) {
+        const reply = await call({ op, doc: "a", ...fields })
+        if (stopped) throw stopped
+        return reply
+      }
       async function batch(key, history, before) {
         at(key)
         const since = before ? listCounterCut(before).observation.heads : []
@@ -124,7 +135,18 @@ export async function compressedChangeRoute(peers, v, policy, writer, reader, se
       compare(null, await send("create", { actor }))
       await visit({ author, receive })
       at("exit")
-    })
+    }
+    try {
+      await session(peers[role], peer => {
+        const running = run(peer)
+        visits.push(running)
+        return running
+      })
+    } catch (error) {
+      if (!stopped && error.op === "idle") at("idle")
+      stopped ??= error
+      throw stopped
+    }
   }
   try {
     await open(writer, "start", "bb", async a => {
@@ -145,6 +167,7 @@ export async function compressedChangeRoute(peers, v, policy, writer, reader, se
     })
     return { ...result, status: "passed" }
   } catch (e) {
+    await Promise.allSettled(visits)
     const failed = e instanceof Difference || e.status === "failed" || ["invalid", "unsupported"].includes(e.kind)
     return { ...result, stage, status: failed ? "failed" : "infrastructure-error", error: e.message.slice(0, 512) }
   }
