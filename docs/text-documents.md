@@ -21,7 +21,7 @@ Run each of [37 histories](../runner/text-documents.js) with the candidate in ea
 8. B loads `last` as the left actor, authors `fresh` and saves `fresh`.
 9. A loads `fresh` and checks the complete history again.
 
-After **every** import, edit, delivery and reopen compare the observation and complete canonical change set, once each in dependency order. Also check every authored delta from the previous heads. Empty splices emit nothing. Only generated inputs are exempt from live authorship. Preserve actual change carriers on delivery and verify [compressed change identity](compressed-changes.md). Other document checkpoints retain their own strict byte rules. Every save is limited to 4 KiB in this suite. Verify it before allowing it to reach any new process. The JSON report contains the six actual saves, live deltas and the schedule's seed and input digest.
+After **every** import, edit, delivery and reopen compare the observation and complete canonical change set, once each in dependency order. Also check every authored delta from the previous heads. Empty splices emit nothing. Only generated inputs are exempt from live authorship. Preserve actual change carriers on delivery and verify [compressed change identity](compressed-changes.md). Other document checkpoints retain their own strict byte rules. Every save is limited to 4 KiB in this suite. Verify it before allowing it to reach any new process. The JSON report contains the six actual saves, live deltas (recorded as `null` above 4 KiB but still checked and delivered) and the schedule's seed and input digest.
 
 ## What a file must prove
 

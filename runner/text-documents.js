@@ -35,7 +35,7 @@ export function textDocumentVectors(seed) {
     // scalar starts with just one successor and gains another on delivery.
     { id: "shared-crossing", base: make("x".repeat(127)), left: [s(0, 127, "")], right: [s(0, 126, "")],
       next: s(0, 0, "N"), late: s(0, 1, ""), last: s(0, 1, "x"), fresh: s(0, 1, "") },
-    // 254 operations at creation, 253 inferred deletes and five more rows.
+    // 254 operations at creation, 253 inferred deletes and five more operations.
     { id: "full-history", base: make("x".repeat(252) + "💡"), left: [s(0, 253, "")], right: [],
       next: s(0, 0, "n"), late: s(253, 0, "l"), last: s(0, 2, ""), fresh: s(0, 0, "!") },
   ]
