@@ -352,9 +352,10 @@ function distribute(changes, get, actors) {
 // admits only its own columns: "register" adds successor IDs, "map" also object
 // references, and "list" also element references, insertions and absent keys.
 // "counter" adds only raw value bytes to "register", as "list-counter" does to "list".
+// "text" has the columns of "list-counter", with UTF-8 in place of integers.
 const layouts = {
   atomic: documentSpecs, register: registerSpecs, map: mapSpecs, list: listSpecs, counter: counterSpecs,
-  "list-counter": listCounterSpecs,
+  "list-counter": listCounterSpecs, text: listCounterSpecs,
 }
 // Compressed columns are opt-in. The checksum covers the document as stored, and
 // each expanded column then has to meet every rule for a plain one.
