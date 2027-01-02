@@ -26,6 +26,7 @@ const help = `automerge-eval list | validate | run | interop | replay FILE
                list-counter-changes --adapter NAME [--manifest FILE] [--seed N] [--json]
                list-counter-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
                mark-saves --adapter NAME [--manifest FILE] [--seed N] [--json]
+               mark-groups --adapter NAME [--manifest FILE] [--seed N] [--json]
                mark-writes --adapter NAME [--manifest FILE] [--seed N] [--json]
                mark-splices --adapter NAME [--manifest FILE] [--seed N] [--json]
                mark-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
@@ -148,6 +149,7 @@ async function main() {
     "list-counter-changes": async () => (await import("./list-counter-changes.js")).listCounterChanges,
     "list-counter-documents": async () => (await import("./list-counter-documents.js")).listCounterDocuments,
     "mark-saves": async () => (await import("./mark-saves.js")).markSaves,
+    "mark-groups": async () => (await import("./mark-groups.js")).markGroups,
     "mark-writes": async () => (await import("./mark-writes.js")).markWrites,
     "mark-splices": async () => (await import("./mark-splices.js")).markSplices,
     "mark-documents": async () => (await import("./mark-documents.js")).markDocuments,

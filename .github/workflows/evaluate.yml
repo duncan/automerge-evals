@@ -53,6 +53,7 @@ jobs:
       - run: ./automerge-eval text-splices --adapter rust --seed 42
       - run: ./automerge-eval text-groups --adapter rust --seed 42
       - run: ./automerge-eval mark-saves --adapter rust --seed 42
+      - run: ./automerge-eval mark-groups --adapter rust --seed 42
       - run: ./automerge-eval mark-writes --adapter rust --seed 42
       - run: ./automerge-eval mark-splices --adapter rust --seed 42
       - run: ./automerge-eval mark-documents --adapter rust --seed 42
