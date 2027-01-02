@@ -611,8 +611,6 @@ test("files hold groups with deletions among marks, marks out of order or across
   }
 })
 
-// Files that each have one thing wrong about a group. All are sound on their own,
-// so only the history can tell.
 // What followed something that is left out follows what that did.
 function leaveOut(rows, gone) {
   const up = elem => gone.has(elem) ? up(rows.find(({ id }) => id === elem).elem) : elem
@@ -622,6 +620,8 @@ const erasedRows = history => new Set(history.flatMap(tx => [...erasedIn(tx)]))
 // The marks that a later one of their change has the name of and lies around.
 const coveredIn = (history, tx) => placed(history, tx).filter((a, i, list) => list.slice(i + 1).some(b => a.op.name === b.op.name && b.from < a.from && a.to < b.to)).map(({ op }) => op)
 const likeFirst = (rows, history, fix) => rows.map(row => isEdge(row) ? { ...row, ...fix(row, marksIn(changeOf(history, row.id))[0]) } : row)
+// Files that each have one thing wrong about a group. All are sound on their own,
+// so only the history can tell.
 const rowFaults = {
   "only the first mark of each change is kept": [(rows, h) => leaveOut(rows, new Set(h.flatMap(tx => marksIn(tx).slice(1)).flatMap(pairOf))), /operation count/,
     { crossed: files, quiet: ["fresh"] }],

@@ -5,7 +5,7 @@
 ./automerge-eval mark-group-documents --adapter NAME --manifest FILE --seed 42 --json
 ```
 
-**Can a file give back a change whose parts lie out of order, with one of them missing?** In `ab`, bold the `a`, delete it and type `X`, all in one edit. That change has four operations: 4 begins the mark, 5 ends it, 6 deletes the `a` and 7 inserts the `X`. A saved document lists them in the order of the text, so they come back as 7, 4, 5. The deletion has no row at all, only a mention beside the `a`. A reader has to restore 4, 5, 6, 7. With any other order the text still looks right, but the change has another hash, and later changes no longer fit it.
+**Can a file give back a change whose parts lie out of order, with one of them missing?** In `ab`, bold the `a` with `both`, delete it and type `X`, all in one edit. That change has four operations: 4 begins the mark, 5 ends it, 6 deletes the `a` and 7 inserts the `X`. A saved document lists them in the order of the text, so they come back as 7, 4, 5. The deletion has no row at all, only a mention beside the `a`. A reader has to restore 4, 5, 6, 7. If it puts the deletion last instead, this text stays the same, but the change gets another hash, and later changes that name the original no longer fit.
 
 This checkpoint takes the edits of [mark groups](mark-groups.md) through the files of [text documents](text-documents.md).
 
@@ -53,7 +53,9 @@ A wrong encoding is [not always a visible one](mark-groups.md#what-is-checked), 
 
 ## Cases
 
-All 41 [mark group histories](mark-groups.md#cases) come first, then the [file cases](../runner/mark-group-document-vectors.js). Each makes four routes, two peers by two roles, in one delivery order (`right-first`). The seed changes one of the 41. Of those, these matter most in a file. **Bold** is real formatting.
+52 vectors × two peers × two roles = **208 routes**, in one delivery order (`right-first`). The seed changes one vector. Below, **bold** is real formatting.
+
+The first 41 are the [mark group histories](mark-groups.md#cases). In a file, these matter most:
 
 - `delete-marked` is the example above, and `replace-marked` does the same with one splice. There the `X` is bold, and its deletion comes last.
 - `mark-unmark` adds two marks that cancel. The file `joined` shows plain `abZ`, yet two letters typed after the `a` from that file alone are bold.
@@ -64,6 +66,17 @@ All 41 [mark group histories](mark-groups.md#cases) come first, then the [file c
 - `long-input` saves an imported change that no list of 16 edits can make.
 - `hidden-budget` saves a change whose second mark goes over the display limit and whose last edit comes back under it.
 - `equivalent-names` has two canonically equal names in one change. The file must keep the exact bytes of both.
+
+[Eleven more](../runner/mark-group-document-vectors.js) are there for the files:
+
+- `begin-at-erased` and `begin-at-visible` show the same text and formatting in every file up to `next`. They differ only in whether a mark begins after an erased letter or after the visible `a` before it. Then a delayed `L` arrives, typed after that `a`. It is plain in the first and **bold** in the second.
+- `pair-around-erased` and `pair-beside-erased` do the same with a mark around an erased letter, or beside one. The delayed `L` is marked only in the first.
+- `crossed-authors`: two authors mark crossing ranges with one name and the same counters, and one of them erases all the text. Four delayed letters arrive, and the order of the two actors decides the value where both marks apply.
+- `marks-between-deletes`: changes that start with deletions, have them on both sides of a mark, or hold nothing else. The file `last` shows no text, yet what is typed next is linked.
+- `cancelled-erased`: a mark and its removal around a letter that the same group typed and erased. A letter inside both is plain, and one inside the mark alone is bold.
+- `unseen-styles`: every file before `fresh` shows a plain `ab`, though every group wrote a change. The `F` typed last is bold and italic, from marks saved in two different files.
+- `flag-edge` takes the column of expand flags from 255 to 256 bytes. A writer may compress at that size or leave it plain.
+- `full-operations` and `full-changes` reach 512 operations, with 16 edits in every live group, and 64 changes by 16 actors.
 
 ## Status
 
