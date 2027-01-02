@@ -40,12 +40,26 @@ A wrong encoding is [not always lost data](text-groups.md#what-is-checked). As t
 
 ## Cases
 
-Reuse all 25 [grouped histories](text-groups.md#cases), each in one delivery order (`right-first`), then add the file cases in [text-group-document-vectors.js](../runner/text-group-document-vectors.js). Each history makes four routes. The seed changes one of them. Of the reused ones, these matter most in a file:
+35 vectors × two peers × two roles = **140 routes**, in one delivery order (`right-first`). The seed changes one vector.
 
-- `erase-x` and `own-survivor` save a letter that was typed and erased in the same group, and still has letters after it.
+The first 25 are the [grouped histories](text-groups.md#cases) of text groups. In a file, these matter most:
+
+- `erase-x` saves a change with a deletion between two insertions, as in the question above.
+- `own-survivor` saves a letter that was typed and erased in the same group, while the next letter still follows it.
 - `reverse-delete` and `inside-run` save a text that a tidier change would also give. Only the operation IDs tell them apart.
-- `all-empty` saves and reopens a text with two heads around groups that write nothing.
-- `counter-gap` and `long-input` save imported changes that start far above the one before, or that no list of 16 splices can make.
+- `all-empty` saves and reopens a text around groups that write nothing, at one head and at two.
+- `long-input` saves an imported change that no list of 16 splices can make.
+
+[Ten more](../runner/text-group-document-vectors.js) are there for the files:
+
+- `hidden-family` and `hidden-sibling` show the same text in each of the first four files: `[x]` in `base` and `right`, `[b]` in `joined` and `[b].!` in `next`. They also delete the same letters. They differ only in which erased letter `b` follows. When `late` arrives after `next` is loaded, one shows `[Bb].!` and the other `[bB].!`. The edit that follows gives `[Bbc` and `[bBc` in `last`. A file that lost the link would look fine until `late`.
+- `shared-deletes`: twelve concurrent groups delete the same two letters, in two orders. Beside each letter, the deletions go by operation ID.
+- `hidden-starts`: one imported change starts with 18 deletions, and the next has nothing else. Deletions have no rows, so the first row of a change does not say where it starts. Both also start far above the change before, so that change does not say either.
+- `deletes-only`: one author never types, so no file has a row with its ID.
+- `text-edge` and `deletion-edge` take a column from 255 to 256 bytes, the letters in one and the counters of deletions in the other. A writer may compress at that size or leave it plain.
+- `full-rows`, `full-operations` and `full-changes` reach 512 rows without a deletion, 512 operations of which half are deletions, and 64 changes by 16 actors.
+
+The highest counter is a little over 60,000, and the witness accepts none above 65,535. Larger counters are not covered.
 
 ## Status
 
