@@ -32,6 +32,7 @@ const help = `automerge-eval list | validate | run | interop | replay FILE
                mark-read --adapter NAME [--manifest FILE] [--seed N] [--json]
                text-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
                text-splices --adapter NAME [--manifest FILE] [--seed N] [--json]
+               text-groups --adapter NAME [--manifest FILE] [--seed N] [--json]
                compressed-changes --adapter NAME [--profile identity|threshold] [--manifest FILE] [--seed N] [--json]
                compressed-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
                counter-documents --adapter NAME [--manifest FILE] [--seed N] [--json]
@@ -152,6 +153,7 @@ async function main() {
     "mark-read": async () => (await import("./mark-read.js")).markRead,
     "text-documents": async () => (await import("./text-documents.js")).textDocuments,
     "text-splices": async () => (await import("./text-splices.js")).textSplices,
+    "text-groups": async () => (await import("./text-groups.js")).textGroups,
     "compressed-changes": async () => (await import("./compressed-changes.js")).compressedChanges,
     "compressed-documents": async () => (await import("./compressed-documents.js")).compressedDocuments,
     "counter-documents": async () => (await import("./counter-documents.js")).counterDocuments,

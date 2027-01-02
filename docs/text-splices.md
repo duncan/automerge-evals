@@ -15,7 +15,7 @@ Require `root-text-splices@1` or the full set `core@1`, `text@1`, `changes@1`, `
 {"op":"edit","doc":"a","do":[["splice",["t"],1,2,"e\u0301"]]}
 ```
 
-Count [Unicode scalars](protocol.md#values-and-edits) in the current text. Start and end must be in bounds. Do not normalize or round to grapheme boundaries. One string scalar per inserted element. This excludes grapheme-written multi-scalar elements, even if they could render the same string. No assignments to existing slots, blocks, marks, nesting, whole-text diffing, multiple mutations per request, pending changes or duplicate delivery. This is change exchange, not file persistence. The generated base is reader input, not credit for live text creation.
+Count [Unicode scalars](protocol.md#values-and-edits) in the current text. Start and end must be in bounds. Do not normalize or round to grapheme boundaries. One string scalar per inserted element. This excludes grapheme-written multi-scalar elements, even if they could render the same string. No assignments to existing slots, blocks, marks, nesting, whole-text diffing, multiple mutations per request (see [text groups](text-groups.md)), pending changes or duplicate delivery. This is change exchange, not file persistence. The generated base is reader input, not credit for live text creation.
 
 ## Predictions
 
