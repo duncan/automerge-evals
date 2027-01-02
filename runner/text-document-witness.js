@@ -1,7 +1,8 @@
-// A witness for saves of one unmarked root text, as scheduled by text-model.js:
-// one splice per change, one scalar per insertion. The transactions (including
-// hashes) are trusted vector inputs, never exports from either adapter. This is
-// not a general decoder, and a real peer must still load each file.
+// A witness for saves of one unmarked root text, as scheduled by text-model.js
+// or text-group-model.js: one or more splices per change, one scalar per
+// insertion. The transactions (including hashes) are trusted vector inputs,
+// never exports from either adapter. This is not a general decoder, and a real
+// peer must still load each file.
 import { invalid } from "./read-reconstruction.js"
 import { compareId, rowReader, verifyDocument } from "./register-document-witness.js"
 

@@ -5,7 +5,7 @@
 ./automerge-eval text-documents --adapter NAME --manifest FILE --seed 42 --json
 ```
 
-Can a file with **no visible letters** still anchor a later edit to a deleted character? `text-documents` extends [scalar splice exchange](text-splices.md) to standalone type-0 documents. Require both `root-text-splices@1` and `root-text-documents@1`, or `core@1`, `text@1`, `binary@1`, `changes@1` and `conflicts@1` together. No marks, blocks, multi-scalar elements or general multi-mutation editing.
+Can a file with **no visible letters** still anchor a later edit to a deleted character? `text-documents` extends [scalar splice exchange](text-splices.md) to standalone type-0 documents. Require both `root-text-splices@1` and `root-text-documents@1`, or `core@1`, `text@1`, `binary@1`, `changes@1` and `conflicts@1` together. No marks, blocks, multi-scalar elements or general multi-mutation editing (see [text group documents](text-group-documents.md)).
 
 ## Six files, nine independent processes
 

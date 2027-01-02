@@ -20,10 +20,10 @@ function checkDelta(expected, actual) {
 
 // Each edit of a vector is a whole group, sent as one request and predicted as
 // at most one change.
-const model = { ...textModel, profile, editModel: groupEdit, mutations: group => group, checkDelta }
+export const groupModel = { ...textModel, profile, editModel: groupEdit, mutations: group => group, checkDelta }
 
 export function groupRoute(peers, v, variant, writer, reader, session) {
-  return spliceBranch(model, peers, v, writer, reader, session)
+  return spliceBranch(groupModel, peers, v, writer, reader, session)
 }
 
 export function textGroups(name, adapter, seed) {

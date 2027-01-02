@@ -5,8 +5,10 @@ import { checkPutBatch } from "./repeat-put.js"
 
 // Every open gets a new process. A load receives only the actual preceding
 // save and the new actor; cuts contain the expected history, not adapter data.
+// mutations and checkDelta are those of branch-route.js.
 export async function documentRoute({ profile, verify, cuts, peers, v, order, writer, reader, session = withExchangePeer,
-  inspect = checkObservation, canonical = bytes => bytes }, schedule) {
+  inspect = checkObservation, canonical = bytes => bytes, mutations = edit => [edit],
+  checkDelta = (expected, actual) => compare(expected, actual, "$/delta") }, schedule) {
   const result = { id: v.id, order, writer, reader, saves: {} }
   let stage
   async function open(role, label, visit) {
@@ -39,11 +41,11 @@ export async function documentRoute({ profile, verify, cuts, peers, v, order, wr
         verify(hex, cuts[key].transactions)
       }
       async function edit(before, key) {
-        await mutate("edit", { do: [v[key]] })
+        await mutate("edit", { do: mutations(v[key]) })
         at(key + ":delta")
         const delta = await send("changes", { since: cuts[before].observation.heads })
         result[key] = delta.length <= 1 && (delta[0]?.length ?? 0) <= 8192 ? delta : null
-        compare(cuts[key].batch.slice(cuts[before].batch.length), canonical(delta), "$/delta")
+        checkDelta(cuts[key].batch.slice(cuts[before].batch.length), canonical(delta))
         await check(key)
         return delta
       }
