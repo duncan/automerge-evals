@@ -68,4 +68,4 @@ Use the [text splice schedule](text-splices.md#exchange) unchanged, with a group
 
 Exit 0 requires every route to pass. A failure or a missing capability exits 1. Infrastructure and usage errors exit 2. The report holds the seed and all inputs. Its digest covers those and the reference revisions, not the outcomes. Replay a failure with the same seed and builds.
 
-A pass covers these histories of one text. It doesn't show that refused groups roll back, that these groups survive a save, or that an editor asked for the right marks.
+A pass covers these histories of one text. It doesn't show that refused groups roll back, that these groups [survive a save](mark-group-documents.md), or that an editor asked for the right marks.
