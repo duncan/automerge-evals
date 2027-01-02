@@ -47,7 +47,7 @@ function sharedDeletes() {
 
 // The second change of the base starts far above the first, with 18 deletions
 // from right to left. The third starts far above that and only deletes. Every
-// counter stays below 65536, which is the most that the witness accepts.
+// counter stays at or below 65535, the largest the witness accepts.
 function hiddenStarts() {
   const second = [...times(18, i => [20 - i, 1, ""]), [2, 0, "P"], [3, 1, ""]]
   return groupEdit(groupEdit(start("[abcdefghijklmnopqrst]"), "aa", on(second), 30_000), "aa", on([[1, 1, ""], [0, 1, ""]]), 60_000)
@@ -71,8 +71,8 @@ export function groupDocumentVectors(seed) {
     ...groupVectors(seed),
 
     // b follows the erased a in the first and the erased x in the second. Both
-    // show [b] in every file until late, and delete the same letters with the same
-    // operations. Then the first shows [Bb] and the second [bB].
+    // show [b] in joined and [b].! in next, and delete the same letters with the
+    // same operations. Late delivery gives [Bb].! and [bB].! respectively.
     hidden("hidden-family", [[2, 0, "ab"], [1, 2, ""]]),
     hidden("hidden-sibling", [[2, 0, "a"], [2, 0, "b"], [1, 1, ""], [2, 1, ""]]),
 
