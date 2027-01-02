@@ -104,7 +104,9 @@ const long = "n".repeat(248), bulb = "\u{1f4a1}", bulbs = bulb.repeat(63), exes 
 // Worked by hand from the edits. First the anchors, in the order left, right,
 // next, late, last and fresh. Then the views in the order of stages. All but
 // merged are also files.
+const exact = "[x|b,b\0=v\0z,\ufeffb=\ufeffv]2"
 const expected = {
+  "exact-names": ["2 2 A C N Z", ...["", "C", "CA", "CAN", "CLAN", "CLANZ", "CLANZF"].map(s => exact + s)],
   "bare-marks": ["head head:A head:<b2 - head head:b1> b1>", "", "", "[A|b]", "", "L", "[L|b=]", "[LF|b=]"],
   "late-into-erased": ["- b1>:<k a b1> b1>:Z", "[ab|b]", "[ab|b]", "", "", "[R|b]", "[R|b]Z", "[R|b][Z|b=false]"],
   masked: ["- 2 1:<c3 c2> c2>:L c4>", "1xy2", "1xy2.", "12.", "12.", "1[L|c=r]2.", "1L2.", "1L[F|c=r]2."],
@@ -241,8 +243,11 @@ const anchored = rewrite(history => {
     return { elem }
   }
 })
+const dropEmpty = lose(shown => mark => !shown.some(({ open }) => has(open, mark)))
 const faults = [
-  ["marks over no letters are left out", { reopen: lose(shown => mark => !shown.some(({ open }) => has(open, mark))) }, ["late-into-erased", "masked", "crossed-erased", "many-pairs", "full-history"]],
+  ["a leading U+FEFF is stripped", { reopen: marks(({ name }) => ({ name: name.replace(/^\ufeff/, "") })) }, ["exact-names"]],
+  ["a zero byte ends a string", { reopen: marks(({ value }) => value.str ? { value: { str: value.str.split("\0")[0] } } : {}) }, ["exact-names"]],
+  ["marks over no letters are left out", { reopen: dropEmpty }, ["late-into-erased", "masked", "crossed-erased", "many-pairs", "full-history"]],
   ["marks that others hide are left out", { reopen: lose(shown => mark => !shown.some(({ winners }) => has(winners, mark))) }, ["masked", "many-pairs"]],
   ["removals are left out", { reopen: lose(() => ({ value }) => value.null === null) }, ["masked", "dead-anchors", "early-actors", "many-pairs"]],
   ["empty strings are removals", { reopen: marks(({ value }) => value.str === "" ? { value: { null: null } } : {}) }, ["bare-marks", "value-edge", "full-history"]],
@@ -257,9 +262,8 @@ for (const [name, wrong, ids] of faults) test(`formatting exposes: ${name}`, () 
 })
 
 test("marks dropped from a file without letters first show when the late letter arrives", () => {
-  const [, { reopen }] = faults[0]
   for (const id of ["late-into-erased", "masked", "full-history"]) {
-    const right = displays(find(id)), wrong = displays(find(id), { reopen })
+    const right = displays(find(id)), wrong = displays(find(id), { reopen: dropEmpty })
     assert.equal(stages[right.findIndex((view, i) => view !== wrong[i])], "merged", id)
   }
 })

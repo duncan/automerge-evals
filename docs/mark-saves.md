@@ -20,3 +20,7 @@ Use the [scalar text document schedule](text-documents.md) in both roles against
 4. Load last, resume the left actor and save **fresh**. Return this file to a new process on the original side.
 
 Check each save independently with the [marked document witness](../runner/mark-document-witness.js). Check ownership and operation identities, deleted scalars and their successor links, boundary names and flags, typed values and physical insertion order against the model. Preserve hidden rows even when the visible text is empty. Compare canonical changes and the complete graph, heads, actors, objects, conflicts, text, ranges and spans at each cut. Check the exact delta after every edit, including no-ops. Deliver actual bytes, not regenerated changes. The report retains files up to 4,096 bytes each; whole-file equality is not required. This checks persistence of the pinned encoding, not the separate editing-intent expectations.
+
+## Cases
+
+34 change-exchange histories plus 11 file cases give 180 routes. In `crossed-erased`, a writer saves a text after deleting every letter. The file must keep two crossing marks on the same name. When three delayed letters arrive, the first takes one value and the other two take the other. `dead-anchors` instead delivers a mark whose *two endpoints* follow deleted letters. `exact-names` keeps a leading U+FEFF and embedded zero bytes in names and values. In `name-edge` and `value-edge`, a single letter takes an encoded column from 255 to 256 bytes. A writer can use compression or leave it plain.

@@ -40,6 +40,12 @@ export function extraMarkSaveVectors(seed) {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0x7fffffff) throw RangeError("expected a 31-bit nonnegative integer seed")
   const long = "n".repeat(248)
   return [
+    // Neither a leading byte order mark nor a zero byte terminates a field.
+    // Losing either also turns a different name into b.
+    vector("exact-names", start("x2", mark(0, 1, "b", "none"), mark(0, 1, "\ufeffb", "none", "\ufeffv"), mark(0, 1, "b\0", "none", "v\0z")), {
+      left: [[2, 0, "A"]], right: [[2, 0, "C"]],
+      next: [4, 0, "N"], late: [3, 0, "L"], last: [6, 0, "Z"], fresh: [7, 0, "F"],
+    }),
     // Empty from the start. The file of right has boundaries but no letters. A
     // marked letter arrives and is deleted again, and a later end follows its own.
     vector("bare-marks", start(""), {
