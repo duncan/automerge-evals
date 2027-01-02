@@ -1,7 +1,8 @@
 // Small marked histories for the six files of the text-documents.js schedule,
 // beside those of mark-group-vectors.js and in the same shape: every change is a
-// group of splices, marks and unmarks. Data only: the expected formatting and
-// rows are worked by hand in tests/mark-group-document-vectors.test.js.
+// group of splices, marks and unmarks. Data only: the expected formatting is in
+// tests/mark-group-document-vectors.test.js, checked by an author and a reader
+// that share no code with the model.
 //
 // left reaches a replica that has only loaded the file of right, and late one
 // that has only loaded the file of next. A file has a row for each letter and for
@@ -31,8 +32,9 @@ function vector(id, base, { left, right, next, late, last, fresh, ...actors }) {
   return { id, base, left: left.map(on), right: right.map(on), next: on(next), late: on(late), last: on(last), fresh: on(fresh), ...actors }
 }
 
-// Type X, make b bold and erase X, with the mark before or after the erasure.
-// Both show a and a bold b. The mark begins at the erased X or at a.
+// Type XY, make b bold and erase XY, with the mark before or after the erasure.
+// Both show a and a bold b. The mark begins after the erased Y or after a. Two
+// letters give it a greater ID than L, so a begin that moves from Y to a passes L.
 const begins = (id, group) => vector(id, start("ab"), {
   left: [group], right: [[[2, 0, "."]]],
   next: [[2, 0, "N"]], late: [[1, 0, "L"], [3, 1, "!"]],
@@ -64,8 +66,8 @@ export function extraMarkGroupDocumentVectors(seed) {
     // The files of each pair of twins show the same up to next. Then L arrives,
     // typed after a or b by someone who saw neither the mark nor the erasure. It
     // is plain in one and marked in the other.
-    begins("begin-at-erased", [[1, 0, "X"], mark(2, 3, "b", "none"), [1, 1, ""]]),
-    begins("begin-at-visible", [[1, 0, "X"], [1, 1, ""], mark(1, 2, "b", "none")]),
+    begins("begin-at-erased", [[1, 0, "XY"], mark(3, 4, "b", "none"), [1, 2, ""]]),
+    begins("begin-at-visible", [[1, 0, "XY"], [1, 2, ""], mark(1, 2, "b", "none")]),
     pairs("pair-around-erased", [mark(1, 2, "m", "both"), [1, 1, ""]]),
     pairs("pair-beside-erased", [[1, 1, ""], mark(1, 1, "m", "both")]),
 
