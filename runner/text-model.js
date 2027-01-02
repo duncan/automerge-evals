@@ -3,11 +3,12 @@
 // dependency-first order.
 import { changeBody, changeHash, chunk } from "./format.js"
 
-// The exports other than textCut and textEdit are for mark-model.js.
+// The exports other than textCut and textEdit are for mark-model.js and
+// text-group-model.js.
 export const head = "_head"
 // Experiment limits, not rules of the format. Every operation counts, even one
-// whose scalar is deleted again. Counters start at one without gaps, so the
-// operation limit bounds them too.
+// whose scalar is deleted again. Counters start at one and have gaps only where
+// a vector asks for one, so nothing here bounds them separately.
 const limits = { changes: 64, operations: 512, actors: 16, actorBytes: 32, keyBytes: 256 }
 // Lowercase hex sorts in byte order, including actors with a shared prefix.
 export const compare = (a, b) => a.counter - b.counter || (a.actor < b.actor ? -1 : a.actor > b.actor ? 1 : 0)
@@ -58,7 +59,7 @@ export function place(slots, slot, anchor) {
   slots.splice(at, 0, slot)
 }
 
-function project(history) {
+export function project(history) {
   // A slot is named by its insertion for good. A deleted slot keeps its place
   // and still anchors other insertions.
   const slots = []
@@ -165,13 +166,16 @@ function freeze(value) {
 }
 
 // Edit the author's current view. Each edit that has any effect is one change,
-// even if the text reads the same afterwards.
-export function author(history, actor, view, write, describe) {
+// even if the text reads the same afterwards. A start override leaves a gap in
+// operation counters, for generated input only.
+export function author(history, actor, view, write, describe, startOverride) {
   if (typeof actor !== "string" || !/^(?:[0-9a-f]{2})+$/.test(actor) || actor.length > 2 * limits.actorBytes) {
     throw Error("expected actor hex")
   }
   const past = view(history)
-  const start = past.maxOp + 1, seq = (past.sequences.get(actor) ?? 0) + 1, deps = past.heads
+  const start = startOverride ?? past.maxOp + 1
+  if (!Number.isSafeInteger(start) || start <= past.maxOp) throw Error("expected a start above every known operation")
+  const seq = (past.sequences.get(actor) ?? 0) + 1, deps = past.heads
   const ops = write(past, start)
   if (!ops.length) return history
   const body = encode(ops, { actor, seq, start, deps }, describe)

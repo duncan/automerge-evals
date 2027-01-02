@@ -38,7 +38,7 @@ export function inspectText(expected, actual) {
   compare(text ? { [path]: [{ text }] } : {}, spans, "$/spans")
 }
 
-const model = { profile, canonical: canonicalTextBatch, inspect: inspectText, project: textCut, editModel: textEdit }
+export const textModel = { profile, canonical: canonicalTextBatch, inspect: inspectText, project: textCut, editModel: textEdit }
 
 export function spliceVectors(seed) {
   return textVectors(seed).map(v => {
@@ -54,7 +54,7 @@ export function spliceVectors(seed) {
 }
 
 export function spliceRoute(peers, v, variant, writer, reader, session) {
-  return spliceBranch(model, peers, v, writer, reader, session)
+  return spliceBranch(textModel, peers, v, writer, reader, session)
 }
 
 // The exchange schedule is identical with or without formatting. The two

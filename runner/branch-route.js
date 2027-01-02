@@ -5,7 +5,10 @@ import { checkPutBatch } from "./repeat-put.js"
 
 // A delivery carries both the model's transactions (for judging) and the
 // actual exported bytes (for transfer). The schedule identifies model-generated inputs.
-export async function branchRoute({ profile, project, editModel, canonical = bytes => bytes, inspect = checkObservation }, peers, v, writer, reader, session = withExchangePeer, schedule) {
+// An edit is a single mutation unless the model's mutations() says otherwise.
+export async function branchRoute(model, peers, v, writer, reader, session = withExchangePeer, schedule) {
+  const { profile, project, editModel, canonical = bytes => bytes, inspect = checkObservation,
+    mutations = edit => [edit], checkDelta = (expected, actual) => compare(expected, actual, "$/delta") } = model
   const cut = history => ({ ...project(history), transactions: history })
   const result = { id: v.id, writer, reader }
   const base = { suffix: v.base, bytes: v.input ?? v.base.map(tx => tx.bytes) }
@@ -44,10 +47,10 @@ export async function branchRoute({ profile, project, editModel, canonical = byt
           local = editModel(local, actor, edit)
           const step = `${label}:${i}`
           at(step + ":edit")
-          compare(null, await send("edit", { do: [edit] }))
+          compare(null, await send("edit", { do: mutations(edit) }))
           at(step + ":delta")
           const delta = await send("changes", { since: before.observation.heads })
-          compare(local.slice(before.batch.length).map(tx => tx.bytes), canonical(delta), "$/delta")
+          checkDelta(local.slice(before.batch.length).map(tx => tx.bytes), canonical(delta))
           bytes.push(...delta)
           try {
             await check(step)
@@ -60,7 +63,7 @@ export async function branchRoute({ profile, project, editModel, canonical = byt
               const expected = editModel(local, actor, edits[1]).slice(local.length).map(tx => tx.bytes)
               result.firstFailure = { stage, error: error.message.slice(0, 512) }
               at(step + ":probe:edit")
-              compare(null, await send("edit", { do: [edits[1]] }))
+              compare(null, await send("edit", { do: mutations(edits[1]) }))
               at(step + ":probe:delta")
               const actual = await send("changes", { since: heads })
               stage = result.firstFailure.stage
