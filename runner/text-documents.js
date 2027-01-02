@@ -74,11 +74,11 @@ export function textDocumentRoute(peers, v, order, writer, reader, session) {
   return textFileExchange(model, peers, v, order, writer, reader, session)
 }
 
-// Both plain and marked texts resume actors across the same file handovers.
+// Plain, marked and grouped edits resume actors across the same file handovers.
 export function textFileExchange(model, peers, v, order, writer, reader, session) {
   const { a, b, cuts, requests } = plan(v, model)
-  const { profile, verify, canonical, inspect } = model
-  const route = { profile, verify, canonical, inspect,
+  const { profile, verify, canonical, inspect, mutations, checkDelta } = model
+  const route = { profile, verify, canonical, inspect, mutations, checkDelta,
     cuts, peers, v: { id: v.id, ...requests }, order, writer, reader, session }
   return documentRoute(route, async open => {
     await open(writer, "prepare", async p => {
