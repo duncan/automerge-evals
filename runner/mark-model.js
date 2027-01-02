@@ -1,5 +1,5 @@
-// One root text with marks. Each change is one scalar splice, mark or unmark.
-// Histories branch and join as in text-model.js.
+// One root text with marks. Each change is one scalar splice, mark or unmark, or
+// an ordered group of them. Histories branch and join as in text-model.js.
 //
 // A mark is a pair of slots in the text's own sequence, before and after what it
 // covers. Concurrent edits place their slots among these like any others. What
@@ -16,14 +16,30 @@ const charge = ({ name, value }) => 32 + Buffer.byteLength(name) + Buffer.byteLe
 const isText = slot => slot.scalar !== undefined
 const isBegin = slot => slot.name !== undefined
 
-function project(history) {
-  const slots = []
-  let text
+const scalarsOf = slots => slots.filter(slot => isText(slot) && !slot.deleted)
+
+// Apply one operation on the text to its slots, in place.
+function apply(slots, op, actor, counter) {
   const find = (elem, accept = () => true) => {
     const at = slots.findIndex(slot => slot.id === elem)
     if (at < 0 || !accept(slots[at])) throw Error("expected an element inserted earlier")
     return at
   }
+  if (op.action === "del") {
+    slots[find(op.elem, isText)].deleted = true
+    return
+  }
+  const slot = { id: op.id, actor, counter }
+  if (op.action === "insert") Object.assign(slot, { scalar: op.value.str, deleted: false })
+  if (op.action === "markBegin") Object.assign(slot, { name: op.name, value: op.value, expand: op.expand })
+  // An end names no mark. It closes the one that the operation before it began.
+  if (op.action === "markEnd") Object.assign(slot, { begin: slots[find(`${counter - 1}@${actor}`, isBegin)], expand: op.expand })
+  place(slots, slot, op.elem === head ? -1 : find(op.elem))
+}
+
+function project(history) {
+  const slots = []
+  let text
   const past = replay(history, (op, actor, counter) => {
     if (op.action === "makeText") {
       if (text) throw Error("expected a single text")
@@ -31,18 +47,9 @@ function project(history) {
       return
     }
     if (op.object !== text?.id) throw Error("expected an operation on the text")
-    if (op.action === "del") {
-      slots[find(op.elem, isText)].deleted = true
-      return
-    }
-    const slot = { id: op.id, actor, counter }
-    if (op.action === "insert") Object.assign(slot, { scalar: op.value.str, deleted: false })
-    if (op.action === "markBegin") Object.assign(slot, { name: op.name, value: op.value, expand: op.expand })
-    // An end names no mark. It closes the one that the operation before it began.
-    if (op.action === "markEnd") Object.assign(slot, { begin: slots[find(`${counter - 1}@${actor}`, isBegin)], expand: op.expand })
-    place(slots, slot, op.elem === head ? -1 : find(op.elem))
+    apply(slots, op, actor, counter)
   })
-  return { text, slots, visible: slots.filter(slot => isText(slot) && !slot.deleted), ...past }
+  return { text, slots, visible: scalarsOf(slots), ...past }
 }
 
 // Each visible scalar with the marks it shows, from least to greatest name. Of
@@ -163,9 +170,34 @@ function markRow({ action, name, value, expand }) {
 }
 const describe = op => op.action.startsWith("mark") ? markRow(op) : textRow(op)
 
-// A join can also exceed the report limit, which markCut then refuses.
-export function markEdit(history, actor, edit) {
-  const next = author(history, actor, project, (view, start) => write(view, edit, actor, start), describe)
+// Only what is published must fit in a report. A join can also exceed the limit,
+// which markCut then refuses.
+function publish(history, actor, write) {
+  const next = author(history, actor, project, write, describe)
   shownMarks(project(next).slots)
   return next
+}
+
+export function markEdit(history, actor, edit) {
+  return publish(history, actor, (view, start) => write(view, edit, actor, start))
+}
+
+// Write a group of splices, marks and unmarks of an existing text as one change.
+// Each edit sees the text, slots and deletions that the ones before it leave, and
+// operations are numbered straight through. Nothing is merged, reordered or
+// tidied away, and nobody sees a state in between. A group in which no edit does
+// anything is no change. A request may limit its edits, but a change does not record
+// how many there were, so the model has no such limit.
+export function markGroupEdit(history, actor, group) {
+  if (!Array.isArray(group) || !group.length) throw Error("expected a group of edits")
+  return publish(history, actor, ({ text, slots }, start) => {
+    const ops = []
+    for (const edit of group) {
+      if (!["splice", "mark", "unmark"].includes(edit?.[0])) throw Error("expected a splice, mark or unmark of the text")
+      const from = start + ops.length, added = write({ text, slots, visible: scalarsOf(slots) }, edit, actor, from)
+      added.forEach((op, i) => apply(slots, op, actor, from + i))
+      ops.push(...added)
+    }
+    return ops
+  })
 }
