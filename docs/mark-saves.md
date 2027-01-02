@@ -8,7 +8,7 @@ A file that renders correctly can still put the next letter on the wrong side of
 
 ## Admission
 
-Offer `root-text-mark-read@1`, `root-text-mark-splices@1`, `root-text-mark-writes@1`, `root-text-mark-documents@1` and `root-text-mark-saves@1` together. Alternatively offer `core@1`, `text@1`, `marks@1`, `spans@1`, `changes@1`, `conflicts@1` and `binary@1`. The complete general set takes precedence. Reading a file or writing changes alone is insufficient. Use the same [marked history limits](mark-read.md#profile), [standalone file profile](mark-documents.md) and [one mutation per request](mark-writes.md#contract). No blocks, grouped edits or automatic formatting corrections.
+Offer `root-text-mark-read@1`, `root-text-mark-splices@1`, `root-text-mark-writes@1`, `root-text-mark-documents@1` and `root-text-mark-saves@1` together. Alternatively offer `core@1`, `text@1`, `marks@1`, `spans@1`, `changes@1`, `conflicts@1` and `binary@1`. The complete general set takes precedence. Reading a file or writing changes alone is insufficient. Use the same [marked history limits](mark-read.md#profile), [standalone file profile](mark-documents.md) and [one mutation per request](mark-writes.md#contract). No blocks, grouped edits (see [mark group documents](mark-group-documents.md)) or automatic formatting corrections.
 
 ## Six files per route
 

@@ -65,4 +65,4 @@ The highest counter is a little over 60,000, and the witness accepts none above 
 
 Exit 0 requires every route to pass. A failure or a missing capability exits 1. Infrastructure and usage errors exit 2. The report holds the seed, all inputs, the six files of each route and the deltas. A delta that is more than one change, or larger than 4 KiB, is recorded as `null`. Replay a failure with the same seed and builds.
 
-A pass covers these histories of one plain text. Rust and JavaScript share a core, so their agreement is one observation. It doesn't show that refused groups roll back, that an arbitrary file loads, or that groups with formatting work.
+A pass covers these histories of one plain text. Rust and JavaScript share a core, so their agreement is one observation. It doesn't show that refused groups roll back, that an arbitrary file loads, or that [groups with formatting](mark-group-documents.md) work.

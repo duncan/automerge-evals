@@ -1,7 +1,8 @@
 // A witness for saves of one root text with marks, as scheduled by mark-model.js:
-// one splice, mark or unmark per change. The transactions (including hashes) are
-// trusted vector inputs, never exports from either adapter. This is not a general
-// decoder, and a real peer must still load each file.
+// one splice, mark or unmark per change, or an ordered group of them. The
+// transactions (including hashes) are trusted vector inputs, never exports from
+// either adapter. This is not a general decoder, and a real peer must still load
+// each file.
 import { invalid } from "./read-reconstruction.js"
 import { verifyDocument } from "./register-document-witness.js"
 import { textOptions, verifyTextRows } from "./text-document-witness.js"
