@@ -44,16 +44,16 @@ export function textDocumentVectors(seed) {
 
 // Model both forks from the same base. Only the first process gets generated
 // changes; later processes use real files and the two outstanding live deltas.
-function plan(v) {
+function plan(v, { project, editModel }) {
   const a = v.leftActor ?? "bb", b = v.rightActor ?? "bc"
   const cuts = {}, requests = {}
   function cut(key, transactions) {
-    cuts[key] = { ...textCut(transactions), transactions }
+    cuts[key] = { ...project(transactions), transactions }
     return key
   }
   function author(before, key, actor, request) {
     requests[key] = request
-    return cut(key, textEdit(cuts[before].transactions, actor, request))
+    return cut(key, editModel(cuts[before].transactions, actor, request))
   }
   cut("base", v.base)
   const branch = (side, actor) => v[side].reduce((prev, op, i) => author(prev, side + i, actor, op), "base")
@@ -69,8 +69,16 @@ function plan(v) {
 }
 
 export function textDocumentRoute(peers, v, order, writer, reader, session) {
-  const { a, b, cuts, requests } = plan(v)
-  const route = { profile, verify: verifyTextDocument, canonical: canonicalTextBatch, inspect: inspectText,
+  const model = { profile, verify: verifyTextDocument, canonical: canonicalTextBatch, inspect: inspectText,
+    project: textCut, editModel: textEdit }
+  return textFileExchange(model, peers, v, order, writer, reader, session)
+}
+
+// Both plain and marked texts resume actors across the same file handovers.
+export function textFileExchange(model, peers, v, order, writer, reader, session) {
+  const { a, b, cuts, requests } = plan(v, model)
+  const { profile, verify, canonical, inspect } = model
+  const route = { profile, verify, canonical, inspect,
     cuts, peers, v: { id: v.id, ...requests }, order, writer, reader, session }
   return documentRoute(route, async open => {
     await open(writer, "prepare", async p => {
