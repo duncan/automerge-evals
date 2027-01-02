@@ -8,7 +8,7 @@ Removing a mark that isn't there can leave the display unchanged **and still wri
 
 ## Contract
 
-Offer `root-text-mark-read@1`, `root-text-mark-splices@1` and `root-text-mark-writes@1` together, or the [general splice profile](mark-splices.md#admission) with all six general capabilities. A reader or splice writer alone is unsupported. Keep the [marked history and display limits](mark-read.md#profile). Each `edit` has one mutation: a [plain scalar splice](mark-splices.md), `mark` or `unmark`. No creation of the text by the candidate, file I/O, grouped mutations, blocks or inference of desired formatting. Example mutations on an imported text containing `abc`:
+Offer `root-text-mark-read@1`, `root-text-mark-splices@1` and `root-text-mark-writes@1` together, or the [general splice profile](mark-splices.md#admission) with all six general capabilities. A reader or splice writer alone is unsupported. Keep the [marked history and display limits](mark-read.md#profile). Each `edit` has one mutation: a [plain scalar splice](mark-splices.md), `mark` or `unmark`. No creation of the text by the candidate, file I/O, grouped mutations (see [mark groups](mark-groups.md)), blocks or inference of desired formatting. Example mutations on an imported text containing `abc`:
 
 ```json
 ["mark", ["t"], 0, 2, "bold", {"bool":true}, "after"]
