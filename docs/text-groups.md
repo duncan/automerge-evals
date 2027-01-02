@@ -5,7 +5,7 @@
 ./automerge-eval text-groups --adapter NAME --manifest FILE --seed 42 --json
 ```
 
-**Can an editor tidy up before it commits?** Start from `ab`. One writer types `x` between the letters, then replaces it with `y`, all in one edit. It shows `ayb`, and nobody else ever saw the `x`. Meanwhile a second writer types `z` at the same place. If the `x` stays in the change, the join is `ayzb`. If the writer keeps only the `y`, the join is `azyb`. The erased letter used up an operation ID, and that decides the order.
+**Can an editor tidy up before it commits?** Start from `ab`. Actor `bb` types `x` between the letters, then replaces it with `y`, all in one edit. It shows `ayb`, and nobody else ever saw the `x`. Meanwhile actor `cc` types `z` at the same place. Its actor ID sorts later, breaking a tie in its favor. If the `x` stays in the change, the join is `ayzb`. If the writer keeps only the `y`, the join is `azyb`. The erased letter used up an operation ID, and that decides the order.
 
 ## Scope
 
@@ -58,7 +58,7 @@ Use the [text splice schedule](text-splices.md#exchange) unchanged, with a group
 - `reverse-delete` and `inside-run` can be told from a tidier change **by their bytes alone**. No text shows it.
 - `all-empty` has groups of empty splices, at one head and at two. `net-nothing` leaves the text as it was but still writes changes.
 - `aliases` holds groups that write the same change as a single splice. They catch a writer that splits groups, but nothing about the order or the erased letters.
-- `counter-gap`, `two-heads` and `long-input` put those features in the imported base. `size-256` and `size-257` cross the size at which the pinned writers start to compress.
+- `counter-gap`, `two-heads` and `long-input` put those features in the imported base. `size-256` and `size-257` put a group of exactly that many canonical bytes in the base, always as type 2, and another in a live edit. The pinned Rust and JavaScript adapters export type 1 at both sizes; a candidate may export either.
 
 ## Status
 

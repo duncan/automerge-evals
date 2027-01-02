@@ -28,8 +28,8 @@ const start = (text, ...groups) => by(create(text), "aa", ...groups)
 const join = (...branches) => [...new Map(branches.flat().map(tx => [tx.hash, tx])).values()]
 const sizeOf = history => Array.from(textCut(history).observation.state[keyOf(history)].text).length
 
-// A canonical change of more than 256 bytes arrives compressed, as the pinned
-// writers would send it. compressed names other changes of the base that do too.
+// Wrap base changes over 256 canonical bytes in type 2. The compressed list
+// selects additional base changes to wrap, independently of peer exports.
 function vector(id, base, { left, right, next, late, last, fresh, compressed = [], ...actors }) {
   const group = edits => on(keyOf(base), edits)
   const input = base.map(({ bytes }, i) => bytes.length > 512 || compressed.includes(i) ? storedChange(bytes) : bytes)
@@ -46,7 +46,7 @@ const typed = (id, group) => vector(id, start("ab"), {
 
 // Two groups of exactly this many canonical bytes: one in the base, always
 // compressed, and one live. Each types a run, erases two scalars inside it and
-// types again there. Pinned writers that compress do so above 256 bytes.
+// types again there. Test the carrier separately from the change identity.
 function sized(bytes) {
   const run = (n, from) => Array.from({ length: n }, (_, i) => String.fromCharCode(from + i % 26)).join("")
   const group = (n, from) => [[1, 0, run(n, from)], [3, 2, ""], [3, 0, "+"]]
