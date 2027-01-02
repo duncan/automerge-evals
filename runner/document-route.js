@@ -13,7 +13,8 @@ export async function documentRoute({ profile, verify, cuts, peers, v, order, wr
     const at = step => { stage = `${role}:${label}:${step}` }
     at("hello")
     return session(peers[role], async ({ capabilities, call }) => {
-      compare(role === "candidate" ? peers.profile : "core", profile(capabilities), "$/profile")
+      const required = role === "candidate" ? peers.profile : "core"
+      compare(required, profile(capabilities), "$/profile")
       const send = (op, fields) => call({ op, doc: "a", ...fields })
       async function mutate(op, fields) {
         at(op)
@@ -21,7 +22,7 @@ export async function documentRoute({ profile, verify, cuts, peers, v, order, wr
       }
       async function check(key) {
         at(key + ":inspect")
-        inspect(cuts[key], await send("inspect"))
+        inspect(cuts[key], await send("inspect"), required)
         at(key + ":changes")
         checkPutBatch(cuts[key], canonical(await send("changes", { since: [] })))
       }
